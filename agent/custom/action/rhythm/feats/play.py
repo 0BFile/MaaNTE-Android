@@ -1,5 +1,6 @@
 import json
 import logging
+import sys
 import time
 from typing import Any
 
@@ -359,6 +360,13 @@ class AutoRhythmPlay(CustomAction):
                 ["%.3f" % score for _, _, _, score in fired_notes],
             )
 
+        # Android has no keyboard path: tell the host to treat D/F/J/K as the
+        # four rhythm lanes until the action ends.  The marker keys never reach
+        # the game; on desktop they are not sent at all.
+        if sys.platform == "android":
+            controller.post_key_down(250).wait()
+            controller.post_key_up(250).wait()
+
         try:
             while True:
                 now = time.perf_counter()
@@ -503,3 +511,6 @@ class AutoRhythmPlay(CustomAction):
                 fire_and_log(now)
         finally:
             key_scheduler.close()
+            if sys.platform == "android":
+                controller.post_key_down(251).wait()
+                controller.post_key_up(251).wait()

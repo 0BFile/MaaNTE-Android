@@ -1,82 +1,200 @@
-# MaaNTE Android 绉绘
+# MaaNTE Android 移植
 
-鏈洰褰曟妸妗岄潰鐗?MaaNTE 鎺ュ埌 **MaaFramework 鐨?Android 鍘熺敓杩愯鏃?*涓婏紝浜х墿鏄竴涓彲鐩存帴瀹夎鐨?APK锛屼笉闇€瑕佺數鑴戙€佹ā鎷熷櫒鎴?Termux銆?
-## 鏋舵瀯
+本目录把桌面版 MaaNTE 接到 **MaaFramework 的 Android 原生运行时**上，产物是一个可直接安装的 APK，不需要电脑、模拟器或 Termux。
+
+## 架构
 
 ```
-鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹?鈹?MaaNTE Android APK                          鈹?鈹?                                            鈹?鈹? MaaFwApp (Kotlin/Compose, AGPL-3.0)         鈹?鈹?   鈹溾攢 PI 浠诲姟鐣岄潰 / 閰嶇疆 / 鏃ュ織              鈹?鈹?   鈹溾攢 Shizuku / Root 鐗规潈鏈嶅姟                鈹?鈹?   鈹斺攢 1280x720 铏氭嫙鍓睆 (VirtualDisplay)     鈹?鈹?                                            鈹?鈹? libMaaFramework.so  v5.16.1                鈹?鈹? libMaaAndroidNativeControlUnit.so          鈹?鈹?        鈫?AgentClient / AgentServer socket  鈹?鈹? CPython 3.13.15 + maafw 5.16.1             鈹?鈹?   鈹溾攢 agent/ (MaaNTE 鑷畾涔夊姩浣?             鈹?鈹?   鈹溾攢 OpenCV 4.11 / onnxruntime 1.31        鈹?鈹?   鈹斺攢 Pillow / requests / mido / ...        鈹?鈹斺攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹?```
+┌─────────────────────────────────────────────┐
+│ MaaNTE Android APK                          │
+│                                             │
+│  MaaFwApp (Kotlin/Compose, AGPL-3.0)         │
+│    ├─ PI 任务界面 / 配置 / 日志              │
+│    ├─ Shizuku / Root 特权服务                │
+│    └─ 1280x720 虚拟副屏 (VirtualDisplay)     │
+│                                             │
+│  libMaaFramework.so  v5.16.1                │
+│  libMaaAndroidNativeControlUnit.so          │
+│         ↕ AgentClient / AgentServer socket  │
+│  CPython 3.13.15 + maafw 5.16.1             │
+│    ├─ agent/ (MaaNTE 自定义动作)             │
+│    ├─ OpenCV 4.11 / onnxruntime 1.31        │
+│    └─ Pillow / requests / mido / ...         │
+└─────────────────────────────────────────────┘
+```
 
-- 瀹夸富鏉ヨ嚜 [MaaFwApp](https://github.com/Aliothmoon/MaaFwApp)锛屽凡瑁佸壀鎺?benchmark/testapp 绛変笌杩愯鏃犲叧鐨勬ā鍧椼€?- Python 杩愯鏃舵潵鑷?[MaaAgentCoreAndroid](https://github.com/Aliothmoon/MaaAgentCoreAndroid)锛圕Python 3.13.15 + `maafw` 5.16.1锛夈€?- MaaFramework 鍥哄畾涓?**v5.16.1**锛屼笌 MaaNTE 鐨?`requirements.txt` 鍜?Python binding 瀵归綈銆?- Android 鎺т欢鐢?MaaFwApp 鐨?`MaaAndroidNativeControlUnit` 瀹炵幇锛氭埅鍥?瑙︽帶/鎸夐敭閫氳繃 Shizuku锛堟垨 Root锛夋敞鍏ワ紝涓嶄緷璧栧閮?`adb` 杩涚▼銆?- 鍚庡彴妯″紡浼氬垱寤轰竴涓?**1280脳720 / 240dpi** 鐨勮櫄鎷熷壇灞忥紝绛変环浜庢闈㈡暀绋嬮噷鐢?ADB 鍒涘缓鐨勫壇灞忥紱娓告垙鍦ㄥ壇灞忎腑杩愯锛屼笉褰卞搷涓诲睆銆?- 鏂板浜嗕竴涓粎 Android 鍙鐨勩€屽惎鍔ㄦ父鎴忋€嶄换鍔★紝閫氳繃 `StartApp` 鍚姩 `com.hottagames.yh.laohu`锛涜繖鏄?MaaFwApp 鍚庡彴妯″紡鐨勫繀闇€鍏ュ彛銆?
-## 鏋勫缓
+- 宿主来自 [MaaFwApp](https://github.com/Aliothmoon/MaaFwApp)，已裁剪掉 benchmark/testapp 等与运行无关的模块。
+- Python 运行时来自 [MaaAgentCoreAndroid](https://github.com/Aliothmoon/MaaAgentCoreAndroid)（CPython 3.13.15 + `maafw` 5.16.1）。
+- MaaFramework 固定为 **v5.16.1**，与 MaaNTE 的 `requirements.txt` 和 Python binding 对齐。
+- Android 控件由 MaaFwApp 的 `MaaAndroidNativeControlUnit` 实现：截图、触控、按键都通过 Shizuku（或 Root）注入，不依赖外部 `adb` 进程。
+- 后台模式会创建一个 **1280×720 / 240dpi** 的虚拟副屏，等价于桌面教程里用 ADB 创建的副屏；游戏在副屏中运行，不影响主屏。
+- 新增了一个仅 Android 可见的「启动游戏」任务，通过 `StartApp` 启动 `com.hottagames.yh.laohu`；这是 MaaFwApp 后台模式的必需入口。
 
-鐜瑕佹眰锛?
-- Windows 10/11銆丣DK 17銆丄ndroid SDK锛坧latform 37.0銆乥uild-tools 37.0.0锛?- NDK **28.2.13676358**銆丆Make **3.22.1**
-- Python 3.10+锛堟瀯寤鸿剼鏈湰韬敤锛?
-瀹夎 SDK 缁勪欢锛?
+## 输入映射：全部走触摸
+
+Android 客户端不响应注入的键盘事件，因此宿主里的 `KeyCodeMapper` 已删除，改为 `TouchKeyMap`：
+
+- `W/A/S/D` 或方向键：在屏幕左下角生成浮动摇杆，中心 `(220,570)`、半径 90；按住时持续移动，松开或改变方向时更新触点。
+- `D/F/J/K`（仅在音游动作期间）：映射到四条判定线，位置取自 `rhythm_config.json` 的 `center_x_frac` / `judge_line_y_frac`，支持多指同时击打。
+- `Alt/Shift/Ctrl`：直接忽略。桌面 pipeline 里的 Alt+Click 在去掉 Alt 后自然退化为普通触摸点击。
+
+大世界按键（已按实机截图标注）：
+
+| 按键 | 功能 | 坐标 |
+|---|---|---|
+| `F1` | 探索指南 | `(833,44)` |
+| `F2` | 历练奖赏 | `(893,44)` |
+| `F3` | 集市 | `(965,44)` |
+| `F4` | 活动 | `(1028,44)` |
+| `F5` | 都市大亨（左上角右上） | `(233,41)` |
+| `B` | 背包 | `(1089,44)` |
+| `C` | 角色 | `(1149,44)` |
+| `Esc` | 菜单 / 关闭全屏菜单 | `(1219,44)` |
+| `J` | 任务（左上角左下） | `(45,155)` |
+| `M` | 地图（左上角小地图中心） | `(118,105)` |
+| `Enter` | 聊天（左下角） | `(60,665)` |
+| `T` | 快捷道具（血条右侧） | `(780,665)` |
+| `1/2/3` | 角色切换（右侧从上到下） | `(1160,150)` / `(1160,240)` / `(1160,330)` |
+| 鼠标左键 | 普通攻击（右下从右往左第 2 列） | `(1022,572)` |
+| `Q` | 大招（第 3 列上） | `(925,520)` |
+| `E` | 技能（第 3 列下） | `(920,640)` |
+| `R` | 武器技能（最左列上） | `(850,477)` |
+| `G` | 瞄准（最左列下） | `(842,573)` |
+| `Space` | 跳跃（最右列上） | `(1127,517)` |
+| `Shift` | 闪避（最右列下） | `(1127,637)` |
+| `F` | 交互 / 拾取 | `(822,394)`（待校准） |
+
+手机菜单（右侧面板）没有关闭按钮，`SceneMenu` 改用 `phone_menu_exit` 自定义动作，点击面板外 `(300,360)` 关闭；桌面端该动作仍然发送 Esc。启动/登录/资源校验阶段不再触发 Esc，而是由 OCR 节点等待，避免在加载和登录页反复点右上角。
+
+音游动作开始时会向宿主发送两个内部标记键（250/251）切换到四轨触摸模式，结束时恢复世界模式；这两个键不会进入游戏。
+
+### 启动/登录：OCR 优先
+
+Android 启动阶段（HOTTA Logo、健康游戏忠告、资源校验、登录、账号选择）没有键盘等价物，`Interface/Scene/Scene.json` 里新增了纯 OCR 的公开节点，排在旧的模板识别和 `Esc` 兜底之前：
+
+| 界面 | OCR 区域 | 行为 |
+|---|---|---|
+| HOTTA STUDIO Logo | `[380,200,560,240]` | 等待，不操作 |
+| 健康游戏忠告 | `[300,180,680,320]` | 等待，不操作 |
+| 资源校验/更新中 | `[1000,630,270,80]` | 等待，不操作 |
+| 登录页「进入游戏」 | `[400,550,480,140]` | 点击屏幕正中央 `(640,360)` |
+| 账号选择「登录」 | `[425,381,429,46]` | 点击 `(640,404)`；ROI 故意避开「其他登录方式」 |
+
+登录页的点击通过 `click_override` 的 `android_target` 参数实现：桌面端仍然点 OCR 文字，Android 端点屏幕中心。账号选择节点只框住“登录”按钮，不会匹配到“其他登录方式”里的“登录”二字。
+
+已确认 Android 系统返回键会弹出「是否退出游戏？」对话框，因此 `Esc` 不再注入 `KEYCODE_BACK`，也不注入任何键盘事件。
+
+## 构建
+
+环境要求：
+
+- Windows 10/11、JDK 17、Android SDK（platform 37.0、build-tools 37.0.0）
+- NDK **28.2.13676358**、CMake **3.22.1**
+- Python 3.10+（构建脚本本身用）
+
+安装 SDK 组件：
+
 ```powershell
 sdkmanager "platforms;android-37.0" "build-tools;37.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
 ```
 
-浠庝粨搴撴牴鐩綍鎵ц锛?
+从仓库根目录执行：
+
 ```powershell
 python android/build_android.py
 ```
 
-棣栨鏋勫缓浼氳嚜鍔ㄤ笅杞藉苟缂撳瓨锛?
-- MaaFramework Android aarch64 v5.16.1
-- CPython agent core锛坅rm64-v8a锛?- OCR / 鍒嗙被 / 瀵艰埅妯″瀷
-- OpenCV銆乷nnxruntime銆丳illow 鐨?Android arm64 wheel
+首次构建会自动下载并缓存：
 
-浜х墿榛樿澶嶅埗鍒颁粨搴撳悓绾?`product/MaaNTE-Android-debug.apk`锛?
+- MaaFramework Android aarch64 v5.16.1
+- CPython agent core（arm64-v8a）
+- OCR / 分类 / 导航模型
+- OpenCV、onnxruntime、Pillow 的 Android arm64 wheel
+
+产物默认复制到仓库同级 `product/MaaNTE-Android-debug.apk`：
+
 ```text
 MaaNTE-Android/
-鈹溾攢 work/          # 鏈」鐩紙MaaNTE fork锛?鈹斺攢 product/
-   鈹斺攢 MaaNTE-Android-debug.apk
+├─ work/          # 本项目（MaaNTE fork）
+└─ product/
+   └─ MaaNTE-Android-debug.apk
 ```
 
-甯哥敤鍙傛暟锛?
+常用参数：
+
 ```powershell
-python android/build_android.py --skip-download   # 澶嶇敤 android/.cache
-python android/build_android.py --skip-agent      # 澶嶇敤 android/agent-dist
-python android/build_android.py --skip-prepare    # 澶嶇敤 android/pi
+python android/build_android.py --skip-download   # 复用 android/.cache
+python android/build_android.py --skip-agent      # 复用 android/agent-dist
+python android/build_android.py --skip-prepare    # 复用 android/pi
 python android/build_android.py --output-dir D:\out
 ```
 
-鍙噸鏂版墦鍖?APK锛堟ā鍨嬨€丳ython runtime銆乶ative libs 閮藉凡灏辩华鏃讹級锛?
+只重新打包 APK（模型、Python runtime、native libs 都已就绪时）：
+
 ```powershell
 cd android/host
 .\gradlew.bat :app:assembleDebug
 ```
 
-## 瀹夎涓庨娆′娇鐢?
-1. 瀹夎 APK锛涘寘鍚?`org.maante.android`銆?2. 鎵撳紑 Shizuku锛岄€氳繃鏃犵嚎璋冭瘯鎴?Root 鍚姩鏈嶅姟锛涘湪 MaaNTE 鐨勩€屾潈闄愮鐞嗐€嶉噷鎺堟潈銆?3. 寤鸿鎶婃父鎴忓姞鍏ョ數姹犵櫧鍚嶅崟锛屽厑璁搁€氱煡鍜屽悗鍙拌繍琛屻€?4. 鍦ㄣ€屼换鍔°€嶉〉鐐广€屾坊鍔犱换鍔°€嶏紝鍕鹃€夈€屽惎鍔ㄦ父鎴忋€嶏紝纭娣诲姞鍚庣偣銆屽紑濮嬩换鍔°€嶃€?5. 棣栨杩愯浼氳В鍘?43 MB 璧勬簮鍜岀害 130 MB Python runtime锛岀◢绛夌墖鍒伙紱涔嬪悗鍚姩浼氬揩寰堝銆?
-## 宸查獙璇?
-- 璁惧锛歑iaomi 25091RP04C锛孉ndroid 17锛圓PI 37锛夛紝arm64-v8a
-- APK 瀹夎銆丳I 瑙ｆ瀽銆佷换鍔″垎缁勩€?280脳720 铏氭嫙鍓睆鍒涘缓鍧囨甯?- Python runtime 鍐?`numpy 2.3.2`銆乣cv2 4.11.0`銆乣onnxruntime 1.31.0`銆乣Pillow 11.0.0`銆乣requests`銆乣mido`銆乣websockets` 瀵煎叆姝ｅ父
-- `agent/main.py` 鍦?Android 涓婅烦杩?venv/pip锛岀洿鎺ヨ繛鎺?AgentServer
+## 安装与首次使用
 
-## Android 宸紓涓庨檺鍒?
-| 鍔熻兘 | 鐘舵€?| 璇存槑 |
+1. 安装 APK；包名 `org.maante.android`。
+2. 打开 Shizuku，通过无线调试或 Root 启动服务；在 MaaNTE 的「权限管理」里授权。
+3. 建议把游戏加入电池白名单，允许通知和后台运行。
+4. 在「任务」页点「添加任务」，勾选「启动游戏」，确认添加后点「开始任务」。
+5. 首次运行会解压 43 MB 资源和约 130 MB Python runtime，稍等片刻；之后启动会快很多。
+
+## 已验证
+
+- 设备：Xiaomi 25091RP04C，Android 17（API 37），arm64-v8a
+- APK 安装、PI 解析、任务分组、1280×720 虚拟副屏创建均正常
+- Python runtime 内 `numpy 2.3.2`、`cv2 4.11.0`、`onnxruntime 1.31.0`、`Pillow 11.0.0`、`requests`、`mido`、`websockets` 导入正常
+- `agent/main.py` 在 Android 上跳过 venv/pip，直接连接 AgentServer
+- 「启动游戏」任务在虚拟副屏上成功启动 `com.hottagames.yh.laohu`
+
+## Android 差异与限制
+
+| 功能 | 状态 | 说明 |
 |---|---|---|
-| 鏍稿績鏃ュ父/閽撻奔/鍜栧暋/瀹跺叿/棰嗗/淇勭綏鏂柟鍧?闊虫父/鎺掔悆绛夎Е鎽?OCR 浠诲姟 | 鉁?| 璧?MaaFramework Android 鎺у埗鍣?|
-| 铏氭嫙鍓睆 / 鍚庡彴妯″紡 | 鉁?| MaaFwApp VirtualDisplay锛?280脳720@240dpi |
-| 閿洏绫诲姩浣滐紙閽㈢惔銆佽Е鎽镐换鍔￠噷鐨?F/Esc锛?| 鉁?| 瀹夸富鎶?Windows VK 鏄犲皠涓?Android KeyEvent |
-| 闊抽闂伩锛圫oundTrigger锛?| 鉂?| 渚濊禆 Windows WASAPI loopback锛坄soundcard`锛夛紝Android 涓嶆彁渚?|
-| 缃戠粶鍧愭爣/鍦ㄧ嚎鍦板浘瀵艰埅 | 鉂?| 渚濊禆 `pktmon`/`pcap` 鎶撳寘锛孉ndroid 鏃犲搴旀潈闄愪笌鎺ュ彛 |
-| AutoFScroll | 鉂?| 渚濊禆杞鐗╃悊 F 閿紝Android 娌℃湁鍏ㄥ眬閿洏鐘舵€?|
-| 鏁版嵁闆嗛噰闆嗭紙鑷姩椹鹃┒锛?| 鉂?| 鍚屼笂锛屼緷璧栫墿鐞嗛敭鐩樿疆璇?|
-| 鑷姩閽㈢惔 | 鈿狅笍 | 璧版帶鍒跺櫒鎸夐敭娉ㄥ叆锛岄渶娓告垙鎺ュ彈娉ㄥ叆鐨勯敭鐩樹簨浠讹紱涓嶅悓鏈哄瀷鍙兘琚郴缁熸嫤鎴?|
-| 鏇存柊妫€鏌?| 鈿狅笍 | PI 鐨?MirrorChyan rid 鏄闈㈠寘锛孉ndroid 鍖呬細鎻愮ず鈥渞esource not found鈥濓紝涓嶅奖鍝嶄换鍔?|
+| 核心日常/钓鱼/咖啡/家具/领奖/音游等触摸+OCR 任务 | ✅ | 走 MaaFramework Android 控制器和触摸映射 |
+| 虚拟副屏 / 后台模式 | ✅ | MaaFwApp VirtualDisplay，1280×720@240dpi |
+| 移动/交互/返回等按键 | ✅ | 移动/交互为触摸；返回点右上角关闭按钮，启动/登录阶段由 OCR 等待 |
+| 启动/登录/账号选择 | ✅ | 纯 OCR 节点，不依赖模板比对；账号弹窗只点「登录」 |
+| 音游四轨 D/F/J/K | ✅ | 按 `rhythm_config.json` 的轨道坐标多指触摸 |
+| 自动钢琴 | ❌ | 需要每个音符对应的钢琴键布局，当前未在 Android 开放 |
+| 俄罗斯方块 | ❌ | 需要 A/D/J/K/空格对应的触控按钮布局，当前未在 Android 开放 |
+| 排球/新排球/周常排球 | ❌ | 需要排球小游戏的触控按钮布局，当前未在 Android 开放 |
+| 拍立得/文字发布（BagelSpam） | ❌ | 依赖 Delete 键清空文本输入，当前未在 Android 开放 |
+| 音频闪避（SoundTrigger） | ❌ | 依赖 Windows WASAPI loopback（`soundcard`），Android 不提供 |
+| 网络坐标/在线地图导航 | ❌ | 依赖 `pktmon`/`pcap` 抓包，Android 无对应权限与接口 |
+| AutoFScroll | ❌ | 依赖轮询物理 F 键，Android 没有全局键盘状态 |
+| 数据集采集（自动驾驶） | ❌ | 同上，依赖物理键盘轮询 |
+| 更新检查 | ⚠️ | PI 的 MirrorChyan rid 是桌面包，Android 包会提示“resource not found”，不影响任务 |
 
-鏈湪 Android 涓婂紑鏀剧殑浠诲姟浠嶄繚鐣欏湪椤圭洰閲岋紙鎺у埗鍣ㄥ垪琛ㄤ腑娌℃湁 `Android`锛屽洜姝や笉浼氬嚭鐜板湪 Android 浠诲姟椤碉級锛屾闈㈢増涓嶅彈褰卞搷銆?
-## 婧愮爜鏀瑰姩璇存槑
+未在 Android 上开放的任务仍保留在项目里（控制器列表中没有 `Android`，因此不会出现在 Android 任务页），桌面版不受影响。
 
-- `android/host/`锛氳鍓悗鐨?MaaFwApp锛沗build-logic` 涓簲鐢ㄥ寘鍚嶆敼涓?`org.maante`锛屽苟鍔犲叆 `floatingx-compose` 渚濊禆銆?- `android/host/.../KeyCodeMapper.java`锛歐indows VK 鈫?Android KeyEvent 鏄犲皠锛屼緵 `ClickKey`/閽㈢惔浣跨敤銆?- `assets/interface.json`锛氭柊澧?`Adb` 绫诲瀷鐨?`Android` 鎺у埗鍣ㄣ€?- `assets/resource/tasks/*.json`锛氱粰鍙湪 Android 杩愯鐨勪换鍔¤拷鍔?`Android` 鎺у埗鍣ㄣ€?- `assets/resource/tasks/StartGame.json` + `base/pipeline/Common/StartGame.json`锛氬惎鍔ㄦ父鎴忎换鍔°€?- `agent/main.py`锛欰ndroid 璺宠繃 venv 鍜?pip锛岀洿鎺ヤ娇鐢ㄦ墦鍖呰繍琛屾椂銆?- `agent/custom/action/auto_piano/*`锛歐indows API 寤惰繜鍔犺浇锛汚ndroid 璧?Maa 鎺у埗鍣ㄣ€?- `agent/custom/action/SoundTrigger/SoundListener.py`锛氭闈㈤煶棰戜緷璧栧彉涓哄彲閫夈€?- `agent/custom/action/__init__.py`锛氬悇鍔ㄤ綔妯″潡鐙珛瀵煎叆锛屽崟涓闈笓灞炰緷璧栦笉浼氭嫋鍨叏閮ㄥ姩浣溿€?
-鎵€鏈夊彲閲嶅搴旂敤鐨勬敼鍔ㄩ兘闆嗕腑鍦?`android/scripts/apply_port_patches.py`锛屼笂娓稿悓姝ュ悗閲嶆柊鎵ц鍗冲彲銆?
-## 璁稿彲
+## 源码改动说明
 
-- MaaNTE锛欰GPL-3.0-only
-- MaaFwApp / MaaAgentCoreAndroid锛欰GPL-3.0
-- MaaFramework锛歀GPL-3.0
+- `android/host/`：裁剪后的 MaaFwApp；`build-logic` 中应用包名改为 `org.maante`，并加入 `floatingx-compose` 依赖。
+- `android/host/.../TouchKeyMap.java`：Windows VK → 触摸/摇杆映射，供 `ClickKey`、`KeyDown`、`KeyUp` 使用；不注入任何键盘事件。
+- `android/host/.../InputControlUtils.java`：`keyDown`/`keyUp` 改为调用 `TouchKeyMap`，删除了系统 Back 注入。
+- `assets/resource/base/pipeline/Interface/Scene/Scene.json`：新增启动/登录/账号选择的 OCR 公开节点，并排在旧模板识别和 Esc 兜底之前。
+- `agent/custom/action/Common/click.py`：`click_override` 支持 `android_target`，登录页在 Android 上点屏幕正中央，桌面端仍点 OCR 文字。
+- `assets/interface.json`：新增 `Adb` 类型的 `Android` 控制器。
+- `assets/resource/tasks/*.json`：给可在 Android 运行的任务追加 `Android` 控制器；钢琴/Tetris/排球/BagelSpam 等只保留桌面控制器。
+- `assets/resource/tasks/StartGame.json` + `base/pipeline/Common/StartGame.json`：启动游戏任务。
+- `agent/main.py`：Android 跳过 venv 和 pip，直接使用打包运行时。
+- `agent/custom/action/rhythm/feats/play.py`：音游开始时切换四轨触摸模式，结束时恢复世界模式。
+- `agent/custom/action/auto_piano/*`：Windows API 延迟加载；Android 当前不开放自动钢琴。
+- `agent/custom/action/SoundTrigger/SoundListener.py`：桌面音频依赖变为可选。
+- `agent/custom/action/__init__.py`：各动作模块独立导入，单个桌面专属依赖不会拖垮全部动作。
 
-鏈洰褰曚繚鐣?MaaFwApp 鐨?`LICENSE` 涓庝笂娓歌鏄庯紱鍒嗗彂 APK 鏃惰鍚屾椂閬靛畧涓婅堪璁稿彲璇併€
+所有可重复应用的改动都集中在 `android/scripts/apply_port_patches.py`，上游同步后重新执行即可。
+
+## 许可
+
+- MaaNTE：AGPL-3.0-only
+- MaaFwApp / MaaAgentCoreAndroid：AGPL-3.0
+- MaaFramework：LGPL-3.0
+
+本目录保留 MaaFwApp 的 `LICENSE` 与上游说明；分发 APK 时请同时遵守上述许可证。

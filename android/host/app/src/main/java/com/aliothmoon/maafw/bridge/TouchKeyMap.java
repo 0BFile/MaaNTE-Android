@@ -1,0 +1,372 @@
+package com.aliothmoon.maafw.bridge;
+
+import android.view.KeyEvent;
+
+/**
+ * Translates desktop key actions into Android touch gestures.
+ *
+ * <p>The Android client has no usable keyboard path: injecting key events does
+ * not reach the game, and even if it did the mobile UI is driven by touch.  All
+ * {@code ClickKey}/{@code KeyDown}/{@code KeyUp} actions therefore land here and
+ * become taps or joystick drags on the 1280x720 virtual display.
+ *
+ * <p>Coordinates are the ones used by the mobile client.  They are deliberately
+ * kept in one place so a different resolution/layout only needs a new table.
+ */
+public final class TouchKeyMap {
+    private TouchKeyMap() {
+    }
+
+    // 1280x720 virtual display, matching the PI's coordinate baseline.
+    private static final int JOY_CENTER_X = 220;
+    private static final int JOY_CENTER_Y = 570;
+    private static final int JOY_RADIUS = 90;
+    private static final int JOY_CONTACT = 0;
+
+    // Rhythm lanes: same fractions as agent/custom/action/rhythm's
+    // rhythm_config.json (center_x_frac, judge_line_y_frac).
+    private static final int[] LANE_X = {288, 520, 763, 987};
+    private static final int LANE_Y = 562;
+    private static final int LANE_CONTACT_BASE = 1;
+
+    // Special mode markers sent by the rhythm custom action through
+    // post_key_down/up.  They never reach the game.
+    private static final int MODE_WORLD = 0;
+    private static final int MODE_RHYTHM = 1;
+    private static final int MODE_RHYTHM_MARKER = 250;
+    private static final int MODE_WORLD_MARKER = 251;
+    private static final long RHYTHM_MODE_TIMEOUT_MS = 15 * 60 * 1000L;
+
+    private static final int TAP_CONTACT_BASE = 8;
+    private static final int MAX_TAP_CONTACTS = TouchPointerSequence.MAX_CONTACTS - TAP_CONTACT_BASE;
+
+    // Key codes are Windows VK values used by the desktop pipelines.
+    private static final int VK_LBUTTON = 0x01;
+    private static final int VK_SHIFT = 0x10;
+    private static final int VK_LSHIFT = 0xA0;
+    private static final int VK_RSHIFT = 0xA1;
+    private static final int VK_ESCAPE = 0x1B;
+    private static final int VK_SPACE = 0x20;
+    private static final int VK_RETURN = 0x0D;
+    private static final int VK_F = 0x46;
+    private static final int VK_E = 0x45;
+    private static final int VK_Q = 0x51;
+    private static final int VK_M = 0x4D;
+    private static final int VK_J = 0x4A;
+    private static final int VK_T = 0x54;
+    private static final int VK_R = 0x52;
+    private static final int VK_G = 0x47;
+    private static final int VK_B = 0x42;
+    private static final int VK_C = 0x43;
+    private static final int VK_A = 0x41;
+    private static final int VK_D = 0x44;
+    private static final int VK_S = 0x53;
+    private static final int VK_W = 0x57;
+    private static final int VK_DELETE = 0x2E;
+
+    private static final int[] DIR_UP = {0, -1};
+    private static final int[] DIR_DOWN = {0, 1};
+    private static final int[] DIR_LEFT = {-1, 0};
+    private static final int[] DIR_RIGHT = {1, 0};
+
+    private static boolean joystickActive;
+    private static int joystickDisplayId;
+    private static boolean upPressed;
+    private static boolean downPressed;
+    private static boolean leftPressed;
+    private static boolean rightPressed;
+    private static int lastJoyX = JOY_CENTER_X;
+    private static int lastJoyY = JOY_CENTER_Y;
+
+    private static boolean[] laneDown = new boolean[4];
+    private static int laneDisplayId;
+
+    private static int mode = MODE_WORLD;
+    private static long rhythmModeUntil;
+
+    /** Per-key tap state so simultaneous keyDown/keyUp pairs do not collide. */
+    private static final class TapState {
+        int contact;
+        int x;
+        int y;
+        long downAt;
+    }
+
+    private static final TapState[] TAP_STATES = new TapState[256];
+
+    static {
+        for (int i = 0; i < TAP_STATES.length; i++) {
+            TAP_STATES[i] = new TapState();
+        }
+    }
+
+    public static synchronized boolean onKeyDown(int keyCode, int displayId) {
+        if (keyCode == MODE_RHYTHM_MARKER) {
+            mode = MODE_RHYTHM;
+            rhythmModeUntil = System.currentTimeMillis() + RHYTHM_MODE_TIMEOUT_MS;
+            return true;
+        }
+        if (keyCode == MODE_WORLD_MARKER) {
+            mode = MODE_WORLD;
+            rhythmModeUntil = 0;
+            releaseAllRhythmLanes(displayId);
+            return true;
+        }
+        if (mode == MODE_RHYTHM && System.currentTimeMillis() > rhythmModeUntil) {
+            releaseAllRhythmLanes(0);
+            mode = MODE_WORLD;
+        }
+
+        if (isModifier(keyCode) || keyCode == VK_DELETE) {
+            return true;
+        }
+
+        if (mode == MODE_RHYTHM) {
+            int lane = rhythmLane(keyCode);
+            if (lane >= 0) {
+                if (!laneDown[lane]) {
+                    laneDown[lane] = true;
+                    laneDisplayId = displayId;
+                    InputControlUtils.down(LANE_X[lane], LANE_Y,
+                            LANE_CONTACT_BASE + lane, displayId);
+                }
+                return true;
+            }
+        }
+
+        int[] dir = direction(keyCode);
+        if (dir != null) {
+            setJoystickDirection(keyCode, true);
+            updateJoystick(displayId);
+            return true;
+        }
+
+        int[] point = tapPoint(keyCode);
+        if (point == null) {
+            // Not a key the mobile UI exposes; consume it rather than sending
+            // a keyboard event the game would ignore.
+            return true;
+        }
+        return tapDown(keyCode, point[0], point[1], displayId);
+    }
+
+    public static synchronized boolean onKeyUp(int keyCode, int displayId) {
+        if (keyCode == MODE_RHYTHM_MARKER || keyCode == MODE_WORLD_MARKER) {
+            return true;
+        }
+        if (mode == MODE_RHYTHM) {
+            int lane = rhythmLane(keyCode);
+            if (lane >= 0) {
+                if (laneDown[lane]) {
+                    laneDown[lane] = false;
+                    InputControlUtils.up(LANE_X[lane], LANE_Y,
+                            LANE_CONTACT_BASE + lane, laneDisplayId);
+                }
+                return true;
+            }
+        }
+
+        int[] dir = direction(keyCode);
+        if (dir != null) {
+            setJoystickDirection(keyCode, false);
+            updateJoystick(displayId);
+            return true;
+        }
+
+        int[] point = tapPoint(keyCode);
+        if (point == null) {
+            return true;
+        }
+        return tapUp(keyCode, point[0], point[1], displayId);
+    }
+
+    private static boolean tapDown(int keyCode, int x, int y, int displayId) {
+        if (keyCode < 0 || keyCode >= TAP_STATES.length) {
+            return true;
+        }
+        TapState state = TAP_STATES[keyCode];
+        state.x = x;
+        state.y = y;
+        state.downAt = System.currentTimeMillis();
+        state.contact = TAP_CONTACT_BASE + (keyCode % MAX_TAP_CONTACTS);
+        return InputControlUtils.down(x, y, state.contact, displayId)
+                == InputControlUtils.TouchResult.DELIVERED;
+    }
+
+    private static boolean tapUp(int keyCode, int x, int y, int displayId) {
+        if (keyCode < 0 || keyCode >= TAP_STATES.length) {
+            return true;
+        }
+        TapState state = TAP_STATES[keyCode];
+        // A down/up pair from ClickKey is often only a few milliseconds apart;
+        // the game's mobile UI needs a short press to register.
+        long held = System.currentTimeMillis() - state.downAt;
+        if (held < 55) {
+            try {
+                Thread.sleep(55 - held);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+        return InputControlUtils.up(x, y, state.contact, displayId);
+    }
+
+    private static void setJoystickDirection(int keyCode, boolean pressed) {
+        switch (keyCode) {
+            case VK_W:
+            case KeyEvent.KEYCODE_DPAD_UP:
+                upPressed = pressed;
+                break;
+            case VK_S:
+            case KeyEvent.KEYCODE_DPAD_DOWN:
+                downPressed = pressed;
+                break;
+            case VK_A:
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+                leftPressed = pressed;
+                break;
+            case VK_D:
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+                rightPressed = pressed;
+                break;
+            default:
+                break;
+        }
+    }
+
+    private static void updateJoystick(int displayId) {
+        boolean any = upPressed || downPressed || leftPressed || rightPressed;
+        if (!any) {
+            if (joystickActive) {
+                InputControlUtils.up(lastJoyX, lastJoyY, JOY_CONTACT, joystickDisplayId);
+                joystickActive = false;
+            }
+            return;
+        }
+
+        int dx = (rightPressed ? 1 : 0) - (leftPressed ? 1 : 0);
+        int dy = (downPressed ? 1 : 0) - (upPressed ? 1 : 0);
+        double length = Math.hypot(dx, dy);
+        int x = JOY_CENTER_X + (int) Math.round(dx / length * JOY_RADIUS);
+        int y = JOY_CENTER_Y + (int) Math.round(dy / length * JOY_RADIUS);
+
+        if (!joystickActive) {
+            // The mobile game uses a floating joystick: it appears where the
+            // finger goes down, so start at the base and drag to the direction.
+            joystickDisplayId = displayId;
+            InputControlUtils.down(JOY_CENTER_X, JOY_CENTER_Y, JOY_CONTACT, displayId);
+            joystickActive = true;
+        }
+        InputControlUtils.move(x, y, JOY_CONTACT, joystickDisplayId);
+        lastJoyX = x;
+        lastJoyY = y;
+    }
+
+    private static void releaseAllRhythmLanes(int displayId) {
+        for (int i = 0; i < laneDown.length; i++) {
+            if (laneDown[i]) {
+                laneDown[i] = false;
+                InputControlUtils.up(LANE_X[i], LANE_Y, LANE_CONTACT_BASE + i,
+                        laneDisplayId != 0 ? laneDisplayId : displayId);
+            }
+        }
+    }
+
+    private static boolean isModifier(int keyCode) {
+        // Shift is the mobile dodge button, not a modifier.
+        return keyCode == 0x11 || keyCode == 0x12
+                || keyCode == 0xA2 || keyCode == 0xA3
+                || keyCode == 0xA4 || keyCode == 0xA5;
+    }
+
+    private static int rhythmLane(int keyCode) {
+        switch (keyCode) {
+            case VK_D:
+                return 0;
+            case VK_F:
+                return 1;
+            case 0x4A: // J
+                return 2;
+            case 0x4B: // K
+                return 3;
+            default:
+                return -1;
+        }
+    }
+
+    private static int[] direction(int keyCode) {
+        switch (keyCode) {
+            case VK_W:
+            case KeyEvent.KEYCODE_DPAD_UP:
+                return DIR_UP;
+            case VK_S:
+            case KeyEvent.KEYCODE_DPAD_DOWN:
+                return DIR_DOWN;
+            case VK_A:
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+                return DIR_LEFT;
+            case VK_D:
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+                return DIR_RIGHT;
+            default:
+                return null;
+        }
+    }
+
+    private static int[] tapPoint(int keyCode) {
+        switch (keyCode) {
+            case VK_ESCAPE: // menu icon in-world / close X in full-screen menus
+                // Startup/login screens are OCR-matched in the pipeline, so
+                // this fallback must not fire before the world is ready.
+                return new int[]{1219, 44};
+            case VK_F:      // interact / pet / pick up (pending calibration)
+                return new int[]{822, 394};
+            case VK_Q:      // ultimate (top of the third column from right)
+                return new int[]{925, 520};
+            case VK_E:      // skill (bottom of the third column from right)
+                return new int[]{920, 640};
+            case VK_LBUTTON: // normal attack
+                return new int[]{1022, 572};
+            case VK_R:      // weapon skill (top of the leftmost column)
+                return new int[]{850, 477};
+            case VK_G:      // aim (bottom of the leftmost column)
+                return new int[]{842, 573};
+            case VK_SHIFT:  // dodge (bottom of the rightmost column)
+            case VK_LSHIFT:
+            case VK_RSHIFT:
+                return new int[]{1127, 637};
+            case VK_M:      // map (top-left minimap)
+                return new int[]{118, 105};
+            case VK_J:      // quests (top-left, lower-left icon)
+                return new int[]{45, 155};
+            case VK_T:      // quick item (right of the HP bar)
+                return new int[]{780, 665};
+            case VK_RETURN: // chat (bottom-left)
+                return new int[]{60, 665};
+            case VK_B:      // bag
+                return new int[]{1089, 44};
+            case VK_C:      // characters
+                return new int[]{1149, 44};
+            case 0x70:      // F1 exploration guide
+                return new int[]{833, 44};
+            case 0x71:      // F2 battle pass / 历练奖赏
+                return new int[]{893, 44};
+            case 0x72:      // F3 market / 集市
+                return new int[]{965, 44};
+            case 0x73:      // F4 events
+                return new int[]{1028, 44};
+            case 0x74:      // F5 city tycoon / 都市大亨
+                return new int[]{233, 41};
+            case VK_SPACE:  // jump (top of the rightmost column)
+                return new int[]{1127, 517};
+            case 0x31:      // 1: first party member (right-center, top)
+                return new int[]{1160, 150};
+            case 0x32:      // 2: second party member
+                return new int[]{1160, 240};
+            case 0x33:      // 3: third party member
+                return new int[]{1160, 330};
+            default:
+                return null;
+        }
+    }
+}

@@ -7,10 +7,14 @@
             "__ScenePrivateMenuListEnterWorld",
             "__ScenePrivateMiniWorldEnterWorld",
             "__ScenePrivateAnyEnterWorldSuccess",
+            "[JumpBack]SceneStartupLogo",
+            "[JumpBack]SceneStartupNotice",
+            "[JumpBack]SceneStartupVerify",
+            "[JumpBack]SceneLoginAccount",
+            "[JumpBack]SceneLoginContinue",
             "[JumpBack]__ScenePrivateLogin",
             "[JumpBack]SceneLoadingType1",
             "[JumpBack]SceneLoadingType2",
-            //"[JumpBack]SceneClickCloseButton",
             "[JumpBack]__ScenePrivateAnyExit"
         ]
     },
@@ -80,5 +84,75 @@
             "CloseButton"
         ],
         "action": "Click"
+    },
+    "SceneStartupLogo": {
+        "desc": "启动 HOTTA STUDIO Logo（OCR 等待，不做退出操作）",
+        "recognition": "OCR",
+        "roi": [380, 200, 560, 240],
+        "expected": ["HOTTA", "STUDIO"],
+        "threshold": 0.3,
+        "pre_delay": 0,
+        "post_delay": 1000,
+        "rate_limit": 0,
+        "next": ["SceneStartupLogo", "__ScenePrivateNextTrue"]
+    },
+    "SceneStartupNotice": {
+        "desc": "健康游戏忠告（OCR 等待，不做退出操作）",
+        "recognition": "OCR",
+        "roi": [300, 180, 680, 320],
+        "expected": ["健康游戏忠告", "抵制不良游戏", "适度游戏益脑", "合理安排时间"],
+        "threshold": 0.3,
+        "pre_delay": 0,
+        "post_delay": 1000,
+        "rate_limit": 0,
+        "next": ["SceneStartupNotice", "__ScenePrivateNextTrue"]
+    },
+    "SceneStartupVerify": {
+        "desc": "资源校验/更新中（OCR 等待，不做退出操作）",
+        "recognition": "OCR",
+        "roi": [1000, 630, 270, 80],
+        "expected": ["资源校验", "校验中", "资源校驗", "校驗中", "更新中", "检查更新", "檢查更新"],
+        "threshold": 0.3,
+        "pre_delay": 0,
+        "post_delay": 1000,
+        "rate_limit": 0,
+        "next": ["SceneStartupVerify", "__ScenePrivateNextTrue"]
+    },
+    "SceneLoginContinue": {
+        "desc": "登录页：识别「进入游戏」，Android 点击屏幕正中央",
+        "recognition": "OCR",
+        "roi": [400, 550, 480, 140],
+        "expected": ["进入游戏", "進入遊戲", "Start", "GAME", "Game", "ゲーム開始", "게임 시작"],
+        "threshold": 0.3,
+        "action": "Custom",
+        "custom_action": "click_override",
+        "custom_action_param": {
+            "android_target": [600, 320, 80, 80]
+        },
+        "pre_delay": 0,
+        "post_delay": 1000,
+        "rate_limit": 0,
+        "next": [
+            "__ScenePrivateAnyEnterWorldSuccess",
+            "[JumpBack]SceneLoginAccount",
+            "[JumpBack]SceneLoadingType2"
+        ]
+    },
+    "SceneLoginAccount": {
+        "desc": "账号选择弹窗：只识别「登录」按钮，ROI 排除「其他登录方式」",
+        "recognition": "OCR",
+        "roi": [425, 381, 429, 46],
+        "expected": ["登录", "登錄", "Log in", "Login", "ログイン", "로그인"],
+        "threshold": 0.3,
+        "action": "Click",
+        "pre_delay": 0,
+        "post_delay": 1000,
+        "rate_limit": 0,
+        "next": [
+            "__ScenePrivateAnyEnterWorldSuccess",
+            "[JumpBack]SceneLoadingType2",
+            "[JumpBack]SceneStartupVerify",
+            "[JumpBack]SceneLoginContinue"
+        ]
     }
 }

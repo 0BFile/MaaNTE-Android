@@ -4,6 +4,7 @@
             "name": "Fish",
             "label": "$task_fish_label",
             "entry": "FishEntrance",
+            "controller": ["Android", "Win32", "Win32-Front"],
             "option": [
                 "FishLoopInfinite",
                 "FishNumber",
@@ -18,6 +19,7 @@
             "name": "FishNew",
             "label": "$task_fish_new_label",
             "entry": "FishNewEntrance",
+            "controller": ["Android", "Win32", "Win32-Front"],
             "description": "$task_fish_new_desc",
             "option": [
                 "FishNewAutoNavi",

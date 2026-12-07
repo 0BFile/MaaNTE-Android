@@ -38,6 +38,99 @@ DESKTOP_ONLY_TASKS = {
     "AutonomousDrivingDataset.json",
 }
 
+# These tasks are built around a real keyboard layout (piano notes, Tetris
+# move/rotate/drop keys, volleyball hotkeys, text-editing Delete).  They stay
+# available on desktop but are not advertised on Android until a calibrated
+# touch/gamepad layout exists.
+ANDROID_DISABLED_TASKS = {
+    "AutoPlay.json",
+    "Tetris.json",
+    "BagelSpam.json",
+    "Volleyball.json",
+    "VolleyballWeekly.json",
+    "NewVolleyball.json",
+}
+
+SCENE_INTERFACE = (
+    ASSETS / "resource" / "base" / "pipeline" / "Interface" / "Scene" / "Scene.json"
+)
+SCENE_MENU = ASSETS / "resource" / "base" / "pipeline" / "SceneManager" / "SceneMenu.json"
+
+# OCR-only startup/login interface nodes.  The Android client does not accept
+# keyboard input, and the old fallback (Esc -> top-right tap) spammed the map
+# button while the game was still checking resources or logging in.  These
+# nodes wait on the actual on-screen text and only then advance the flow.
+SCENE_OCR_NODES = '''    "SceneStartupLogo": {
+        "desc": "启动 HOTTA STUDIO Logo（OCR 等待，不做退出操作）",
+        "recognition": "OCR",
+        "roi": [380, 200, 560, 240],
+        "expected": ["HOTTA", "STUDIO"],
+        "threshold": 0.3,
+        "pre_delay": 0,
+        "post_delay": 1000,
+        "rate_limit": 0,
+        "next": ["SceneStartupLogo", "__ScenePrivateNextTrue"]
+    },
+    "SceneStartupNotice": {
+        "desc": "健康游戏忠告（OCR 等待，不做退出操作）",
+        "recognition": "OCR",
+        "roi": [300, 180, 680, 320],
+        "expected": ["健康游戏忠告", "抵制不良游戏", "适度游戏益脑", "合理安排时间"],
+        "threshold": 0.3,
+        "pre_delay": 0,
+        "post_delay": 1000,
+        "rate_limit": 0,
+        "next": ["SceneStartupNotice", "__ScenePrivateNextTrue"]
+    },
+    "SceneStartupVerify": {
+        "desc": "资源校验/更新中（OCR 等待，不做退出操作）",
+        "recognition": "OCR",
+        "roi": [1000, 630, 270, 80],
+        "expected": ["资源校验", "校验中", "资源校驗", "校驗中", "更新中", "检查更新", "檢查更新"],
+        "threshold": 0.3,
+        "pre_delay": 0,
+        "post_delay": 1000,
+        "rate_limit": 0,
+        "next": ["SceneStartupVerify", "__ScenePrivateNextTrue"]
+    },
+    "SceneLoginContinue": {
+        "desc": "登录页：识别「进入游戏」，Android 点击屏幕正中央",
+        "recognition": "OCR",
+        "roi": [400, 550, 480, 140],
+        "expected": ["进入游戏", "進入遊戲", "Start", "GAME", "Game", "ゲーム開始", "게임 시작"],
+        "threshold": 0.3,
+        "action": "Custom",
+        "custom_action": "click_override",
+        "custom_action_param": {
+            "android_target": [600, 320, 80, 80]
+        },
+        "pre_delay": 0,
+        "post_delay": 1000,
+        "rate_limit": 0,
+        "next": [
+            "__ScenePrivateAnyEnterWorldSuccess",
+            "[JumpBack]SceneLoginAccount",
+            "[JumpBack]SceneLoadingType2"
+        ]
+    },
+    "SceneLoginAccount": {
+        "desc": "账号选择弹窗：只识别「登录」按钮，ROI 排除「其他登录方式」",
+        "recognition": "OCR",
+        "roi": [425, 381, 429, 46],
+        "expected": ["登录", "登錄", "Log in", "Login", "ログイン", "로그인"],
+        "threshold": 0.3,
+        "action": "Click",
+        "pre_delay": 0,
+        "post_delay": 1000,
+        "rate_limit": 0,
+        "next": [
+            "__ScenePrivateAnyEnterWorldSuccess",
+            "[JumpBack]SceneLoadingType2",
+            "[JumpBack]SceneStartupVerify",
+            "[JumpBack]SceneLoginContinue"
+        ]
+    }'''
+
 
 def read(path: Path) -> str:
     return path.read_text(encoding="utf-8")
@@ -305,11 +398,118 @@ def patch_locales() -> None:
         write(path, text)
 
 
+def patch_scene_ocr() -> None:
+    """Add OCR-only startup/login interface nodes and wire them in.
+
+    The private SceneManager nodes still keep their desktop template checks;
+    these public nodes run first and handle the Android screens that have no
+    keyboard equivalent (resource verification, login, account selection).
+    """
+    path = SCENE_INTERFACE
+    text = read(path)
+
+    if '"SceneLoginAccount"' not in text:
+        root = text.rfind("}")
+        head = text[:root].rstrip()
+        if not head.endswith(","):
+            head += ","
+        text = head + "\n" + SCENE_OCR_NODES + "\n}\n"
+
+    block_start = text.index('"SceneAnyEnterWorld"')
+    block_end = text.index('"SceneLoadingType1"', block_start)
+    block = text[block_start:block_end]
+    if '"[JumpBack]SceneStartupLogo"' not in block:
+        match = re.search(
+            r'"next"\s*:\s*\[.*?\n\s*\]', block, flags=re.DOTALL
+        )
+        if not match:
+            raise SystemExit(f"SceneAnyEnterWorld next list not found in {path}")
+        new_next = '''"next": [
+            "[JumpBack]__SceneCheckOSD",
+            "__ScenePrivateMenuListEnterWorld",
+            "__ScenePrivateMiniWorldEnterWorld",
+            "__ScenePrivateAnyEnterWorldSuccess",
+            "[JumpBack]SceneStartupLogo",
+            "[JumpBack]SceneStartupNotice",
+            "[JumpBack]SceneStartupVerify",
+            "[JumpBack]SceneLoginAccount",
+            "[JumpBack]SceneLoginContinue",
+            "[JumpBack]__ScenePrivateLogin",
+            "[JumpBack]SceneLoadingType1",
+            "[JumpBack]SceneLoadingType2",
+            "[JumpBack]__ScenePrivateAnyExit"
+        ]'''
+        block = block[: match.start()] + new_next + block[match.end():]
+        text = text[:block_start] + block + text[block_end:]
+
+    write(path, text)
+
+
+def patch_phone_menu_exit() -> None:
+    """Use a touch outside the panel to close Android's phone menu.
+
+    The scene node originally sent Esc, which is correct on desktop.  On
+    Android the phone menu has no close button and Esc maps to the top-right
+    area covered by the panel, so it would loop there forever.
+    """
+    path = SCENE_MENU
+    text = read(path)
+    if '"phone_menu_exit"' in text:
+        return
+    old = '''        "action": {
+            "type": "ClickKey",
+            "param": {
+                "key": [
+                    27
+                ]
+            }
+        },'''
+    new = '''        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "phone_menu_exit"
+            }
+        },'''
+    if old not in text:
+        raise SystemExit(f"phone menu ClickKey anchor not found in {path}")
+    text = text.replace(old, new, 1)
+    write(path, text)
+
+
+ANDROID_TASKS_WITHOUT_CONTROLLER = {"Fish.json", "Rhythm.json", "Touch.json"}
+
+
+def add_controller_to_tasks(path: Path, text: str, controllers: str) -> str:
+    """Add a controller[] to task objects that have none (usually single-task files)."""
+    if '"controller"' in text:
+        return text
+    return re.sub(
+        r'^(\s*)"entry"\s*:\s*("[^"]*")\s*,?\s*$',
+        rf'\1"entry": \2,\n\1"controller": {controllers},',
+        text,
+        flags=re.MULTILINE,
+    )
+
+
 def patch_tasks() -> None:
     for path in sorted(TASKS.rglob("*.json")):
-        if path.name in DESKTOP_ONLY_TASKS:
-            continue
         text = read(path)
+        disabled = path.name in DESKTOP_ONLY_TASKS or path.name in ANDROID_DISABLED_TASKS
+        if disabled:
+            if '"Android"' in text:
+                text = re.sub(r'^\s*"Android",\s*$\n?', "", text, flags=re.MULTILINE)
+            if path.name not in ("BagelSpam.json", "Volleyball.json", "VolleyballWeekly.json", "NewVolleyball.json"):
+                text = add_controller_to_tasks(path, text, '["Win32", "Win32-Front"]')
+            write(path, text)
+            continue
+
+        if path.name in ANDROID_TASKS_WITHOUT_CONTROLLER:
+            text = add_controller_to_tasks(
+                path, text, '["Android", "Win32", "Win32-Front"]'
+            )
+            write(path, text)
+            continue
+
         if '"Android"' in text:
             continue
         match = re.search(r'^(\s*)"controller"\s*:\s*\[\s*$', text, flags=re.MULTILINE)
@@ -332,6 +532,8 @@ def main() -> None:
     patch_action_init()
     patch_interface()
     patch_locales()
+    patch_scene_ocr()
+    patch_phone_menu_exit()
     patch_tasks()
     print("Android port patches applied.")
 

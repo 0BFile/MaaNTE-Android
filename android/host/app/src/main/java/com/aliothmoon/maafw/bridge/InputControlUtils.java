@@ -252,30 +252,17 @@ public final class InputControlUtils {
         return apply(TouchPointerSequence.Kind.Up, x, y, contact, displayId) == TouchResult.DELIVERED;
     }
 
+    /**
+     * Desktop pipelines author key actions (WASD/F/Esc/...).  Android has no
+     * usable keyboard path, so every key is translated into a touch gesture on
+     * the virtual display by {@link TouchKeyMap}.
+     */
     public static boolean keyDown(int keyCode, int displayId) {
-        return injectKey(KeyEvent.ACTION_DOWN, keyCode, displayId,
-                InputManager.INJECT_INPUT_EVENT_MODE_WAIT_FOR_FINISH);
+        return TouchKeyMap.onKeyDown(keyCode, displayId);
     }
 
     public static boolean keyUp(int keyCode, int displayId) {
-        return injectKey(KeyEvent.ACTION_UP, keyCode, displayId, InputManager.INJECT_INPUT_EVENT_MODE_ASYNC);
-    }
-
-    private static boolean injectKey(int action, int keyCode, int displayId, int mode) {
-        keyCode = KeyCodeMapper.toAndroid(keyCode);
-        long now = SystemClock.uptimeMillis();
-        KeyEvent keyEvent = new KeyEvent(now, now, action, keyCode, 0);
-
-        if (!setDisplayId(keyEvent, displayId)) {
-            logKeyFailure(keyEvent, displayId, mode, STAGE_SET_DISPLAY_ID, -1);
-            return false;
-        }
-        long start = SystemClock.elapsedRealtimeNanos();
-        boolean injected = getManager().injectInputEvent(keyEvent, mode);
-        if (!injected) {
-            logKeyFailure(keyEvent, displayId, mode, STAGE_INJECT, SystemClock.elapsedRealtimeNanos() - start);
-        }
-        return injected;
+        return TouchKeyMap.onKeyUp(keyCode, displayId);
     }
 
     /** 最后一个事件等目标窗口处理完才返回，紧接着的点击不能抢在文字送达之前；失败日志不带键码，能拼回原文 */
@@ -332,17 +319,7 @@ public final class InputControlUtils {
                 + displaySnapshot(displayId));
     }
 
-    private static void logKeyFailure(KeyEvent event, int displayId, int mode, String stage, long injectNanos) {
-        Ln.w(TAG + ": key inject failed"
-                + " stage=" + stage
-                + " action=" + (event.getAction() == KeyEvent.ACTION_DOWN ? "DOWN" : "UP")
-                + " keyCode=" + (isSensitiveInput() ? REDACTED : String.valueOf(event.getKeyCode()))
-                + " displayId=" + displayId
-                + " eventDisplayId=" + InputManager.getDisplayIdForLog(event)
-                + " mode=" + injectModeName(mode)
-                + elapsedSuffix(injectNanos)
-                + displaySnapshot(displayId));
-    }
+    
 
     /**
      * contact 是调用方的手指编号，pointerId 是发给系统的编号，两者已解耦，都要打出来
