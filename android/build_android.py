@@ -1,0 +1,316 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Build the MaaNTE Android APK.
+
+The Android host is a trimmed, vendored copy of MaaFwApp
+(https://github.com/Aliothmoon/MaaFwApp, AGPL-3.0).  This script wires the
+MaaNTE project into it:
+
+  1. apply the small source patches in ``scripts/apply_port_patches.py``
+  2. stage ``assets/`` + ``agent/`` into the PI root the host consumes
+  3. deploy the MaaFramework Android native libraries
+  4. build a CPython + MaaFramework agent runtime and install the Android
+     wheels for OpenCV / onnxruntime / Pillow
+  5. run the Gradle build and copy the APK to ``~/product``
+
+Typical use (Windows, from the repository root)::
+
+    python android/build_android.py
+
+Everything expensive is cached under ``android/.cache``; rerunning after a
+source-only change reuses the native libraries, Python runtime and models.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import urllib.request
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]          # <repo>
+ANDROID = ROOT / "android"
+HOST = ANDROID / "host"
+CACHE = ANDROID / ".cache"
+PI = ANDROID / "pi"
+AGENT_DIST = ANDROID / "agent-dist"
+
+MAAFW_VERSION = "v5.16.1"
+AGENT_CORE_TAG = "3.13.15-maafw5.16.1"
+DEFAULT_PROXY = os.environ.get("GH_PROXY", "https://ghfast.top/")
+
+MAAFW_URL = (
+    "https://github.com/MaaXYZ/MaaFramework/releases/download/"
+    f"{MAAFW_VERSION}/MAA-android-aarch64-{MAAFW_VERSION}.zip"
+)
+AGENT_CORE_URL = (
+    "https://github.com/Aliothmoon/MaaAgentCoreAndroid/releases/download/"
+    f"{AGENT_CORE_TAG}/agent-core-3.13.15-arm64-v8a.tar.gz"
+)
+
+MODEL_FILES = [
+    (
+        "MaaXYZ/MaaCommonAssets/9adc92ed264318c4d13dcf6df4565c746169a20e/"
+        "OCR/ppocr_v5/zh_cn/det.onnx",
+        "assets/resource/base/model/ocr/det.onnx",
+    ),
+    (
+        "MaaXYZ/MaaCommonAssets/9adc92ed264318c4d13dcf6df4565c746169a20e/"
+        "OCR/ppocr_v5/zh_cn/rec.onnx",
+        "assets/resource/base/model/ocr/rec.onnx",
+    ),
+    (
+        "MaaXYZ/MaaCommonAssets/9adc92ed264318c4d13dcf6df4565c746169a20e/"
+        "OCR/ppocr_v5/zh_cn/keys.txt",
+        "assets/resource/base/model/ocr/keys.txt",
+    ),
+    (
+        "1bananachicken/MaaNTEModels/4eb387e377b270babe04b438b8051ffb487eef47/"
+        "classify/best2.onnx",
+        "assets/resource/base/model/classify/best2.onnx",
+    ),
+    (
+        "1bananachicken/MaaNTEModels/4eb387e377b270babe04b438b8051ffb487eef47/"
+        "navi/pointer_model.onnx",
+        "assets/resource/base/model/navi/pointer_model.onnx",
+    ),
+]
+
+WHEEL_INDEXES = [
+    "https://mobilestudio-androidide.github.io/MobileStudio-AndroidPython/simple/",
+    "https://chaquo.com/pypi-13.1/",
+    "https://ririv.github.io/android-wheels/",
+]
+
+
+def log(message: str) -> None:
+    print(f"[android] {message}", flush=True)
+
+
+def run(cmd: list[str], cwd: Path | None = None) -> None:
+    log("RUN: " + " ".join(str(part) for part in cmd))
+    result = subprocess.run(cmd, cwd=cwd)
+    if result.returncode != 0:
+        raise SystemExit(result.returncode)
+
+
+def download(url: str, dest: Path) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if dest.is_file() and dest.stat().st_size > 1024:
+        log(f"cached {dest.name}")
+        return
+    candidates = [url]
+    if ("github.com/" in url or "githubusercontent.com/" in url) and DEFAULT_PROXY:
+        candidates.insert(0, DEFAULT_PROXY.rstrip("/") + "/" + url)
+    last: Exception | None = None
+    for candidate in candidates:
+        log(f"download {candidate}")
+        part = dest.with_suffix(dest.suffix + ".part")
+        try:
+            request = urllib.request.Request(candidate, headers={"User-Agent": "MaaNTE-Android"})
+            with urllib.request.urlopen(request, timeout=120) as response, part.open("wb") as sink:
+                shutil.copyfileobj(response, sink)
+            part.replace(dest)
+            return
+        except Exception as exc:  # noqa: BLE001 - try the next mirror
+            last = exc
+            part.unlink(missing_ok=True)
+            log(f"  failed: {exc}")
+    raise SystemExit(f"could not download {url}: {last}")
+
+
+def sdk_dir() -> Path:
+    value = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
+    if value:
+        return Path(value)
+    local = HOST / "local.properties"
+    if local.is_file():
+        for line in local.read_text(encoding="utf-8").splitlines():
+            if line.startswith("sdk.dir="):
+                return Path(line.split("=", 1)[1].replace("\\:", ":").replace("\\\\", "\\"))
+    return Path.home() / "AppData" / "Local" / "Android" / "Sdk"
+
+
+def prepare_project() -> None:
+    log("applying Android port patches")
+    run([sys.executable, str(ANDROID / "scripts" / "apply_port_patches.py")], cwd=ROOT)
+
+    log("downloading models")
+    for remote, relative in MODEL_FILES:
+        download("https://raw.githubusercontent.com/" + remote, ROOT / relative)
+
+    log("staging PI assets")
+    if PI.exists():
+        shutil.rmtree(PI)
+    PI.mkdir(parents=True)
+    shutil.copy2(ROOT / "assets" / "interface.json", PI / "interface.json")
+    shutil.copy2(ROOT / "assets" / "logo.png", PI / "logo.png")
+    ignore = shutil.ignore_patterns("__pycache__", "*.pyc", ".git", ".venv")
+    shutil.copytree(ROOT / "assets" / "resource", PI / "resource", ignore=ignore)
+    shutil.copytree(ROOT / "agent", PI / "agent", ignore=ignore)
+
+
+def deploy_maa_framework() -> None:
+    archive = CACHE / f"MAA-android-aarch64-{MAAFW_VERSION}.zip"
+    download(MAAFW_URL, archive)
+    dest = HOST / "app" / "src" / "main" / "jniLibs" / "arm64-v8a"
+    if dest.is_dir() and any(dest.glob("libMaaFramework.so")):
+        log("MaaFramework native libraries already deployed")
+    else:
+        log("deploying MaaFramework native libraries")
+        dest.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(archive) as zf:
+            for info in zf.infolist():
+                parts = Path(info.filename).parts
+                if info.is_dir() or not info.filename.endswith(".so"):
+                    continue
+                if "plugins" in parts[:-1] or parts[-1] == "libc++_shared.so":
+                    continue
+                (dest / parts[-1]).write_bytes(zf.read(info))
+    (HOST / ".maafwversion").write_text(MAAFW_VERSION + "\n", encoding="utf-8")
+
+
+WHEEL_FILES = [
+    "opencv_python_headless-4.11.0-1-cp313-cp313-android_28_arm64_v8a.whl",
+    "onnxruntime-1.31.0-cp313-cp313-android_28_arm64_v8a.whl",
+    "pillow-11.0.0-0-cp313-cp313-android_28_arm64_v8a.whl",
+]
+WHEEL_BASE = (
+    "https://github.com/MobileStudio-AndroidIDE/MobileStudio-AndroidPython/"
+    "releases/download/android-arm64-py313-v1"
+)
+
+
+def build_agent() -> None:
+    core = CACHE / "agent-core-3.13.15-arm64-v8a.tar.gz"
+    download(AGENT_CORE_URL, core)
+    wheel_dir = CACHE / "wheels"
+    wheel_dir.mkdir(parents=True, exist_ok=True)
+    for wheel in WHEEL_FILES:
+        download(f"{WHEEL_BASE}/{wheel}", wheel_dir / wheel)
+    log("building Android CPython agent runtime")
+    cmd = [
+        sys.executable,
+        str(ANDROID / "scripts" / "build_agent_bundle.py"),
+        "--out",
+        str(AGENT_DIST),
+        "--abi",
+        "arm64-v8a",
+        "--core",
+        str(core),
+        "--requirements",
+        str(ANDROID / "agent" / "requirements-android.txt"),
+        "--extra-index-url",
+        "https://chaquo.com/pypi-13.1/",
+    ]
+    env = os.environ.copy()
+    # Pure-Python dependencies resolve from the Tsinghua mirror; Android
+    # native wheels come from the local wheelhouse.  Do not expose the
+    # MobileStudio index here: several of its pure wheels are hosted on
+    # github.com release assets, which are unreachable on some networks.
+    env["PIP_INDEX_URL"] = "https://pypi.tuna.tsinghua.edu.cn/simple"
+    env["PIP_FIND_LINKS"] = str(wheel_dir)
+    env["PIP_DEFAULT_TIMEOUT"] = "60"
+    subprocess.run(cmd, cwd=ROOT, env=env, check=True)
+
+
+def prepare_agent_libs() -> None:
+    bundle = AGENT_DIST / "arm64-v8a" / "bundle"
+    shim = bundle / "python-libs"
+    shim.mkdir(parents=True, exist_ok=True)
+    for name in (
+        "libpython3.13.so",
+        "libssl_python.so",
+        "libcrypto_python.so",
+        "libsqlite3_python.so",
+    ):
+        source = bundle / "prefix" / "lib" / name
+        if not source.is_file():
+            raise SystemExit(f"agent runtime is missing {source}")
+        shutil.copy2(source, shim / name)
+
+
+def configure_host() -> None:
+    sdk = sdk_dir()
+    if not (sdk / "platforms" / "android-36").is_dir():
+        raise SystemExit(
+            f"Android SDK platform 36 not found under {sdk}; "
+            "install it with sdkmanager \"platforms;android-36\""
+        )
+    ndk = sdk / "ndk" / "28.2.13676358"
+    if not ndk.is_dir():
+        raise SystemExit(
+            f"NDK 28.2.13676358 not found under {sdk}; "
+            "install it with sdkmanager \"ndk;28.2.13676358\" \"cmake;3.22.1\""
+        )
+    local = HOST / "local.properties"
+    local.write_text(
+        "\n".join(
+            [
+                f"sdk.dir={sdk.as_posix()}",
+                "pi.profile=../profile.yaml",
+                "build.releaseAbi=arm64-v8a",
+                "build.debugAbi=arm64-v8a",
+                "build.ndkVersion=28.2.13676358",
+                "build.versionCode=2",
+                "build.versionName=0.1.1-android",
+                "",
+            ]
+        ),
+        encoding="utf-8",
+        newline="\n",
+    )
+
+
+def build_apk() -> Path:
+    log("running Gradle")
+    gradlew = HOST / ("gradlew.bat" if os.name == "nt" else "gradlew")
+    run([str(gradlew), ":app:assembleDebug", "--stacktrace", "--no-daemon"], cwd=HOST)
+    apk_dir = HOST / "app" / "build" / "outputs" / "apk" / "debug"
+    apks = sorted(apk_dir.glob("*.apk"), key=lambda p: p.stat().st_mtime)
+    if not apks:
+        raise SystemExit(f"Gradle finished but no APK was found in {apk_dir}")
+    return apks[-1]
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Build MaaNTE for Android")
+    parser.add_argument(
+        "--output-dir",
+        default=str(ROOT.parent / "product"),
+        help="where to copy the APK (default: ../product next to the repo)",
+    )
+    parser.add_argument("--skip-agent", action="store_true", help="reuse android/agent-dist")
+    parser.add_argument("--skip-download", action="store_true", help="reuse android/.cache")
+    parser.add_argument("--skip-prepare", action="store_true", help="reuse android/pi")
+    args = parser.parse_args()
+
+    CACHE.mkdir(parents=True, exist_ok=True)
+    if not args.skip_prepare:
+        prepare_project()
+    deploy_maa_framework()
+    if not (HOST / "app" / "src" / "main" / "jniLibs" / "arm64-v8a" / "libMaaFramework.so").is_file():
+        raise SystemExit("MaaFramework deployment failed")
+    if not args.skip_agent:
+        build_agent()
+    prepare_agent_libs()
+    if not (AGENT_DIST / "arm64-v8a" / "bundle" / "bin" / "python3").is_file():
+        raise SystemExit(f"agent runtime missing: {AGENT_DIST / 'arm64-v8a' / 'bundle' / 'bin' / 'python3'}")
+    configure_host()
+    apk = build_apk()
+
+    out_dir = Path(args.output_dir).expanduser().resolve()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out = out_dir / "MaaNTE-Android-debug.apk"
+    shutil.copy2(apk, out)
+    log(f"APK: {out} ({out.stat().st_size / (1024 * 1024):.1f} MiB)")
+    print(json.dumps({"apk": str(out), "size": out.stat().st_size}, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()
