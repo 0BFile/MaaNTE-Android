@@ -257,8 +257,8 @@ def configure_host() -> None:
                 "build.releaseAbi=arm64-v8a",
                 "build.debugAbi=arm64-v8a",
                 "build.ndkVersion=28.2.13676358",
-                "build.versionCode=3",
-                "build.versionName=0.1.2-android",
+                "build.versionCode=13",
+                "build.versionName=0.1.12-android",
                 "",
             ]
         ),

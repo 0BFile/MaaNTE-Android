@@ -42,7 +42,11 @@ public final class DriverClass {
         logTargetAppInfo(packageName, displayId, forceStop);
         targetPackage = ActivityUtils.packageNameOf(packageName);
         if (displayId == PrimaryDisplayManager.DISPLAY_ID) {
-            return ActivityUtils.startApp(packageName, displayId, forceStop);
+            boolean ret = ActivityUtils.startApp(packageName, displayId, forceStop);
+            if (ret) {
+                TouchKeyMap.suppressFallbackFor(20_000);
+            }
+            return ret;
         }
         String target = ActivityUtils.packageNameOf(packageName);
         boolean ret = ActivityUtils.startApp(packageName, displayId, forceStop, true);
@@ -60,6 +64,9 @@ public final class DriverClass {
         }
         if (ret) {
             awaitFirstFrame();
+            // Start the guard after the first frame, not when launch begins:
+            // cold starts can spend 15-20s on the black screen.
+            TouchKeyMap.suppressFallbackFor(20_000);
             GameFpsMonitor.start(target);
         }
         return ret;

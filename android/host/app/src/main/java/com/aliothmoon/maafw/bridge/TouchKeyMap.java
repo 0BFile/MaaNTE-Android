@@ -37,6 +37,27 @@ public final class TouchKeyMap {
     private static final int MODE_WORLD_MARKER = 251;
     private static final long RHYTHM_MODE_TIMEOUT_MS = 15 * 60 * 1000L;
 
+    // Fishing mode markers sent by the AutoFish action.  Phase 1 uses F for
+    // the hook button; phase 2 holds A/D on the two large left/right buttons.
+    private static final int MODE_FISHING_PHASE1 = 2;
+    private static final int MODE_FISHING_PHASE2 = 3;
+    private static final int FISH_PHASE1_MARKER = 252;
+    private static final int FISH_PHASE2_MARKER = 254;
+    private static final int FISH_WORLD_MARKER = 253;
+    private static final long FISH_MODE_TIMEOUT_MS = 10 * 60 * 1000L;
+    private static final int FISH_HOOK_X = 1158;
+    private static final int FISH_HOOK_Y = 640;
+    private static final int FISH_BAIT_X = 1035;
+    private static final int FISH_BAIT_Y = 650;
+    private static final int FISH_SHOP_X = 902;
+    private static final int FISH_SHOP_Y = 650;
+    private static final int FISH_LEFT_X = 177;
+    private static final int FISH_LEFT_Y = 583;
+    private static final int FISH_RIGHT_X = 1100;
+    private static final int FISH_RIGHT_Y = 583;
+    private static final int FISH_LEFT_CONTACT = 5;
+    private static final int FISH_RIGHT_CONTACT = 6;
+
     private static final int TAP_CONTACT_BASE = 8;
     private static final int MAX_TAP_CONTACTS = TouchPointerSequence.MAX_CONTACTS - TAP_CONTACT_BASE;
 
@@ -83,6 +104,24 @@ public final class TouchKeyMap {
 
     private static int mode = MODE_WORLD;
     private static long rhythmModeUntil;
+    private static boolean fishLeftDown;
+    private static boolean fishRightDown;
+    private static int fishDisplayId;
+    private static long fishingModeUntil;
+
+    /**
+     * After StartApp, the pipeline's SceneAnyEnterWorld sees a black/logo
+     * screen before any OCR node can match and fires the Esc fallback.  Keep
+     * that fallback quiet for the initial launch window.
+     */
+    private static volatile long fallbackSuppressUntil;
+
+    public static void suppressFallbackFor(long millis) {
+        long until = System.currentTimeMillis() + millis;
+        if (until > fallbackSuppressUntil) {
+            fallbackSuppressUntil = until;
+        }
+    }
 
     /** Per-key tap state so simultaneous keyDown/keyUp pairs do not collide. */
     private static final class TapState {
@@ -112,9 +151,64 @@ public final class TouchKeyMap {
             releaseAllRhythmLanes(displayId);
             return true;
         }
+        if (keyCode == FISH_PHASE1_MARKER) {
+            mode = MODE_FISHING_PHASE1;
+            fishingModeUntil = System.currentTimeMillis() + FISH_MODE_TIMEOUT_MS;
+            releaseFishContacts(displayId);
+            return true;
+        }
+        if (keyCode == FISH_PHASE2_MARKER) {
+            mode = MODE_FISHING_PHASE2;
+            fishingModeUntil = System.currentTimeMillis() + FISH_MODE_TIMEOUT_MS;
+            releaseFishContacts(displayId);
+            return true;
+        }
+        if (keyCode == FISH_WORLD_MARKER) {
+            mode = MODE_WORLD;
+            fishingModeUntil = 0;
+            releaseFishContacts(displayId);
+            return true;
+        }
         if (mode == MODE_RHYTHM && System.currentTimeMillis() > rhythmModeUntil) {
             releaseAllRhythmLanes(0);
             mode = MODE_WORLD;
+        }
+        if ((mode == MODE_FISHING_PHASE1 || mode == MODE_FISHING_PHASE2)
+                && System.currentTimeMillis() > fishingModeUntil) {
+            releaseFishContacts(displayId);
+            mode = MODE_WORLD;
+        }
+
+        if (mode == MODE_FISHING_PHASE1) {
+            int[] fishPoint = fishPhase1Point(keyCode);
+            if (fishPoint != null) {
+                return tapDown(keyCode, fishPoint[0], fishPoint[1], displayId);
+            }
+            return true;
+        }
+        if (mode == MODE_FISHING_PHASE2) {
+            if (keyCode == VK_A) {
+                if (!fishLeftDown) {
+                    fishLeftDown = true;
+                    fishDisplayId = displayId;
+                    InputControlUtils.down(FISH_LEFT_X, FISH_LEFT_Y,
+                            FISH_LEFT_CONTACT, displayId);
+                }
+                return true;
+            }
+            if (keyCode == VK_D) {
+                if (!fishRightDown) {
+                    fishRightDown = true;
+                    fishDisplayId = displayId;
+                    InputControlUtils.down(FISH_RIGHT_X, FISH_RIGHT_Y,
+                            FISH_RIGHT_CONTACT, displayId);
+                }
+                return true;
+            }
+            if (keyCode == VK_ESCAPE) {
+                return tapDown(keyCode, 1208, 33, displayId);
+            }
+            return true;
         }
 
         if (isModifier(keyCode) || keyCode == VK_DELETE) {
@@ -152,6 +246,42 @@ public final class TouchKeyMap {
 
     public static synchronized boolean onKeyUp(int keyCode, int displayId) {
         if (keyCode == MODE_RHYTHM_MARKER || keyCode == MODE_WORLD_MARKER) {
+            return true;
+        }
+        if (keyCode == FISH_PHASE1_MARKER || keyCode == FISH_PHASE2_MARKER) {
+            return true;
+        }
+        if (keyCode == FISH_WORLD_MARKER) {
+            releaseFishContacts(displayId);
+            return true;
+        }
+        if (mode == MODE_FISHING_PHASE1) {
+            int[] fishPoint = fishPhase1Point(keyCode);
+            if (fishPoint != null) {
+                return tapUp(keyCode, fishPoint[0], fishPoint[1], displayId);
+            }
+            return true;
+        }
+        if (mode == MODE_FISHING_PHASE2) {
+            if (keyCode == VK_A) {
+                if (fishLeftDown) {
+                    fishLeftDown = false;
+                    InputControlUtils.up(FISH_LEFT_X, FISH_LEFT_Y,
+                            FISH_LEFT_CONTACT, fishDisplayId);
+                }
+                return true;
+            }
+            if (keyCode == VK_D) {
+                if (fishRightDown) {
+                    fishRightDown = false;
+                    InputControlUtils.up(FISH_RIGHT_X, FISH_RIGHT_Y,
+                            FISH_RIGHT_CONTACT, fishDisplayId);
+                }
+                return true;
+            }
+            if (keyCode == VK_ESCAPE) {
+                return tapUp(keyCode, 1208, 33, displayId);
+            }
             return true;
         }
         if (mode == MODE_RHYTHM) {
@@ -313,14 +443,44 @@ public final class TouchKeyMap {
         }
     }
 
+    private static int[] fishPhase1Point(int keyCode) {
+        switch (keyCode) {
+            case VK_F:      // hook / start fishing button
+                return new int[]{FISH_HOOK_X, FISH_HOOK_Y};
+            case VK_E:      // change bait
+                return new int[]{FISH_BAIT_X, FISH_BAIT_Y};
+            case VK_R:      // tackle shop
+                return new int[]{FISH_SHOP_X, FISH_SHOP_Y};
+            case VK_ESCAPE: // default close
+                return new int[]{1208, 33};
+            default:
+                return null;
+        }
+    }
+
+    private static void releaseFishContacts(int displayId) {
+        int d = displayId != 0 ? displayId : fishDisplayId;
+        if (fishLeftDown) {
+            InputControlUtils.up(FISH_LEFT_X, FISH_LEFT_Y, FISH_LEFT_CONTACT, d);
+            fishLeftDown = false;
+        }
+        if (fishRightDown) {
+            InputControlUtils.up(FISH_RIGHT_X, FISH_RIGHT_Y, FISH_RIGHT_CONTACT, d);
+            fishRightDown = false;
+        }
+    }
+
     private static int[] tapPoint(int keyCode) {
         switch (keyCode) {
-            case VK_ESCAPE: // menu icon in-world / close X in full-screen menus
-                // Startup/login screens are OCR-matched in the pipeline, so
-                // this fallback must not fire before the world is ready.
-                return new int[]{1219, 44};
-            case VK_F:      // interact / pet / pick up (pending calibration)
-                return new int[]{822, 394};
+            case VK_ESCAPE: // default fallback: X circle, upper-right inner edge
+                // Swallow the fallback during the initial StartApp window:
+                // the black/logo screen matches no OCR node yet.
+                if (System.currentTimeMillis() < fallbackSuppressUntil) {
+                    return null;
+                }
+                return new int[]{1208, 33};
+            case VK_F:      // interact / pet / pick up / fishing prompt
+                return new int[]{885, 389};
             case VK_Q:      // ultimate (top of the third column from right)
                 return new int[]{925, 520};
             case VK_E:      // skill (bottom of the third column from right)

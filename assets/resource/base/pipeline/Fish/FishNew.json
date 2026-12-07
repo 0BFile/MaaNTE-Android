@@ -406,7 +406,17 @@
             }
         },
         "pre_delay": 500,
-        "action": "Scroll",
+        "action": "Custom",
+        "custom_action": "android_scroll",
+        "custom_action_param": {
+            "target": [
+            750,
+            350,
+            10,
+            20
+        ],
+            "dy": -1200
+        },
         "target": [
             750,
             350,
@@ -614,7 +624,15 @@
                 ]
             }
         },
-        "action": "Scroll",
+        "action": "Custom",
+        "custom_action": "android_scroll",
+        "custom_action_param": {
+            "target": [
+            220,
+            350
+        ],
+            "dy": 1200
+        },
         "target": [
             220,
             350
@@ -638,7 +656,15 @@
                 ]
             }
         },
-        "action": "Scroll",
+        "action": "Custom",
+        "custom_action": "android_scroll",
+        "custom_action_param": {
+            "target": [
+            220,
+            350
+        ],
+            "dy": 1200
+        },
         "target": [
             220,
             350
@@ -663,7 +689,17 @@
             }
         },
         "pre_delay": 500,
-        "action": "Scroll",
+        "action": "Custom",
+        "custom_action": "android_scroll",
+        "custom_action_param": {
+            "target": [
+            82,
+            149,
+            294,
+            468
+        ],
+            "dy": -2400
+        },
         "target": [
             82,
             149,

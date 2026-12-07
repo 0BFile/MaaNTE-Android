@@ -1,4 +1,7 @@
 {
+    "task_key_test_label": "Key test",
+    "task_key_test_desc": "Open each menu and close it to verify the Android key mapping",
+    "group.Test.label": "Test",
     "task_start_game_label": "Start game",
     "task_start_game_desc": "Launch Neverness to Everness and wait for it to load",
     "controller_android_label": "Android",

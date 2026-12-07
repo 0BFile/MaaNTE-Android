@@ -9,6 +9,7 @@ from maa.context import Context
 from utils.maafocus import PrintT
 
 from ..Common.logger import get_logger
+from ..Common.utils import look_relative
 from .angle_predictor import AnglePredictionResult, AnglePredictor
 from .coordinate_position import CoordinatePositionProvider
 from .debug_windows import close_debug_windows, pump_debug_windows
@@ -388,7 +389,7 @@ class WaypointNavigator:
             )
             turn_dx = int(round(turn_degrees * self.turn_pixels_per_degree))
             if turn_dx != 0:
-                self.controller.post_relative_move(turn_dx, 0).wait()
+                look_relative(self.controller, turn_dx, 0, steps=8, duration=0.12)
             if not turn_in_place:
                 self.press_forward()
 

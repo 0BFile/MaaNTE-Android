@@ -1,5 +1,6 @@
 import cv2
 import json
+import sys
 import time
 import numpy as np
 
@@ -37,6 +38,32 @@ def click_rect(controller, rect, delay=0.001):
     controller.post_touch_down(cx, cy).wait()
     time.sleep(delay)
     controller.post_touch_up().wait()
+
+
+def look_relative(controller, dx: int, dy: int, steps: int = 16,
+                  duration: float = 0.25, contact: int = 7) -> None:
+    """Rotate the camera.
+
+    Desktop: relative mouse move, exactly as the Windows pipeline expects.
+    Android: the mobile client has no mouse-look, so drag a finger across the
+    centre of the screen.  Contact 7 is reserved for the camera so it can run
+    while the joystick (contact 0) or fishing A/D (5/6) is held.
+    """
+    if sys.platform != "android":
+        controller.post_relative_move(int(dx), int(dy)).wait()
+        return
+    if dx == 0 and dy == 0:
+        return
+    steps = max(1, int(steps))
+    x0, y0 = 640, 360
+    controller.post_touch_down(x0, y0, contact).wait()
+    time.sleep(0.03)
+    for i in range(1, steps + 1):
+        x = max(0, min(1279, x0 + int(round(dx * i / steps))))
+        y = max(0, min(719, y0 + int(round(dy * i / steps))))
+        controller.post_touch_move(x, y, contact).wait()
+        time.sleep(duration / steps)
+    controller.post_touch_up(contact).wait()
 
 
 def click_rect_multiple(controller, rect, repeat=3):

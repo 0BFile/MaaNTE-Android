@@ -1,0 +1,13 @@
+{
+    "task": [
+        {
+            "name": "KeyTest",
+            "label": "$task_key_test_label",
+            "entry": "KeyTest",
+            "description": "$task_key_test_desc",
+            "controller": [
+                "Android"
+            ]
+        }
+    ]
+}

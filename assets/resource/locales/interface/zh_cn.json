@@ -1,4 +1,7 @@
 {
+    "task_key_test_label": "按键测试",
+    "task_key_test_desc": "依次打开各界面并退出，用于验证 Android 按键映射",
+    "group.Test.label": "测试",
     "task_start_game_label": "启动游戏",
     "task_start_game_desc": "启动《异环》并等待进入游戏",
     "controller_android_label": "安卓",

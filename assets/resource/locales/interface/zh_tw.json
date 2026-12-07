@@ -1,4 +1,7 @@
 {
+    "task_key_test_label": "按鍵測試",
+    "task_key_test_desc": "依序開啟各介面並退出，用於驗證 Android 按鍵映射",
+    "group.Test.label": "測試",
     "task_start_game_label": "啟動遊戲",
     "task_start_game_desc": "啟動《異環》並等待進入遊戲",
     "controller_android_label": "安卓",

@@ -1,4 +1,7 @@
 {
+    "task_key_test_label": "キーテスト",
+    "task_key_test_desc": "各メニューを開いて閉じ、Android のキー割り当てを確認します",
+    "group.Test.label": "テスト",
     "task_start_game_label": "ゲーム起動",
     "task_start_game_desc": "『Neverness to Everness』を起動して読み込みを待つ",
     "controller_android_label": "Android",

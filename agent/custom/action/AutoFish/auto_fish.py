@@ -1,6 +1,7 @@
 import cv2
 import time
 import json
+import sys
 
 from pathlib import Path
 from ..Common.utils import get_image, match_template_in_region
@@ -47,7 +48,24 @@ class AutoFish(CustomAction):
     fish_game_sign_template = cv2.imread(str(fish_game_sign_img), cv2.IMREAD_COLOR)
     need_bait_template = cv2.imread(str(need_bait_img), cv2.IMREAD_COLOR)
 
+    @staticmethod
+    def _set_fish_mode(controller, code: int) -> None:
+        controller.post_key_down(code).wait()
+        controller.post_key_up(code).wait()
+
     def run(
+        self, context: Context, argv: CustomAction.RunArg
+    ) -> CustomAction.RunResult:
+        controller = context.tasker.controller
+        if sys.platform == "android":
+            self._set_fish_mode(controller, 252)
+        try:
+            return self._run_impl(context, argv)
+        finally:
+            if sys.platform == "android":
+                self._set_fish_mode(controller, 253)
+
+    def _run_impl(
         self, context: Context, argv: CustomAction.RunArg
     ) -> CustomAction.RunResult:
         PrintT(context, "autofish.started")
@@ -154,6 +172,8 @@ class AutoFish(CustomAction):
         for i in range(fishing_count):
             if context.tasker.stopping:
                 return CustomAction.RunResult(success=False)
+            if sys.platform == "android":
+                self._set_fish_mode(controller, 252)
             PrintT(context, "autofish.progress", i + 1, fishing_count)
 
             if not ensure_fish_game():
@@ -222,6 +242,8 @@ class AutoFish(CustomAction):
                         wait_until_settlement_disappears()
                     continue
 
+                if sys.platform == "android":
+                    self._set_fish_mode(controller, 254)
                 start_time = time.time()
                 frame = 0
                 deadzone = 15

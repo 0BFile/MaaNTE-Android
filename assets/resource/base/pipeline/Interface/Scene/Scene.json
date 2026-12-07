@@ -15,6 +15,7 @@
             "[JumpBack]__ScenePrivateLogin",
             "[JumpBack]SceneLoadingType1",
             "[JumpBack]SceneLoadingType2",
+            "[JumpBack]SceneClickCloseButton",
             "[JumpBack]__ScenePrivateAnyExit"
         ]
     },
@@ -83,7 +84,8 @@
         "all_of": [
             "CloseButton"
         ],
-        "action": "Click"
+        "action": "Custom",
+        "custom_action": "close_button_click"
     },
     "SceneStartupLogo": {
         "desc": "启动 HOTTA STUDIO Logo（OCR 等待，不做退出操作）",

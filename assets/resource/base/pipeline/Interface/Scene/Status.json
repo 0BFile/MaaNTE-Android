@@ -1,12 +1,75 @@
 {
     "InWorld": {
-        "desc": "在大世界界面",
+        "desc": "在大世界界面（桌面模板或 Android 血条 OCR）",
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    "InWorldDesktop",
+                    "InWorldHp",
+                    "InWorldPing",
+                    "InWorldUidPing"
+                ]
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InWorldDesktop": {
+        "desc": "桌面端大世界模板",
         "recognition": {
             "type": "And",
             "param": {
                 "all_of": [
                     "EscMenuButton",
                     "TasksMenuButton"
+                ]
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InWorldHp": {
+        "desc": "大世界血条数字（Android OCR）",
+        "recognition": "OCR",
+        "roi": [580, 675, 220, 45],
+        // @i18n-skip 血条数字，无需翻译
+        "expected": ["\\d+\\s*/\\s*\\d+"],
+        "threshold": 0.3,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InWorldUid": {
+        "desc": "大世界左下角 UID（Android OCR）",
+        "recognition": "OCR",
+        "roi": [0, 675, 220, 45],
+        "expected": ["UID"],
+        "threshold": 0.3,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InWorldPing": {
+        "desc": "大世界左下角延迟（Android OCR）",
+        "recognition": "OCR",
+        "roi": [105, 675, 170, 45],
+        "expected": ["ms", "MS", "毫秒"],
+        "threshold": 0.3,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InWorldUidPing": {
+        "desc": "大世界左下角 UID+延迟组合（Android OCR，排除菜单）",
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "InWorldUid",
+                    "InWorldPing"
                 ]
             }
         },

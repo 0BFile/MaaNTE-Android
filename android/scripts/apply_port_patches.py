@@ -49,12 +49,19 @@ ANDROID_DISABLED_TASKS = {
     "Volleyball.json",
     "VolleyballWeekly.json",
     "NewVolleyball.json",
+    # PinkPawHeist is Win32 SendInput based (mouse + keyboard); the Android
+    # adapter is not implemented yet.
+    "PinkPawHeist.json",
+    # Fountain check-in includes a minigame/story flow that is not ported.
+    "FountainCheckin.json",
 }
 
 SCENE_INTERFACE = (
     ASSETS / "resource" / "base" / "pipeline" / "Interface" / "Scene" / "Scene.json"
 )
 SCENE_MENU = ASSETS / "resource" / "base" / "pipeline" / "SceneManager" / "SceneMenu.json"
+SCENE_STATUS = ASSETS / "resource" / "base" / "pipeline" / "Interface" / "Scene" / "Status.json"
+SCENE_WORLD = ASSETS / "resource" / "base" / "pipeline" / "SceneManager" / "SceneWorld.json"
 
 # OCR-only startup/login interface nodes.  The Android client does not accept
 # keyboard input, and the old fallback (Esc -> top-right tap) spammed the map
@@ -373,13 +380,18 @@ def patch_interface() -> None:
 
 def patch_locales() -> None:
     labels = {
-        "zh_cn": ("安卓", "启动游戏", "启动《异环》并等待进入游戏"),
-        "zh_tw": ("安卓", "啟動遊戲", "啟動《異環》並等待進入遊戲"),
-        "en_us": ("Android", "Start game", "Launch Neverness to Everness and wait for it to load"),
-        "ja_jp": ("Android", "ゲーム起動", "『Neverness to Everness』を起動して読み込みを待つ"),
-        "ko_kr": ("Android", "게임 시작", "Neverness to Everness를 실행하고 로딩을 기다립니다"),
+        "zh_cn": ("安卓", "启动游戏", "启动《异环》并等待进入游戏",
+                  "按键测试", "依次打开各界面并退出，用于验证 Android 按键映射", "测试"),
+        "zh_tw": ("安卓", "啟動遊戲", "啟動《異環》並等待進入遊戲",
+                  "按鍵測試", "依序開啟各介面並退出，用於驗證 Android 按鍵映射", "測試"),
+        "en_us": ("Android", "Start game", "Launch Neverness to Everness and wait for it to load",
+                  "Key test", "Open each menu and close it to verify the Android key mapping", "Test"),
+        "ja_jp": ("Android", "ゲーム起動", "『Neverness to Everness』を起動して読み込みを待つ",
+                  "キーテスト", "各メニューを開いて閉じ、Android のキー割り当てを確認します", "テスト"),
+        "ko_kr": ("Android", "게임 시작", "Neverness to Everness를 실행하고 로딩을 기다립니다",
+                  "키 테스트", "각 메뉴를 열고 닫아 Android 키 매핑을 확인합니다", "테스트"),
     }
-    for lang, (label, task_label, task_desc) in labels.items():
+    for lang, (label, task_label, task_desc, key_label, key_desc, group_label) in labels.items():
         path = LOCALES / f"{lang}.json"
         text = read(path)
         if '"controller_android_label"' not in text:
@@ -393,6 +405,14 @@ def patch_locales() -> None:
                 "{\n",
                 f'{{\n    "task_start_game_label": "{task_label}",\n'
                 f'    "task_start_game_desc": "{task_desc}",\n',
+                1,
+            )
+        if '"task_key_test_label"' not in text:
+            text = text.replace(
+                "{\n",
+                f'{{\n    "task_key_test_label": "{key_label}",\n'
+                f'    "task_key_test_desc": "{key_desc}",\n'
+                f'    "group.Test.label": "{group_label}",\n',
                 1,
             )
         write(path, text)
@@ -437,6 +457,7 @@ def patch_scene_ocr() -> None:
             "[JumpBack]__ScenePrivateLogin",
             "[JumpBack]SceneLoadingType1",
             "[JumpBack]SceneLoadingType2",
+            "[JumpBack]SceneClickCloseButton",
             "[JumpBack]__ScenePrivateAnyExit"
         ]'''
         block = block[: match.start()] + new_next + block[match.end():]
@@ -474,6 +495,261 @@ def patch_phone_menu_exit() -> None:
         raise SystemExit(f"phone menu ClickKey anchor not found in {path}")
     text = text.replace(old, new, 1)
     write(path, text)
+
+
+def patch_inworld_ocr() -> None:
+    """Recognise the Android world HUD by OCR, not the desktop icon templates.
+
+    The mobile top-right/quest icons differ enough from the PC templates that
+    ``InWorld`` never matched (best NCC ~0.15/0.33), which made StartGame wait
+    until the task timed out.  The HP numbers are only drawn on the world HUD
+    (not on loading/login/menu screens), so an OCR regex is a stable fallback.
+    """
+    path = SCENE_STATUS
+    text = read(path)
+    if '"InWorldHp"' in text:
+        return
+    old = '''    "InWorld": {
+        "desc": "在大世界界面",
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "EscMenuButton",
+                    "TasksMenuButton"
+                ]
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },'''
+    new = r'''    "InWorld": {
+        "desc": "在大世界界面（桌面模板或 Android 血条 OCR）",
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    "InWorldDesktop",
+                    "InWorldHp",
+                    "InWorldPing",
+                    "InWorldUidPing"
+                ]
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InWorldDesktop": {
+        "desc": "桌面端大世界模板",
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "EscMenuButton",
+                    "TasksMenuButton"
+                ]
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InWorldHp": {
+        "desc": "大世界血条数字（Android OCR）",
+        "recognition": "OCR",
+        "roi": [580, 675, 220, 45],
+        // @i18n-skip 血条数字，无需翻译
+        "expected": ["\\d+\\s*/\\s*\\d+"],
+        "threshold": 0.3,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InWorldUid": {
+        "desc": "大世界左下角 UID（Android OCR）",
+        "recognition": "OCR",
+        "roi": [0, 675, 220, 45],
+        "expected": ["UID"],
+        "threshold": 0.3,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InWorldPing": {
+        "desc": "大世界左下角延迟（Android OCR）",
+        "recognition": "OCR",
+        "roi": [105, 675, 170, 45],
+        "expected": ["ms", "MS", "毫秒"],
+        "threshold": 0.3,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InWorldUidPing": {
+        "desc": "大世界左下角 UID+延迟组合（Android OCR，排除菜单）",
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "InWorldUid",
+                    "InWorldPing"
+                ]
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },'''
+    if old not in text:
+        raise SystemExit(f"InWorld anchor not found in {path}")
+    write(path, text.replace(old, new, 1))
+
+
+def patch_close_button() -> None:
+    """Prefer the Windows-side CloseButton template over the Esc fallback.
+
+    The PC pipeline already clicks the top-right X through CloseButton; that
+    template matches the Android menus too (NCC 0.98 on bag/battle-pass), so we
+    reuse the Windows coordinate instead of guessing a fixed back position.
+    """
+    for path, block_start_marker, block_end_marker in (
+        (SCENE_INTERFACE, '"SceneAnyEnterWorld"', '"SceneLoadingType1": {'),
+        (SCENE_WORLD, '"__ScenePrivateAnyEnterWorld"', '"__ScenePrivateMiniWorldEnterWorld": {'),
+    ):
+        text = read(path)
+        start = text.index(block_start_marker)
+        end = text.index(block_end_marker, start)
+        block = text[start:end]
+        if '"[JumpBack]SceneClickCloseButton"' in block:
+            continue
+        old = '            "[JumpBack]__ScenePrivateAnyExit"'
+        new = (
+            '            "[JumpBack]SceneClickCloseButton",\n'
+            '            "[JumpBack]__ScenePrivateAnyExit"'
+        )
+        if old not in block:
+            raise SystemExit(f"AnyExit anchor not found in {path}")
+        block = block.replace(old, new, 1)
+        text = text[:start] + block + text[end:]
+        write(path, text)
+
+
+def patch_close_button_action() -> None:
+    """Use the Android upper-right inner-edge click for the top-right X."""
+    path = SCENE_INTERFACE
+    text = read(path)
+    start = text.index('"SceneClickCloseButton"')
+    end = text.index('"SceneStartupLogo"', start)
+    block = text[start:end]
+    if '"close_button_click"' in block:
+        return
+    old = '        "action": "Click"\n    },'
+    new = (
+        '        "action": "Custom",\n'
+        '        "custom_action": "close_button_click"\n'
+        '    },'
+    )
+    if old not in block:
+        raise SystemExit(f"SceneClickCloseButton action anchor not found in {path}")
+    block = block.replace(old, new, 1)
+    text = text[:start] + block + text[end:]
+    write(path, text)
+
+
+SCROLL_FILES = [
+    ASSETS / "resource" / "base" / "pipeline" / "AutoCoffee" / "CoffeeAction.json",
+    ASSETS / "resource" / "base" / "pipeline" / "Fish" / "FishNew.json",
+]
+PINKPAW_PIPELINE = ASSETS / "resource" / "base" / "pipeline" / "PinkPawHeist.json"
+
+
+def patch_pinkpaw_interact_click() -> None:
+    """Click the OCR-recognised interaction item instead of pressing F.
+
+    With many interaction entries the prompt stack shifts, so the fixed F
+    point is wrong.  PinkPawHeist_OCR_Join already recognises "我要参加"; use
+    that OCR box as the click target.
+    """
+    path = PINKPAW_PIPELINE
+    text = read(path)
+    start = text.index('"PinkPawHeist_OCR_Join": {')
+    end = text.index('"PinkPawHeist_SkipStory_Join"', start)
+    block = text[start:end]
+    if '"ClickKey"' not in block:
+        return
+    old = '''        "action": {
+            "type": "ClickKey",
+            "param": {
+                "key": 70
+            }
+        }'''
+    new = '''        "action": {
+            "type": "Click"
+        }'''
+    if old not in block:
+        raise SystemExit(f"PinkPaw interact action anchor not found in {path}")
+    block = block.replace(old, new, 1)
+    text = text[:start] + block + text[end:]
+    write(path, text)
+
+
+def patch_pinkpaw_story_skip() -> None:
+    """Use the shared RealTimeSkipStory click flow instead of Space.
+
+    The PinkPawHeist-specific node matched the bottom advance icon and sent
+    Space, which does not open the story-skip confirmation.  The shared
+    RealTimeSkipStory/RealTimeSkipStoryDialog nodes already click the top-right
+    skip button and confirm the dialog, so drop the Space node.
+    """
+    path = PINKPAW_PIPELINE
+    text = read(path)
+    if "PinkPawHeist_SkipStory_Join_Again" not in text:
+        return
+    text = re.sub(
+        r'(?m)^\s*"\[JumpBack\]PinkPawHeist_SkipStory_Join_Again",\s*\n?',
+        "",
+        text,
+    )
+    start = text.index('"PinkPawHeist_SkipStory_Join_Again": {')
+    start = text.rfind("\n", 0, start) + 1
+    end = text.index('"PinkPawHeist_AfterStory": {', start)
+    end = text.rfind("\n", 0, end) + 1
+    text = text[:start] + text[end:]
+    write(path, text)
+
+
+def patch_scroll_actions() -> None:
+    """Android has no mouse wheel; route Scroll nodes through android_scroll."""
+    for path in SCROLL_FILES:
+        text = read(path)
+        while True:
+            match = re.search(
+                r'(?m)^(\s*)"action"\s*:\s*"Scroll"\s*,', text
+            )
+            if not match:
+                break
+            end_match = re.search(r"\n\s{4}\}", text[match.end():])
+            if not end_match:
+                break
+            end = match.end() + end_match.start()
+            block = text[match.start():end]
+            target = re.search(r'"target"\s*:\s*(\[[^\]]*\])', block, flags=re.S)
+            dy = re.search(r'"dy"\s*:\s*(-?\d+)', block)
+            if not target or not dy:
+                raise SystemExit(f"Scroll target/dy missing in {path}")
+            indent = match.group(1)
+            replacement = (
+                f'{indent}"action": "Custom",\n'
+                f'{indent}"custom_action": "android_scroll",\n'
+                f'{indent}"custom_action_param": {{\n'
+                f'{indent}    "target": {target.group(1)},\n'
+                f'{indent}    "dy": {dy.group(1)}\n'
+                f'{indent}}},'
+            )
+            text = text[:match.start()] + replacement + text[match.end():]
+        write(path, text)
 
 
 ANDROID_TASKS_WITHOUT_CONTROLLER = {"Fish.json", "Rhythm.json", "Touch.json"}
@@ -534,6 +810,12 @@ def main() -> None:
     patch_locales()
     patch_scene_ocr()
     patch_phone_menu_exit()
+    patch_inworld_ocr()
+    patch_close_button()
+    patch_close_button_action()
+    patch_scroll_actions()
+    patch_pinkpaw_story_skip()
+    patch_pinkpaw_interact_click()
     patch_tasks()
     print("Android port patches applied.")
 

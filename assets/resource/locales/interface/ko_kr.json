@@ -1,4 +1,7 @@
 {
+    "task_key_test_label": "키 테스트",
+    "task_key_test_desc": "각 메뉴를 열고 닫아 Android 키 매핑을 확인합니다",
+    "group.Test.label": "테스트",
     "task_start_game_label": "게임 시작",
     "task_start_game_desc": "Neverness to Everness를 실행하고 로딩을 기다립니다",
     "controller_android_label": "Android",
