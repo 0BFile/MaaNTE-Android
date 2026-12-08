@@ -1,3 +1,19 @@
+"""Shared input helpers.
+
+Input classification used across the Android port:
+
+* point / absolute target (OCR box, Click target, Alt+Click) -> tap:
+  :func:`click_rect` / :func:`click_rect_multiple`.
+* camera / view relative movement (dx, dy) -> one-finger drag:
+  :func:`look_relative` (Android, contact 7 at (640,360)).
+* drag / scroll / slider -> ``post_swipe`` or the ``android_scroll`` action.
+* long press -> ``post_touch_down``, sleep(duration), ``post_touch_up``.
+
+Never send a point move as a camera drag, and never send a camera move as a
+tap: the mobile client ignores mouse movement but reacts to both taps and
+drags differently.
+"""
+
 import cv2
 import json
 import sys
@@ -29,10 +45,24 @@ def get_image(controller):
     return img
 
 
+# Dedicated contact for point taps.  Contact 0 is the joystick, 1-4 are the
+# rhythm lanes, 5-6 fishing, 7 camera look, 8-15 keyboard taps.  Contact 4 is
+# only used by rhythm lane 3, which never runs at the same time as a UI tap.
+TAP_CONTACT = 4
+
+
 def click_rect(controller, rect, delay=0.001):
     x, y, w, h = rect
     cx = x + w // 2
     cy = y + h // 2
+    if sys.platform == "android":
+        # Point tap: do not use contact 0 (joystick) and do not send a relative
+        # move.  The down/up pair under its own contact keeps taps independent
+        # from a held joystick or camera drag.
+        controller.post_touch_down(cx, cy, TAP_CONTACT).wait()
+        time.sleep(delay)
+        controller.post_touch_up(TAP_CONTACT).wait()
+        return
     controller.post_touch_move(cx, cy).wait()  # 先移动鼠标位置到目标点，再执行点击
     time.sleep(delay)
     controller.post_touch_down(cx, cy).wait()
@@ -67,14 +97,19 @@ def look_relative(controller, dx: int, dy: int, steps: int = 16,
 
 
 def click_rect_multiple(controller, rect, repeat=3):
-    """点击多次以确保可靠性"""
+    """点击多次以确保可靠性（Android 仍走独立触点）"""
     x, y, w, h = rect
     cx = x + w // 2
     cy = y + h // 2
     for _ in range(repeat):
-        controller.post_touch_down(cx, cy).wait()
-        time.sleep(0.05)
-        controller.post_touch_up().wait()
+        if sys.platform == "android":
+            controller.post_touch_down(cx, cy, TAP_CONTACT).wait()
+            time.sleep(0.05)
+            controller.post_touch_up(TAP_CONTACT).wait()
+        else:
+            controller.post_touch_down(cx, cy).wait()
+            time.sleep(0.05)
+            controller.post_touch_up().wait()
 
 
 def match_template_in_region(

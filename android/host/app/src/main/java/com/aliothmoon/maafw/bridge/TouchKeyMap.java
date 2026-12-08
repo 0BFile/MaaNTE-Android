@@ -12,6 +12,19 @@ import android.view.KeyEvent;
  *
  * <p>Coordinates are the ones used by the mobile client.  They are deliberately
  * kept in one place so a different resolution/layout only needs a new table.
+ *
+ * <p>Input classification (do not mix these up):
+ * <ul>
+ *   <li>Point / absolute target moves (OCR box, Click target, Alt+Click) are
+ *       short taps: {@link #tapDown}/{@link #tapUp} at the target point.</li>
+ *   <li>Camera / view relative movement has no key equivalent.  It is handled
+ *       in Python by {@code Common.utils.look_relative()}, which drags one
+ *       finger at (640,360) with contact 7.  A key has no dx/dy, so it must
+ *       never be translated into a camera drag here.</li>
+ *   <li>W/A/S/D and the D-pad are the floating joystick, not a tap.</li>
+ *   <li>KeyDown + KeyUp naturally covers long press: the touch is held between
+ *       the two events (minimum 55ms in {@link #tapUp}).</li>
+ * </ul>
  */
 public final class TouchKeyMap {
     private TouchKeyMap() {
@@ -63,12 +76,17 @@ public final class TouchKeyMap {
 
     // Key codes are Windows VK values used by the desktop pipelines.
     private static final int VK_LBUTTON = 0x01;
+    private static final int VK_RBUTTON = 0x02;
     private static final int VK_SHIFT = 0x10;
     private static final int VK_LSHIFT = 0xA0;
     private static final int VK_RSHIFT = 0xA1;
     private static final int VK_ESCAPE = 0x1B;
     private static final int VK_SPACE = 0x20;
     private static final int VK_RETURN = 0x0D;
+    private static final int VK_LEFT = 0x25;
+    private static final int VK_UP = 0x26;
+    private static final int VK_RIGHT = 0x27;
+    private static final int VK_DOWN = 0x28;
     private static final int VK_F = 0x46;
     private static final int VK_E = 0x45;
     private static final int VK_Q = 0x51;
@@ -84,6 +102,12 @@ public final class TouchKeyMap {
     private static final int VK_S = 0x53;
     private static final int VK_W = 0x57;
     private static final int VK_DELETE = 0x2E;
+    private static final int VK_4 = 0x34;
+    private static final int VK_F1 = 0x70;
+    private static final int VK_F2 = 0x71;
+    private static final int VK_F3 = 0x72;
+    private static final int VK_F4 = 0x73;
+    private static final int VK_F5 = 0x74;
 
     private static final int[] DIR_UP = {0, -1};
     private static final int[] DIR_DOWN = {0, 1};
@@ -344,18 +368,22 @@ public final class TouchKeyMap {
     private static void setJoystickDirection(int keyCode, boolean pressed) {
         switch (keyCode) {
             case VK_W:
+            case VK_UP:
             case KeyEvent.KEYCODE_DPAD_UP:
                 upPressed = pressed;
                 break;
             case VK_S:
+            case VK_DOWN:
             case KeyEvent.KEYCODE_DPAD_DOWN:
                 downPressed = pressed;
                 break;
             case VK_A:
+            case VK_LEFT:
             case KeyEvent.KEYCODE_DPAD_LEFT:
                 leftPressed = pressed;
                 break;
             case VK_D:
+            case VK_RIGHT:
             case KeyEvent.KEYCODE_DPAD_RIGHT:
                 rightPressed = pressed;
                 break;
@@ -427,15 +455,19 @@ public final class TouchKeyMap {
     private static int[] direction(int keyCode) {
         switch (keyCode) {
             case VK_W:
+            case VK_UP:
             case KeyEvent.KEYCODE_DPAD_UP:
                 return DIR_UP;
             case VK_S:
+            case VK_DOWN:
             case KeyEvent.KEYCODE_DPAD_DOWN:
                 return DIR_DOWN;
             case VK_A:
+            case VK_LEFT:
             case KeyEvent.KEYCODE_DPAD_LEFT:
                 return DIR_LEFT;
             case VK_D:
+            case VK_RIGHT:
             case KeyEvent.KEYCODE_DPAD_RIGHT:
                 return DIR_RIGHT;
             default:
@@ -487,6 +519,8 @@ public final class TouchKeyMap {
                 return new int[]{920, 640};
             case VK_LBUTTON: // normal attack
                 return new int[]{1022, 572};
+            case VK_RBUTTON: // dodge, same as Shift / right mouse on desktop
+                return new int[]{1127, 637};
             case VK_R:      // weapon skill (top of the leftmost column)
                 return new int[]{850, 477};
             case VK_G:      // aim (bottom of the leftmost column)
@@ -507,15 +541,15 @@ public final class TouchKeyMap {
                 return new int[]{1089, 44};
             case VK_C:      // characters
                 return new int[]{1149, 44};
-            case 0x70:      // F1 exploration guide
+            case VK_F1:     // exploration guide
                 return new int[]{833, 44};
-            case 0x71:      // F2 battle pass / 历练奖赏
+            case VK_F2:     // battle pass / 历练奖赏
                 return new int[]{893, 44};
-            case 0x72:      // F3 market / 集市
+            case VK_F3:     // market / 集市
                 return new int[]{965, 44};
-            case 0x73:      // F4 events
+            case VK_F4:     // events
                 return new int[]{1028, 44};
-            case 0x74:      // F5 city tycoon / 都市大亨
+            case VK_F5:     // city tycoon / 都市大亨
                 return new int[]{233, 41};
             case VK_SPACE:  // jump (top of the rightmost column)
                 return new int[]{1127, 517};
@@ -525,6 +559,9 @@ public final class TouchKeyMap {
                 return new int[]{1160, 240};
             case 0x33:      // 3: third party member
                 return new int[]{1160, 330};
+            case VK_4:      // mobile only shows 1/2/3; consume 4 instead of
+                            // falling through to a desktop keyboard event.
+                return null;
             default:
                 return null;
         }

@@ -75,8 +75,8 @@
             222
         ],
         "post_delay": 1000, // 只有页面不动了之后再退出该节点
-        "action": "ClickKey",
-        "key": 27
+        "action": "Custom",
+        "custom_action": "scene_click_blank_to_exit"
     },
     "SceneClickCloseButton": {
         "desc": "点击关闭按钮",

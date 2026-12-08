@@ -50,6 +50,13 @@ _MODULES = [
     "auto_volleyball_play",
     "lucky_star_round",
     "PickWalletRunAll",
+    "BagelSpam.bagel_spam_llm",
+    "BagelSpam.bagel_spam_text",
+    "BidKing.place_bid",
+    "MapTeleport.check_teleport_required",
+    "MapTeleport.teleport_to_point",
+    "Navi.local_route_navigation",
+    "Navi.online_map_navigation_action",
 ]
 
 for _module_name in _MODULES:

@@ -151,6 +151,36 @@ PinkPawHeist 当前在 Android 关闭；这些映射留给重新启用时使用�
 | Win32 键盘轮询 | AutoFScroll / 数据集，任务关闭 | ⏸ |
 | WASAPI loopback | SoundTrigger，任务关闭 | ⏸ |
 
+### 6.1 输入分类：点按 / 相机 / 拖拽 / 长按
+
+搬运 MouseMove / Click / Swipe / Scroll 前必须先判断意图，不能统一改成一种手势：
+
+| 桌面输入 | 判断依据 | Android 替代 | 代码入口 |
+|---|---|---|---|
+| 绝对坐标 MouseMove、OCR 文字框、`Click` target、Alt+Click | 有明确 x/y 或识别框，下一步是点击 | 短按目标点 `(x,y)` | `click_rect`、`click_override`、`close_button_click`、`phone_menu_exit` |
+| `post_relative_move(dx,dy)`、`RelativeMove`、视角/转向/看 | 只有 dx/dy，没有绝对目标 | 在 `(640,360)` 用触点 7 拖拽 | `look_relative`、`Movement.mouse_move` |
+| `Swipe`、滑动条、地图拖动 | 明确 begin/end 或需要按住移动 | touch down → move → up | Maa `Swipe` / `post_swipe` |
+| `Scroll`（滚轮） | 一维 dy，没有 begin/end | 在 target 上做竖直 swipe | `android_scroll` |
+| `LongPress` / 按住 | 需要在同一点保持按下 | touch down → sleep(duration) → up | Maa `LongPress` / `post_touch_down` + 延迟 + `post_touch_up` |
+
+规则：
+
+- 点按不要走 `post_relative_move`，否则会被当成相机拖拽。
+- 相机转向不要走 `click_rect`，否则只会点一下画面。
+- `ClickKey` 只表示键盘按键，Android 端全部由 `TouchKeyMap` 转成点按/摇杆；它不表示相机移动。
+- `KeyDown` + `KeyUp` 天然支持长按（`TouchKeyMap.tapUp` 保底 55ms）。
+
+触点分配（避免手势互相打断）：
+
+| 触点 | 用途 |
+|---|---|
+| 0 | 浮动摇杆（W/A/S/D、方向键） |
+| 1-4 | 音游四条判定线（D/F/J/K） |
+| 4 | 通用 UI 点按 `click_rect`（音游进行时不会执行 UI 点按） |
+| 5/6 | 钓鱼二阶段左/右按钮 |
+| 7 | 相机/视角拖拽 |
+| 8-15 | `TouchKeyMap` 的键盘点按 |
+
 ## 7. 暂不搬运/关闭
 
 `PinkPawHeist`、`FountainCheckin`、`Tetris`、`Volleyball` / `VolleyballWeekly` / `NewVolleyball`、`AutoPlay`、`BagelSpam`、`AutoFScroll`、`AutonomousDrivingDataset`、`OnlineMapNavigation`、`SoundDodge`。
@@ -162,3 +192,29 @@ PinkPawHeist 当前在 Android 关闭；这些映射留给重新启用时使用�
 - 失效撤离点的暗灰状态判断（OCR 文字相同，不能只靠文字）。
 - PinkPawHeist 若要重新开放，需把 `pinkpaw_core3` 的 Win32 输入层换成控制器。
 - 钓鱼 E/R 在实战中的位置/时机需要跟上游任务回归确认；Q 在钓鱼模式当前忽略。
+
+## 9. 输入路径审计
+
+运行：
+
+```powershell
+python android/scripts/audit_touch_inputs.py
+python android/scripts/audit_touch_inputs.py --strict   # 有未映射键时返回 1
+```
+
+脚本会扫描 `assets/resource/base/pipeline/**/*.json`，报告：
+
+- `ClickKey` / `LongPressKey` / `KeyDown` / `KeyUp` 的键码是否在 `TouchKeyMap` 有触摸替代；
+- 仍残留的 `MouseMove` / `RelativeMove` / `Scroll` 鼠标动作；
+- `Swipe` / `LongPress` / `TouchDown` / `TouchMove` / `TouchUp` 原生触摸动作数量；
+- JSONC 解析失败的文件。
+
+当前结论：
+
+- Android 可用任务用到的键已覆盖：`F1~F5`、`B/C/J/M/T`、`Esc`、`Space`、`Shift`、`W/A/S/D`、方向键、`E/Q/R/G`、`F`、`1/2/3`、鼠标左/右键。
+- `Delete`、`Ctrl/Alt`、`4` 在 Android 端显式消费，不注入键盘事件；依赖它们的任务已关闭。
+- `Swipe` / `LongPress` 直接走 Maa 触摸，不需要转换。
+- `Scroll` 统一由 `android_scroll` 转成竖直 swipe（扫描全部 pipeline，新增文件也会覆盖）。
+- `SceneClickBlankToExit` 已从 Esc 改为 `scene_click_blank_to_exit`：Android 点空白 `(300,360)`，桌面仍按 Esc。
+- 共享场景状态新增 OCR 兜底：`InBattlePassMenu`（环期赏令/历练奖赏）、`InScarboroughFairMenu`（斯卡布罗集市）；桌面模板仍然保留。
+- 仍缺少触摸路径的只有已关闭任务：`Tetris`、`Volleyball*`、`PinkPawHeist`、`BagelSpam`、`AutoFScroll`、`FountainCheckin`、`SoundDodge`、`OnlineMapNavigation`。重新开放前必须先补触摸/OCR 层。

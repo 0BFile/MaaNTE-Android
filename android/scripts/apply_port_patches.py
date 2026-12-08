@@ -276,6 +276,59 @@ def patch_keyboard() -> None:
     write(path, text)
 
 
+def patch_mouse_move_android() -> None:
+    """Keep relative camera movement on the touch path after an upstream sync.
+
+    ``mouse_relative_move`` is the only generic dx/dy look action.  On Android
+    it must become a one-finger drag, never a tap and never a desktop
+    post_relative_move.  The branch is committed in the fork; this patch makes
+    the apply script restore it if upstream replaces the file.
+    """
+    path = AGENT / "custom" / "action" / "Movement" / "mouse_move.py"
+    text = read(path)
+    if 'sys.platform == "android"' in text:
+        return
+    if "import sys" not in text:
+        text = replace_once(
+            text,
+            "import json\nimport time\n",
+            "import json\nimport sys\nimport time\n",
+            path,
+        )
+    if "from ..Common.utils import look_relative" not in text:
+        text = replace_once(
+            text,
+            "from maa.agent.agent_server import AgentServer\n",
+            "from ..Common.utils import look_relative\n\n"
+            "from maa.agent.agent_server import AgentServer\n",
+            path,
+        )
+    old = """        if steps < 1:
+            steps = 1
+
+        step_x = dx / steps
+"""
+    new = '''        if steps < 1:
+            steps = 1
+
+        if sys.platform == "android":
+            # dx/dy look -> touch drag at (640,360), contact 7.
+            look_relative(controller, dx, dy, steps, max(0.1, step_delay * steps))
+            if align and (dx != 0 or dy != 0):
+                if context.tasker.stopping:
+                    return CustomAction.RunResult(success=False)
+                controller.post_key_down(_KEY_W).wait()
+                time.sleep(_ALIGN_DURATION)
+                controller.post_key_up(_KEY_W).wait()
+            return CustomAction.RunResult(success=True)
+
+        step_x = dx / steps
+'''
+    if old not in text:
+        raise SystemExit(f"mouse_move Android anchor not found in {path}")
+    write(path, text.replace(old, new, 1))
+
+
 def patch_piano_player() -> None:
     path = AGENT / "custom" / "action" / "auto_piano" / "player.py"
     text = read(path)
@@ -332,6 +385,30 @@ except Exception:
     write(path, text)
 
 
+def discover_action_modules() -> list[str]:
+    """Return every action module that registers a CustomAction/Recognition.
+
+    Upstream mostly uses ``from .x import *``, but a few modules use an explicit
+    import (for example ``from .BidKing.place_bid import PlaceBid``).  The old
+    wildcard-only scan silently dropped those modules on Android.  Scanning the
+    decorators keeps the loader correct for both styles and for fork-only files.
+    """
+    action_root = AGENT / "custom" / "action"
+    modules: set[str] = set()
+    for path in action_root.rglob("*.py"):
+        if path.name == "__init__.py":
+            continue
+        text = read(path)
+        if (
+            "@AgentServer.custom_action" not in text
+            and "@AgentServer.custom_recognition" not in text
+        ):
+            continue
+        module = ".".join(path.relative_to(action_root).with_suffix("").parts)
+        modules.add(module)
+    return sorted(modules)
+
+
 def patch_action_init() -> None:
     path = AGENT / "custom" / "action" / "__init__.py"
     text = read(path)
@@ -340,9 +417,12 @@ def patch_action_init() -> None:
         raise SystemExit(f"__all__ marker missing in {path}")
     imports, rest = text.split(marker, 1)
     if "importlib" not in imports:
-        modules = re.findall(r"^from \.([\w.]+) import \*$", imports, flags=re.MULTILINE)
+        modules = re.findall(r"^from \.([\w.]+) import .+$", imports, flags=re.MULTILINE)
+        for module in discover_action_modules():
+            if module not in modules:
+                modules.append(module)
         if not modules:
-            raise SystemExit(f"no wildcard imports found in {path}")
+            raise SystemExit(f"no action imports found in {path}")
         block = '''import importlib
 
 from utils.logger import logger
@@ -374,6 +454,20 @@ for _module_name in _MODULES:
             globals()[_name] = getattr(_module, _name)
 '''
         text = block + marker + rest
+    else:
+        # Already patched: keep the list in sync with newly added modules.
+        match = re.search(r"(_MODULES = \[\n)(.*?)(\n\])", text, flags=re.DOTALL)
+        if match:
+            existing = set(re.findall(r'"([\w.]+)"', match.group(2)))
+            additions = [
+                module for module in discover_action_modules() if module not in existing
+            ]
+            if additions:
+                body = match.group(2)
+                if not body.endswith("\n"):
+                    body += "\n"
+                body += "".join(f'    "{module}",\n' for module in additions)
+                text = text[: match.start(2)] + body + text[match.start(3) + 1 :]
     # Keep __all__ honest when a module was skipped.
     filter_line = "\n__all__ = [name for name in __all__ if name in globals()]\n"
     if filter_line.strip() not in text:
@@ -831,6 +925,166 @@ def patch_exploration_guide_status_ocr() -> None:
     write(path, text.replace(old, new, 1))
 
 
+def patch_scene_blank_to_exit() -> None:
+    """Dismiss "点击空白区域关闭" with a blank tap, not Android Esc.
+
+    Esc maps to the top-right phone-menu button on the mobile HUD, so the old
+    ClickKey 27 re-opened a panel instead of closing the reward popup.  The
+    custom action taps a harmless blank point on Android and keeps Esc on
+    desktop.
+    """
+    path = SCENE_INTERFACE
+    text = read(path)
+    start = text.index('"SceneClickBlankToExit"')
+    end = text.index('"SceneClickCloseButton"', start)
+    block = text[start:end]
+    if '"scene_click_blank_to_exit"' in block:
+        return
+    old = '''        "action": "ClickKey",
+        "key": 27
+    },'''
+    new = '''        "action": "Custom",
+        "custom_action": "scene_click_blank_to_exit"
+    },'''
+    if old not in block:
+        raise SystemExit(f"SceneClickBlankToExit action anchor not found in {path}")
+    text = text[:start] + block.replace(old, new, 1) + text[end:]
+    write(path, text)
+
+
+def patch_scene_menu_status_ocr() -> None:
+    """Add OCR fallbacks for shared menu statuses that still use PC templates.
+
+    These are generic scene interfaces (battle pass and Scarborough Fair), not
+    task-specific pipelines.  The desktop template stays as the first branch.
+    """
+    path = SCENE_STATUS
+    text = read(path)
+
+    if '"InBattlePassMenuOCR"' not in text:
+        old = '''    "InBattlePassMenu": {
+        "desc": "在环期赏令菜单内（第一页）",
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    0,
+                    0,
+                    80,
+                    80
+                ],
+                "template": "Common/Scene/SceneBattlePass.png"
+            }
+        }
+    },'''
+        new = '''    "InBattlePassMenu": {
+        "desc": "在环期赏令菜单内（模板或 OCR）",
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    "InBattlePassMenuTemplate",
+                    "InBattlePassMenuOCR"
+                ]
+            }
+        }
+    },
+    "InBattlePassMenuTemplate": {
+        "desc": "桌面端环期赏令菜单模板",
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    0,
+                    0,
+                    80,
+                    80
+                ],
+                "template": "Common/Scene/SceneBattlePass.png"
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InBattlePassMenuOCR": {
+        "desc": "环期赏令标题 OCR（Android）",
+        "recognition": "OCR",
+        "roi": [0, 0, 420, 100],
+        "expected": ["环期赏令", "環期賞令", "历练奖赏", "歷練獎賞"],
+        "threshold": 0.7,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },'''
+        if old not in text:
+            raise SystemExit(f"InBattlePassMenu anchor not found in {path}")
+        text = text.replace(old, new, 1)
+
+    if '"InScarboroughFairMenuOCR"' not in text:
+        old = '''    "InScarboroughFairMenu": {
+        "desc": "在斯卡布罗集市内",
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    0,
+                    0,
+                    80,
+                    80
+                ],
+                "template": "Common/Scene/SceneScarboroughFair.png"
+            }
+        }
+    },'''
+        new = '''    "InScarboroughFairMenu": {
+        "desc": "在斯卡布罗集市内（模板或 OCR）",
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    "InScarboroughFairMenuTemplate",
+                    "InScarboroughFairMenuOCR"
+                ]
+            }
+        }
+    },
+    "InScarboroughFairMenuTemplate": {
+        "desc": "桌面端斯卡布罗集市菜单模板",
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    0,
+                    0,
+                    80,
+                    80
+                ],
+                "template": "Common/Scene/SceneScarboroughFair.png"
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InScarboroughFairMenuOCR": {
+        "desc": "斯卡布罗集市标题 OCR（Android）",
+        "recognition": "OCR",
+        "roi": [0, 0, 420, 100],
+        // @i18n-skip 正则/英文标题不参与翻译
+        "expected": ["斯卡布罗集市", "斯卡布羅集市", "(?i)Scarborough\\\\s*Fair"],
+        "threshold": 0.7,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },'''
+        if old not in text:
+            raise SystemExit(f"InScarboroughFairMenu anchor not found in {path}")
+        text = text.replace(old, new, 1)
+
+    write(path, text)
+
+
 def patch_withdraw_money_android() -> None:
     """Long-press 一咖舍 at the Android city-map position.
 
@@ -1196,10 +1450,9 @@ def patch_furniture_android() -> None:
         write(path, text)
 
 
-SCROLL_FILES = [
-    ASSETS / "resource" / "base" / "pipeline" / "AutoCoffee" / "CoffeeAction.json",
-    ASSETS / "resource" / "base" / "pipeline" / "Fish" / "FishNew.json",
-]
+PIPELINE_FILES = sorted(
+    (ASSETS / "resource" / "base" / "pipeline").rglob("*.json")
+)
 PINKPAW_PIPELINE = ASSETS / "resource" / "base" / "pipeline" / "PinkPawHeist.json"
 
 
@@ -1259,24 +1512,33 @@ def patch_pinkpaw_story_skip() -> None:
 
 
 def patch_scroll_actions() -> None:
-    """Android has no mouse wheel; route Scroll nodes through android_scroll."""
-    for path in SCROLL_FILES:
+    """Android has no mouse wheel; route every Scroll node through android_scroll.
+
+    The action keeps the Windows path inside the custom action, so converting
+    all pipeline files is safe: desktop still calls post_scroll.  This scans the
+    whole pipeline tree instead of a hard-coded list so upstream additions are
+    covered after a sync.
+    """
+    for path in PIPELINE_FILES:
         text = read(path)
+        changed = False
         while True:
             match = re.search(
                 r'(?m)^(\s*)"action"\s*:\s*"Scroll"\s*,', text
             )
             if not match:
                 break
-            end_match = re.search(r"\n\s{4}\}", text[match.end():])
-            if not end_match:
-                break
-            end = match.end() + end_match.start()
-            block = text[match.start():end]
+            # A Scroll node always carries target/dy within the same node block.
+            # Bound the search so a malformed node cannot consume a neighbour.
+            window = text[match.end() : match.end() + 1200]
+            end_match = re.search(r"\n\s{4}\}", window)
+            block = window[: end_match.start()] if end_match else window
             target = re.search(r'"target"\s*:\s*(\[[^\]]*\])', block, flags=re.S)
             dy = re.search(r'"dy"\s*:\s*(-?\d+)', block)
             if not target or not dy:
-                raise SystemExit(f"Scroll target/dy missing in {path}")
+                # Leave unknown/new shapes for the audit script instead of
+                # failing the whole patch run.
+                break
             indent = match.group(1)
             replacement = (
                 f'{indent}"action": "Custom",\n'
@@ -1287,7 +1549,9 @@ def patch_scroll_actions() -> None:
                 f'{indent}}},'
             )
             text = text[:match.start()] + replacement + text[match.end():]
-        write(path, text)
+            changed = True
+        if changed:
+            write(path, text)
 
 
 ANDROID_TASKS_WITHOUT_CONTROLLER = {"Fish.json", "Rhythm.json", "Touch.json"}
@@ -1341,6 +1605,7 @@ def patch_tasks() -> None:
 def main() -> None:
     patch_main()
     patch_keyboard()
+    patch_mouse_move_android()
     patch_piano_player()
     patch_sound_listener()
     patch_action_init()
@@ -1352,9 +1617,11 @@ def main() -> None:
     patch_inworld_ocr()
     patch_city_tycoon_status_ocr()
     patch_exploration_guide_status_ocr()
+    patch_scene_menu_status_ocr()
     patch_withdraw_money_android()
     patch_close_button()
     patch_close_button_action()
+    patch_scene_blank_to_exit()
     patch_furniture_android()
     patch_scroll_actions()
     patch_pinkpaw_story_skip()

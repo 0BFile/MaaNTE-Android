@@ -157,7 +157,19 @@
         "rate_limit": 0
     },
     "InBattlePassMenu": {
-        "desc": "在环期赏令菜单内（第一页）",
+        "desc": "在环期赏令菜单内（模板或 OCR）",
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    "InBattlePassMenuTemplate",
+                    "InBattlePassMenuOCR"
+                ]
+            }
+        }
+    },
+    "InBattlePassMenuTemplate": {
+        "desc": "桌面端环期赏令菜单模板",
         "recognition": {
             "type": "TemplateMatch",
             "param": {
@@ -169,10 +181,35 @@
                 ],
                 "template": "Common/Scene/SceneBattlePass.png"
             }
-        }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InBattlePassMenuOCR": {
+        "desc": "环期赏令标题 OCR（Android）",
+        "recognition": "OCR",
+        "roi": [0, 0, 420, 100],
+        "expected": ["环期赏令", "環期賞令", "历练奖赏", "歷練獎賞"],
+        "threshold": 0.7,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
     },
     "InScarboroughFairMenu": {
-        "desc": "在斯卡布罗集市内",
+        "desc": "在斯卡布罗集市内（模板或 OCR）",
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    "InScarboroughFairMenuTemplate",
+                    "InScarboroughFairMenuOCR"
+                ]
+            }
+        }
+    },
+    "InScarboroughFairMenuTemplate": {
+        "desc": "桌面端斯卡布罗集市菜单模板",
         "recognition": {
             "type": "TemplateMatch",
             "param": {
@@ -184,7 +221,21 @@
                 ],
                 "template": "Common/Scene/SceneScarboroughFair.png"
             }
-        }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InScarboroughFairMenuOCR": {
+        "desc": "斯卡布罗集市标题 OCR（Android）",
+        "recognition": "OCR",
+        "roi": [0, 0, 420, 100],
+        // @i18n-skip 正则/英文标题不参与翻译
+        "expected": ["斯卡布罗集市", "斯卡布羅集市", "(?i)Scarborough\\s*Fair"],
+        "threshold": 0.7,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
     },
     "InEventsMenu": {
         "desc": "在活动菜单内",
