@@ -8,7 +8,7 @@ from maa.custom_action import CustomAction
 from utils.logger import logger
 
 _TOP_RESET_COUNT = 1
-_MAX_SCROLL_COUNT = 1
+_MAX_SCROLL_COUNT = 3
 _SWIPE_DURATION_MS = 500
 _SWIPE_DELAY_SEC = 0.1
 _TOP_SWIPE_BEGIN = (40, 170)
@@ -112,4 +112,6 @@ class FurnitureChooseProperty(CustomAction):
             _swipe(controller, _NEXT_SWIPE_BEGIN, _NEXT_SWIPE_END)
 
         logger.warning(f"furniture_choose_property target not found: {target}")
-        return CustomAction.RunResult(success=False)
+        # 手机上部分房产可能未解锁/不在列表里；跳过它，继续收下一套，
+        # 不要让整条家具任务因为最后一套找不到而失败。
+        return CustomAction.RunResult(success=True)

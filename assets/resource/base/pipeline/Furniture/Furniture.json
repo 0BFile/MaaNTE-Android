@@ -4,17 +4,36 @@
         "anchor": "FurnitureNext",
         "next": [
             "FurnitureClickHouseProperty",
+            "FurnitureClickHousePropertyFixed",
             "[JumpBack]SceneAnyEnterCityTycoonsMenu"
         ]
     },
-    "FurnitureClickHouseProperty": {
+        "FurnitureClickHousePropertyFixed": {
+        "desc": "点击房产（Android 固定坐标兜底）",
+        "recognition": "And",
+        "all_of": [
+            "InCityTycoonMenu"
+        ],
+        "action": "Click",
+        "target": [
+            340,
+            225,
+            70,
+            70
+        ],
+        "pre_wait_freezes": 200,
+        "next": [
+            "FurnitureChooseApartments"
+        ]
+    },
+"FurnitureClickHouseProperty": {
         "desc": "点击房产界面",
         "recognition": "OCR",
         "roi": [
-            274,
-            272,
-            117,
-            71
+            280,
+            210,
+            200,
+            110
         ],
         "expected": [
             "房产",
@@ -32,6 +51,28 @@
     "FurnitureChooseApartments": {
         "desc": "依次选择房产, 通过next中各项的max_hit=1来依次选择房产",
         "anchor": "FurnitureApartmentsNext",
+        "pre_delay": 600,
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    "FurnitureChooseApartmentsTemplate",
+                    "FurnitureChooseApartmentsOCR"
+                ]
+            }
+        },
+        "next": [
+            "FurnitureChooseWienerApartments",
+            "FurnitureChooseEdenApartments",
+            "FurnitureChooseSkyviewHalls",
+            "FurnitureChooseGoldenCapital",
+            "FurnitureChooseTianJun",
+            "FurnitureChooseFenglinVilla",
+            "FurnitureExit"
+        ]
+    },
+    "FurnitureChooseApartmentsTemplate": {
+        "desc": "桌面端房产图标模板",
         "recognition": "TemplateMatch",
         "roi": [
             4,
@@ -42,15 +83,26 @@
         "template": [
             "Furniture/FurnitureHousePropertyIcon.png"
         ],
-        "next": [
-            "FurnitureChooseWienerApartments",
-            "FurnitureChooseEdenApartments",
-            "FurnitureChooseSkyviewHalls",
-            "FurnitureChooseGoldenCapital",
-            "FurnitureChooseTianJun",
-            "FurnitureChooseFenglinVilla",
-            "FurnitureExit"
-        ]
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "FurnitureChooseApartmentsOCR": {
+        "desc": "房产界面标题 OCR（Android）",
+        "recognition": "OCR",
+        "roi": [
+            40,
+            15,
+            200,
+            60
+        ],
+        "expected": [
+            "房产"
+        ],
+        "threshold": 0.8,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
     },
     "FurnitureChooseWienerApartments": {
         "desc": "选择维纳公寓",
@@ -205,6 +257,7 @@
     },
     "FurnitureClickFurniture": {
         "desc": "在家中点击家具按钮",
+        "pre_delay": 2000,
         "recognition": "TemplateMatch",
         "roi": [
             566,
@@ -227,10 +280,10 @@
         "desc": "点击赋能总览",
         "recognition": "OCR",
         "roi": [
-            1117,
-            103,
-            127,
-            49
+            1080,
+            90,
+            200,
+            70
         ],
         "expected": [
             "赋能总览",
@@ -246,34 +299,25 @@
         ]
     },
     "FurnitureOverviewSwipe": {
-        "desc": "滑动赋能总览界面(目前以点击实现)",
-        "recognition": "And",
-        "all_of": [
-            "FurnitureOverviewPinkBackground",
-            {
-                "recognition": "OCR",
-                "roi": [
-                    1121,
-                    102,
-                    126,
-                    49
-                ],
-                "expected": [
-                    "赋能总览",
-                    "賦能總覽",
-                    "Enhancement Overview",
-                    "エンパワー一覧",
-                    "지원 전체보기"
-                ]
-            }
+        "desc": "OCR 点击「一键领取」（Android）",
+        "recognition": "OCR",
+        "roi": [
+            960,
+            635,
+            230,
+            75
         ],
+        "expected": [
+            "一键领取",
+            "一鍵領取",
+            "一括受取",
+            "일괄\\s*수령",
+            "(?i)Claim\\s*All"
+        ],
+        "threshold": 0.7,
         "action": "Click",
-        "target": [
-            1249,
-            189,
-            6,
-            94
-        ],
+        "pre_delay": 3000,
+        "post_delay": 1500,
         "next": [
             "FurnitureClaimAction"
         ]

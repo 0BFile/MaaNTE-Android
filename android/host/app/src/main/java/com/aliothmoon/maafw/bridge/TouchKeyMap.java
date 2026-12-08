@@ -206,7 +206,7 @@ public final class TouchKeyMap {
                 return true;
             }
             if (keyCode == VK_ESCAPE) {
-                return tapDown(keyCode, 1208, 33, displayId);
+                return tapDown(keyCode, 1219, 44, displayId);
             }
             return true;
         }
@@ -280,7 +280,7 @@ public final class TouchKeyMap {
                 return true;
             }
             if (keyCode == VK_ESCAPE) {
-                return tapUp(keyCode, 1208, 33, displayId);
+                return tapUp(keyCode, 1219, 44, displayId);
             }
             return true;
         }
@@ -452,7 +452,7 @@ public final class TouchKeyMap {
             case VK_R:      // tackle shop
                 return new int[]{FISH_SHOP_X, FISH_SHOP_Y};
             case VK_ESCAPE: // default close
-                return new int[]{1208, 33};
+                return new int[]{1219, 44};
             default:
                 return null;
         }
@@ -478,7 +478,7 @@ public final class TouchKeyMap {
                 if (System.currentTimeMillis() < fallbackSuppressUntil) {
                     return null;
                 }
-                return new int[]{1208, 33};
+                return new int[]{1219, 44};
             case VK_F:      // interact / pet / pick up / fishing prompt
                 return new int[]{885, 389};
             case VK_Q:      // ultimate (top of the third column from right)

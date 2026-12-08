@@ -3,18 +3,37 @@
         "desc": "领取收益入口",
         "next": [
             "WithdrawMoneyClickCafe",
+            "WithdrawMoneyClickCafeFixed",
             "[JumpBack]SceneAnyEnterCityTycoonsMenu"
         ]
     },
-    "WithdrawMoneyClickCafe": {
+        "WithdrawMoneyClickCafeFixed": {
+        "desc": "长按一咖舍（Android 固定坐标兜底）",
+        "recognition": "And",
+        "all_of": [
+            "InCityTycoonMenu"
+        ],
+        "action": "LongPress",
+        "target": [
+            360,
+            395,
+            90,
+            90
+        ],
+        "duration": 100,
+        "next": [
+            "WithdrawMoneyWithdraw"
+        ]
+    },
+"WithdrawMoneyClickCafe": {
         "recognition": {
             "type": "OCR",
             "param": {
                 "roi": [
-                    473,
-                    434,
-                    123,
-                    101
+                    320,
+                    380,
+                    180,
+                    140
                 ],
                 "expected": [
                     "一咖舍",
@@ -35,10 +54,10 @@
             "type": "OCR",
             "param": {
                 "roi": [
-                    151,
-                    608,
-                    174,
-                    43
+                    0,
+                    380,
+                    1280,
+                    340
                 ],
                 "expected": [
                     "提取收益",
@@ -49,9 +68,10 @@
                 "threshold": 0.8
             }
         },
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "withdraw_money_claim",
         "next": [
-            "确认收益"
+            "WithdrawMoneyExit"
         ]
     },
     "确认收益": {
@@ -59,10 +79,10 @@
             "type": "OCR",
             "param": {
                 "roi": [
-                    540,
-                    589,
-                    198,
-                    44
+                    200,
+                    260,
+                    880,
+                    360
                 ],
                 "expected": [
                     "确认记录",
@@ -359,7 +379,7 @@
     "WithdrawMoneyExit": {
         "desc": "提取收益任务出口",
         "pre_delay": 0,
-        "post_delay": 0,
+        "post_delay": 1000,
         "rate_limit": 0
     }
 }

@@ -54,14 +54,29 @@ ANDROID_DISABLED_TASKS = {
     "PinkPawHeist.json",
     # Fountain check-in includes a minigame/story flow that is not ported.
     "FountainCheckin.json",
+    # Real-time assist polls the desktop window/HUD and uses desktop
+    # shortcuts; the Android port is not verified and currently misbehaves.
+    "RealTime.json",
+    # Character city-ability recording walks the character UI with desktop
+    # templates; the Android layout differs and the task is not usable yet.
+    "SyncCharacterAbilityCityAbility.json",
 }
 
 SCENE_INTERFACE = (
     ASSETS / "resource" / "base" / "pipeline" / "Interface" / "Scene" / "Scene.json"
 )
 SCENE_MENU = ASSETS / "resource" / "base" / "pipeline" / "SceneManager" / "SceneMenu.json"
+INTERFACE_MENU = (
+    ASSETS / "resource" / "base" / "pipeline" / "Interface" / "Scene" / "SceneMenu.json"
+)
 SCENE_STATUS = ASSETS / "resource" / "base" / "pipeline" / "Interface" / "Scene" / "Status.json"
 SCENE_WORLD = ASSETS / "resource" / "base" / "pipeline" / "SceneManager" / "SceneWorld.json"
+SCENE_CITY_TYCOON = (
+    ASSETS / "resource" / "base" / "pipeline" / "SceneManager" / "SceneCityTycoon.json"
+)
+FURNITURE_PIPELINE = (
+    ASSETS / "resource" / "base" / "pipeline" / "Furniture" / "Furniture.json"
+)
 
 # OCR-only startup/login interface nodes.  The Android client does not accept
 # keyboard input, and the old fallback (Esc -> top-right tap) spammed the map
@@ -466,6 +481,51 @@ def patch_scene_ocr() -> None:
     write(path, text)
 
 
+def patch_reconnect_dialog() -> None:
+    """Dismiss the Android "与服务器重连失败" dialog and retry the flow.
+
+    When the phone briefly loses its network the game parks on this dialog;
+    the old flow only pressed Esc, which does nothing, so every task sat
+    there.  Recognise the text and tap the 确认 button.
+    """
+    path = SCENE_INTERFACE
+    text = read(path)
+    if '"SceneReconnectFailed"' not in text:
+        old_next = '            "[JumpBack]__SceneCheckOSD",\n'
+        new_next = (
+            '            "[JumpBack]__SceneCheckOSD",\n'
+            '            "[JumpBack]SceneReconnectFailed",\n'
+        )
+        if old_next not in text:
+            raise SystemExit(f"SceneAnyEnterWorld OSD anchor not found in {path}")
+        text = text.replace(old_next, new_next, 1)
+        node = '''    "SceneReconnectFailed": {
+        "desc": "服务器重连失败弹窗：点击确认并重试登录",
+        "recognition": "OCR",
+        "roi": [280, 300, 720, 300],
+        "expected": ["重连失败", "重新连接失败", "连接失败", "(?i)Reconnect failed"],
+        "threshold": 0.7,
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": [560, 480, 160, 60]
+            }
+        },
+        "post_delay": 1500
+    },
+'''
+        root = text.rfind("}")
+        head = text[:root].rstrip()
+        if not head.endswith(","):
+            head += ","
+        text = head + "\n" + node + "\n}\n"
+    text = text.replace(
+        '\n"[JumpBack]__ScenePrivateAnyExit"',
+        '\n            "[JumpBack]__ScenePrivateAnyExit"',
+    )
+    write(path, text)
+
+
 def patch_phone_menu_exit() -> None:
     """Use a touch outside the panel to close Android's phone menu.
 
@@ -607,33 +667,280 @@ def patch_inworld_ocr() -> None:
     write(path, text.replace(old, new, 1))
 
 
-def patch_close_button() -> None:
-    """Prefer the Windows-side CloseButton template over the Esc fallback.
+def patch_city_tycoon_status_ocr() -> None:
+    """Recognise the 都市大亨 screen on Android.
 
-    The PC pipeline already clicks the top-right X through CloseButton; that
-    template matches the Android menus too (NCC 0.98 on bag/battle-pass), so we
-    reuse the Windows coordinate instead of guessing a fixed back position.
+    The desktop template is an 80x80 icon in the top-left corner; the mobile
+    city map has the title text there instead, so the template check failed
+    and the scene flow fell back to Esc.  Keep the template and add an OCR
+    fallback for the title.
     """
-    for path, block_start_marker, block_end_marker in (
-        (SCENE_INTERFACE, '"SceneAnyEnterWorld"', '"SceneLoadingType1": {'),
-        (SCENE_WORLD, '"__ScenePrivateAnyEnterWorld"', '"__ScenePrivateMiniWorldEnterWorld": {'),
-    ):
-        text = read(path)
-        start = text.index(block_start_marker)
-        end = text.index(block_end_marker, start)
-        block = text[start:end]
-        if '"[JumpBack]SceneClickCloseButton"' in block:
-            continue
-        old = '            "[JumpBack]__ScenePrivateAnyExit"'
-        new = (
-            '            "[JumpBack]SceneClickCloseButton",\n'
-            '            "[JumpBack]__ScenePrivateAnyExit"'
-        )
-        if old not in block:
-            raise SystemExit(f"AnyExit anchor not found in {path}")
-        block = block.replace(old, new, 1)
+    path = SCENE_STATUS
+    text = read(path)
+    if '"InCityTycoonMenuOCR"' in text:
+        return
+    old = '''    "InCityTycoonMenu": {
+        "desc": "在都市大亨菜单内",
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    0,
+                    0,
+                    80,
+                    80
+                ],
+                "template": "Common/Scene/SceneCityTycoon.png"
+            }
+        }
+    },'''
+    new = '''    "InCityTycoonMenu": {
+        "desc": "在都市大亨菜单内（模板或 OCR）",
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    "InCityTycoonMenuTemplate",
+                    "InCityTycoonMenuOCR"
+                ]
+            }
+        }
+    },
+    "InCityTycoonMenuTemplate": {
+        "desc": "桌面端都市大亨菜单模板",
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    0,
+                    0,
+                    80,
+                    80
+                ],
+                "template": "Common/Scene/SceneCityTycoon.png"
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InCityTycoonMenuOCR": {
+        "desc": "都市大亨菜单 OCR（Android）",
+        "recognition": "OCR",
+        "roi": [0, 0, 1280, 200],
+        "expected": ["都市大亨"],
+        "threshold": 0.8,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },'''
+    if old not in text:
+        raise SystemExit(f"InCityTycoonMenu anchor not found in {path}")
+    write(path, text.replace(old, new, 1))
+
+
+def patch_exploration_guide_status_ocr() -> None:
+    """Recognise the Android 探索指南 screen by its title text.
+
+    The desktop template is an 80x80 icon; the mobile screen uses a wide
+    top-left title bar, so the template check failed and ClaimRewards kept
+    pressing F1/Esc without ever entering the guide.
+    """
+    path = SCENE_STATUS
+    text = read(path)
+    if '"InExplorationGuideMenuOCR"' in text:
+        return
+    old = '''    "InExplorationGuideMenu": {
+        "desc": "在探索指南菜单内",
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    0,
+                    0,
+                    80,
+                    80
+                ],
+                "template": "Common/Scene/SceneExplorationGuide.png"
+            }
+        }
+    },'''
+    new = '''    "InExplorationGuideMenu": {
+        "desc": "在探索指南菜单内（模板或 OCR）",
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    "InExplorationGuideMenuTemplate",
+                    "InExplorationGuideMenuOCR"
+                ]
+            }
+        }
+    },
+    "InExplorationGuideMenuTemplate": {
+        "desc": "桌面端探索指南菜单模板",
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    0,
+                    0,
+                    80,
+                    80
+                ],
+                "template": "Common/Scene/SceneExplorationGuide.png"
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InExplorationGuideMenuOCR": {
+        "desc": "探索指南标题 OCR（Android）",
+        "recognition": "OCR",
+        "roi": [0, 0, 420, 100],
+        "expected": ["探索指南"],
+        "threshold": 0.8,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },'''
+    if old not in text:
+        raise SystemExit(f"InExplorationGuideMenu anchor not found in {path}")
+    write(path, text.replace(old, new, 1))
+
+
+def patch_withdraw_money_android() -> None:
+    """Long-press 一咖舍 at the Android city-map position.
+
+    The desktop ROI starts at x=473; on the phone the 「一咖舍」 button sits
+    around (405, 445), so the OCR never saw it and WithdrawMoney spun on the
+    city menu.  Keep OCR first and add a fixed-coordinate long-press fallback
+    for the stylised label.
+    """
+    path = (
+        ASSETS
+        / "resource"
+        / "base"
+        / "pipeline"
+        / "WithdrawMoney"
+        / "WithdrawMoney.json"
+    )
+    text = read(path)
+    changed = False
+    start = text.index('"WithdrawMoneyClickCafe": {')
+    end = text.index('"WithdrawMoneyWithdraw": {', start)
+    block = text[start:end]
+    old_roi = '''                "roi": [
+                    473,
+                    434,
+                    123,
+                    101
+                ],'''
+    new_roi = '''                "roi": [
+                    320,
+                    380,
+                    180,
+                    140
+                ],'''
+    if old_roi in block:
+        block = block.replace(old_roi, new_roi, 1)
         text = text[:start] + block + text[end:]
+        changed = True
+
+    start = text.index('"WithdrawMoneyEntrance": {')
+    end = text.index('"WithdrawMoneyClickCafe": {', start)
+    entrance = text[start:end]
+    if '"WithdrawMoneyClickCafeFixed"' not in entrance:
+        old_next = '            "WithdrawMoneyClickCafe",\n'
+        new_next = (
+            '            "WithdrawMoneyClickCafe",\n'
+            '            "WithdrawMoneyClickCafeFixed",\n'
+        )
+        if old_next not in entrance:
+            raise SystemExit(f"WithdrawMoneyEntrance anchor not found in {path}")
+        entrance = entrance.replace(old_next, new_next, 1)
+        fixed = '''    "WithdrawMoneyClickCafeFixed": {
+        "desc": "长按一咖舍（Android 固定坐标兜底）",
+        "recognition": "And",
+        "all_of": [
+            "InCityTycoonMenu"
+        ],
+        "action": "LongPress",
+        "target": [
+            360,
+            395,
+            90,
+            90
+        ],
+        "duration": 100,
+        "next": [
+            "WithdrawMoneyWithdraw"
+        ]
+    },
+'''
+        text = text[:start] + entrance + fixed + text[end:]
+        changed = True
+
+    start = text.index('"WithdrawMoneyWithdraw": {')
+    end = text.index('"确认收益": {', start)
+    block = text[start:end]
+    if '"withdraw_money_claim"' not in block:
+        block = block.replace(
+            '                "roi": [\n                    151,\n                    608,\n                    174,\n                    43\n                ],',
+            '                "roi": [\n                    0,\n                    380,\n                    1280,\n                    340\n                ],',
+            1,
+        )
+        block = block.replace(
+            '        "action": "Click",\n        "next": [\n            "确认收益"\n        ]',
+            '        "action": "Custom",\n        "custom_action": "withdraw_money_claim",\n        "next": [\n            "WithdrawMoneyExit"\n        ]',
+            1,
+        )
+        text = text[:start] + block + text[end:]
+        changed = True
+
+    start = text.index('"确认收益": {')
+    end = text.index('"WithdrawMoneyEnterItemList": {', start)
+    block = text[start:end]
+    old_confirm_roi = '                "roi": [\n                    540,\n                    589,\n                    198,\n                    44\n                ],'
+    if old_confirm_roi in block:
+        block = block.replace(
+            old_confirm_roi,
+            '                "roi": [\n                    200,\n                    260,\n                    880,\n                    360\n                ],',
+            1,
+        )
+        text = text[:start] + block + text[end:]
+        changed = True
+
+    start = text.index('"WithdrawMoneyExit": {')
+    end = text.index('}\n', start)
+    block = text[start:end]
+    if '"post_delay": 1000' not in block:
+        block = block.replace('"post_delay": 0,', '"post_delay": 1000,', 1)
+        text = text[:start] + block + text[end:]
+        changed = True
+
+    if changed:
         write(path, text)
+
+
+def patch_close_button() -> None:
+    """Remove the generic CloseButton step from the scene-enter flow.
+
+    It matched the top-right menu/X icon and closed menus that tasks had just
+    opened, so tasks looped "enter menu -> close menu".  Menus are closed by
+    their scene-specific nodes or the Esc fallback; the close_button_click
+    action remains available for explicit use.
+    """
+    for path in (SCENE_INTERFACE, SCENE_WORLD):
+        text = read(path)
+        new = re.sub(
+            r'(?m)^\s*"\[JumpBack\]SceneClickCloseButton",\s*\n?',
+            "",
+            text,
+        )
+        if new != text:
+            write(path, new)
 
 
 def patch_close_button_action() -> None:
@@ -656,6 +963,216 @@ def patch_close_button_action() -> None:
     block = block.replace(old, new, 1)
     text = text[:start] + block + text[end:]
     write(path, text)
+
+
+def patch_furniture_android() -> None:
+    """Adapt the furniture flow to the Android 都市大亨 / 房产 layout.
+
+    The Android 房产 button sits at about (375, 266); the desktop ROI stopped
+    just below the text, so the task never clicked it and kept re-entering the
+    city menu.  The property screen's header icon also differs from the
+    desktop template, so recognise the header text as a fallback.
+    """
+    path = FURNITURE_PIPELINE
+    text = read(path)
+    changed = False
+    entrance_start = text.index('"FurnitureEntrance": {')
+    entrance_end = text.index('"FurnitureClickHouseProperty": {', entrance_start)
+    entrance = text[entrance_start:entrance_end]
+    if '"FurnitureClickHousePropertyFixed"' not in entrance:
+        old_next = '            "FurnitureClickHouseProperty",\n'
+        new_next = (
+            '            "FurnitureClickHouseProperty",\n'
+            '            "FurnitureClickHousePropertyFixed",\n'
+        )
+        if old_next not in entrance:
+            raise SystemExit(f"FurnitureEntrance next anchor not found in {path}")
+        entrance = entrance.replace(old_next, new_next, 1)
+        fixed_node = '''    "FurnitureClickHousePropertyFixed": {
+        "desc": "点击房产（Android 固定坐标兜底）",
+        "recognition": "And",
+        "all_of": [
+            "InCityTycoonMenu"
+        ],
+        "action": "Click",
+        "target": [
+            340,
+            225,
+            70,
+            70
+        ],
+        "pre_wait_freezes": 200,
+        "next": [
+            "FurnitureChooseApartments"
+        ]
+    },
+'''
+        text = (
+            text[:entrance_start]
+            + entrance
+            + fixed_node
+            + text[entrance_end:]
+        )
+        changed = True
+
+    start = text.index('"FurnitureClickHouseProperty"')
+    end = text.index('"FurnitureChooseApartments": {', start)
+    block = text[start:end]
+    old_roi = '''        "roi": [
+            274,
+            272,
+            117,
+            71
+        ],'''
+    new_roi = '''        "roi": [
+            280,
+            210,
+            200,
+            110
+        ],'''
+    if old_roi in block:
+        block = block.replace(old_roi, new_roi, 1)
+        text = text[:start] + block + text[end:]
+        changed = True
+
+    start = text.index('"FurnitureChooseApartments": {')
+    end = text.index('"FurnitureChooseWienerApartments": {', start)
+    block = text[start:end]
+    if '"FurnitureChooseApartmentsOCR"' not in block:
+        old_rec = '''        "recognition": "TemplateMatch",
+        "roi": [
+            4,
+            7,
+            71,
+            70
+        ],
+        "template": [
+            "Furniture/FurnitureHousePropertyIcon.png"
+        ],'''
+        new_rec = '''        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    "FurnitureChooseApartmentsTemplate",
+                    "FurnitureChooseApartmentsOCR"
+                ]
+            }
+        },'''
+        if old_rec not in block:
+            raise SystemExit(f"FurnitureChooseApartments anchor not found in {path}")
+        block = block.replace(old_rec, new_rec, 1)
+        anchor_line = '        "anchor": "FurnitureApartmentsNext",'
+        if anchor_line in block and '"pre_delay"' not in block:
+            block = block.replace(
+                anchor_line,
+                anchor_line + '\n        "pre_delay": 600,',
+                1,
+            )
+        block = block.rstrip() + "\n"
+        subnodes = '''    "FurnitureChooseApartmentsTemplate": {
+        "desc": "桌面端房产图标模板",
+        "recognition": "TemplateMatch",
+        "roi": [
+            4,
+            7,
+            71,
+            70
+        ],
+        "template": [
+            "Furniture/FurnitureHousePropertyIcon.png"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "FurnitureChooseApartmentsOCR": {
+        "desc": "房产界面标题 OCR（Android）",
+        "recognition": "OCR",
+        "roi": [
+            40,
+            15,
+            200,
+            60
+        ],
+        "expected": [
+            "房产"
+        ],
+        "threshold": 0.8,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+'''
+        text = text[:start] + block + subnodes + "    " + text[end:]
+        changed = True
+
+    # The mobile client has a 一键领取 button at the bottom-right; the desktop
+    # pipeline's scrollbar-strip click does nothing on Android.
+    start = text.index('"FurnitureClickFurniture": {')
+    end = text.index('"FurnitureOverview": {', start)
+    block = text[start:end]
+    if '"pre_delay"' not in block:
+        block = block.replace(
+            '        "recognition": "TemplateMatch",',
+            '        "pre_delay": 2000,\n        "recognition": "TemplateMatch",',
+            1,
+        )
+        text = text[:start] + block + text[end:]
+        changed = True
+
+    start = text.index('"FurnitureOverview": {')
+    end = text.index('"FurnitureOverviewSwipe": {', start)
+    block = text[start:end]
+    old_overview_roi = '            1117,\n            103,\n            127,\n            49'
+    if old_overview_roi in block:
+        block = block.replace(
+            old_overview_roi,
+            '            1080,\n            90,\n            200,\n            70',
+            1,
+        )
+        text = text[:start] + block + text[end:]
+        changed = True
+    # Keep FurnitureOverview's original 1s delay; the 3s wait belongs to the
+    # 赋能总览 -> 一键领取 transition below.
+
+    start = text.index('"FurnitureOverviewSwipe": {')
+    end = text.index('"FurnitureOverviewPinkBackground": {', start)
+    block = text[start:end]
+    if '"一键领取"' not in block or '"recognition": "OCR"' not in block:
+        new_block = '''"FurnitureOverviewSwipe": {
+        "desc": "OCR 点击「一键领取」（Android）",
+        "recognition": "OCR",
+        "roi": [
+            960,
+            635,
+            230,
+            75
+        ],
+        "expected": [
+            "一键领取",
+            "一鍵領取",
+            "一括受取",
+            "일괄\\\\s*수령",
+            "(?i)Claim\\\\s*All"
+        ],
+        "threshold": 0.7,
+        "action": "Click",
+        "pre_delay": 3000,
+        "post_delay": 1500,
+        "next": [
+            "FurnitureClaimAction"
+        ]
+    },
+    '''
+        text = text[:start] + new_block + text[end:]
+        changed = True
+    elif '"pre_delay": 300,' in block:
+        block = block.replace('"pre_delay": 300,', '"pre_delay": 3000,', 1)
+        text = text[:start] + block + text[end:]
+        changed = True
+
+    if changed:
+        write(path, text)
 
 
 SCROLL_FILES = [
@@ -809,10 +1326,15 @@ def main() -> None:
     patch_interface()
     patch_locales()
     patch_scene_ocr()
+    patch_reconnect_dialog()
     patch_phone_menu_exit()
     patch_inworld_ocr()
+    patch_city_tycoon_status_ocr()
+    patch_exploration_guide_status_ocr()
+    patch_withdraw_money_android()
     patch_close_button()
     patch_close_button_action()
+    patch_furniture_android()
     patch_scroll_actions()
     patch_pinkpaw_story_skip()
     patch_pinkpaw_interact_click()

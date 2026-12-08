@@ -4,6 +4,7 @@
         "desc": "从任意界面返回大世界界面",
         "next": [
             "[JumpBack]__SceneCheckOSD",
+            "[JumpBack]SceneReconnectFailed",
             "__ScenePrivateMenuListEnterWorld",
             "__ScenePrivateMiniWorldEnterWorld",
             "__ScenePrivateAnyEnterWorldSuccess",
@@ -15,7 +16,6 @@
             "[JumpBack]__ScenePrivateLogin",
             "[JumpBack]SceneLoadingType1",
             "[JumpBack]SceneLoadingType2",
-            "[JumpBack]SceneClickCloseButton",
             "[JumpBack]__ScenePrivateAnyExit"
         ]
     },
@@ -156,5 +156,20 @@
             "[JumpBack]SceneStartupVerify",
             "[JumpBack]SceneLoginContinue"
         ]
-    }
+    },
+    "SceneReconnectFailed": {
+        "desc": "服务器重连失败弹窗：点击确认并重试登录",
+        "recognition": "OCR",
+        "roi": [280, 300, 720, 300],
+        "expected": ["重连失败", "重新连接失败", "连接失败", "(?i)Reconnect failed"],
+        "threshold": 0.7,
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": [560, 480, 160, 60]
+            }
+        },
+        "post_delay": 1500
+    },
+
 }

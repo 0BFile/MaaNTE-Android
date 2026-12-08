@@ -38,6 +38,7 @@ _MODULES = [
     "Furniture.furniture_choose_property",
     "auto_piano.action",
     "withdraw_money_choose_item",
+    "withdraw_money_claim",
     "SyncCharacterAbilityCityAbility",
     "DatasetCollection.autonomous_driving_dataset_recorder",
     "BagelSpam",

@@ -117,7 +117,19 @@
         "rate_limit": 0
     },
     "InExplorationGuideMenu": {
-        "desc": "在探索指南菜单内",
+        "desc": "在探索指南菜单内（模板或 OCR）",
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    "InExplorationGuideMenuTemplate",
+                    "InExplorationGuideMenuOCR"
+                ]
+            }
+        }
+    },
+    "InExplorationGuideMenuTemplate": {
+        "desc": "桌面端探索指南菜单模板",
         "recognition": {
             "type": "TemplateMatch",
             "param": {
@@ -129,7 +141,20 @@
                 ],
                 "template": "Common/Scene/SceneExplorationGuide.png"
             }
-        }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InExplorationGuideMenuOCR": {
+        "desc": "探索指南标题 OCR（Android）",
+        "recognition": "OCR",
+        "roi": [0, 0, 420, 100],
+        "expected": ["探索指南"],
+        "threshold": 0.8,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
     },
     "InBattlePassMenu": {
         "desc": "在环期赏令菜单内（第一页）",
@@ -237,7 +262,19 @@
         }
     },
     "InCityTycoonMenu": {
-        "desc": "在都市大亨菜单内",
+        "desc": "在都市大亨菜单内（模板或 OCR）",
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    "InCityTycoonMenuTemplate",
+                    "InCityTycoonMenuOCR"
+                ]
+            }
+        }
+    },
+    "InCityTycoonMenuTemplate": {
+        "desc": "桌面端都市大亨菜单模板",
         "recognition": {
             "type": "TemplateMatch",
             "param": {
@@ -249,7 +286,20 @@
                 ],
                 "template": "Common/Scene/SceneCityTycoon.png"
             }
-        }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InCityTycoonMenuOCR": {
+        "desc": "都市大亨菜单 OCR（Android）",
+        "recognition": "OCR",
+        "roi": [0, 0, 1280, 200],
+        "expected": ["都市大亨"],
+        "threshold": 0.8,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
     },
     "InHethereauHobbiesMenu": {
         "desc": "在都市闲趣菜单内",
