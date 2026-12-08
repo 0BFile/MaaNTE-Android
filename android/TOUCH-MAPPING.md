@@ -6,6 +6,19 @@
 
 状态：✅ 已实现；🔧 已实现待下一次打包；⏸ 未移植/暂不启用。
 
+## 0. 鼠标移动分类（移植时必须先判断）
+
+不是所有 `MouseMove` 都是视角移动。先看调用点和参数，再决定触摸方式：
+
+| 类型 | 识别特征 | Android 处理 |
+|---|---|---|
+| 点位 / OCR 点击移动 | `MouseMove` 到绝对坐标、OCR 框中心、`Click` 前的 move、`Alt+Click`、`click_override` | 直接 touch tap 目标点；不要拖拽 |
+| 视角移动 | `post_relative_move`、`dx/dy` 相对移动、`look` / `mouse_move` 管线动作 | `look_relative()` 在 `(640,360)` 拖拽，contact 7；不要变成点击 |
+| 拖拽 / 滑动 / 滚动 | `Swipe`、`Scroll`、按住移动、滑条、地图拖动 | touch down → move → up；滚轮用 `android_scroll` |
+| 长按 | `LongPress`、按住 duration | touch down → sleep(duration) → up |
+
+原则：**看点位还是看方向**。点到 UI 上的是点击；相对位移或持续拖拽的是视角/滑动。不要把所有 `MouseMove` 统一映射成点击，也不要把点击前的鼠标移动映射成拖拽。
+
 ## 1. 大世界通用键
 
 | Windows 输入 | Android 触摸替代 | 状态 |
