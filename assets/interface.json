@@ -134,6 +134,8 @@
         // group:CityTycoon
         "resource/tasks/Furniture.json",
         "resource/tasks/WithdrawMoney.json",
+        "resource/tasks/BidKingGiveUp.json",
+        "resource/tasks/BidKingIncome.json",
         // group:HethereauHobbies
         "resource/tasks/Fish.json",
         "resource/tasks/BidKing.json",

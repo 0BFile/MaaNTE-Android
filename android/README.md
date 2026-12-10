@@ -66,10 +66,15 @@ Android 客户端不响应注入的键盘事件，因此宿主里的 `KeyCodeMap
 
 最左列的 `R`（武器技能）和 `G`（瞄准）只有部分角色/武器会显示；没有这列按钮时，这两个键不会出现在 HUD 上。其余键位是所有角色共用的。
 
-### 调试时修改 PI 后必须重启宿主
+### 调试：PI 热更新（优先，不重装 APK）
 
-`MaaRunner` 按 `resourcePaths` 缓存 `MaaResource`：只改设备上的 `files/pi` 文件不会让已启动的 App 重新加载。
-改完 pipeline 后需要重新安装 APK，或强制停止并重新打开 App（会重建虚拟屏/重启游戏），再启动任务；否则日志里看到的还是旧节点列表。
+纯 pipeline / task / locale 改动优先走 PI 热更新：
+
+1. 把修改后的 `resource/tasks/*.json`、`resource/base/pipeline/*.json`、`resource/locales/interface/*.json` 推到设备 `files/pi/` 对应目录。
+2. App → 任务 →「快捷选项」→「重新加载项目」。
+3. 再启动任务；任务级 `pipeline_override` 会通过 `MaaTaskerPostTask` 生效，不需要重装 APK。
+
+注意：`MaaRunner` 按 `resourcePaths` 缓存 `MaaResource`。如果改的是基础 pipeline 且「重新加载项目」后仍未生效，再强制停止 App 或重装 APK。新增 agent Python 代码/原生库时也需要重装或重启 agent。
 
 手机菜单（右侧面板）没有关闭按钮，`SceneMenu` 改用 `phone_menu_exit` 自定义动作，点击面板外 `(300,360)` 关闭；桌面端该动作仍然发送 Esc。启动/登录/资源校验阶段不再触发 Esc，而是由 OCR 节点等待，避免在加载和登录页反复点右上角。
 

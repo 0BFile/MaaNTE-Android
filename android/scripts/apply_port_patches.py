@@ -352,6 +352,15 @@ from utils.logger import logger
 _MODULES = [
 '''
         block += "".join(f'    "{module}",\n' for module in modules)
+        # Upstream's explicit (non-wildcard) imports are not covered by the
+        # regex above; keep them so BidKing's custom action is registered.
+        for _extra in (
+            "BidKing.place_bid",
+            "BidKing.collect_income",
+            "BidKing.scroll_hobbies",
+        ):
+            if f'"{_extra}"' not in block:
+                block += f'    "{_extra}",\n'
         block += ''']
 
 for _module_name in _MODULES:
@@ -390,6 +399,17 @@ def patch_interface() -> None:
         )
     # Android cannot decode .ico; the PNG lives next to interface.json.
     text = text.replace('"icon": "logo.ico"', '"icon": "logo.png"')
+    # Android-only City Tycoon auction tasks must be in the import list,
+    # otherwise ProjectLoader never sees their task JSON.
+    for name in (
+        "resource/tasks/BidKingGiveUp.json",
+        "resource/tasks/BidKingIncome.json",
+    ):
+        if f'"{name}"' not in text:
+            anchor = '"resource/tasks/WithdrawMoney.json",'
+            if anchor not in text:
+                raise SystemExit(f"WithdrawMoney import anchor not found in {path}")
+            text = text.replace(anchor, anchor + f'\n        "{name}",', 1)
     write(path, text)
 
 

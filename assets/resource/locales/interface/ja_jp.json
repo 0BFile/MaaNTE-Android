@@ -342,5 +342,13 @@
     "task_new_volleyball_after_match": "試合後の行動",
     "task_new_volleyball_after_match_desc": "各試合終了後に再開するか離脱するか選択",
     "task_new_volleyball_after_match_restart": "再開",
-    "task_new_volleyball_after_match_leave": "離脱"
+    "task_new_volleyball_after_match_leave": "離脱",
+    "task_bidking_giveup_label": "即席落札（手抜き版）",
+    "task_bidking_giveup_desc": "0 入場料の海貝場に切り替え、マッチング開始後に毎ラウンド放棄します。入札せず、ゲームを終了しません。",
+    "task_bidking_giveup_loop_label": "ループ回数",
+    "task_bidking_giveup_loop_desc": "正の整数。既定 9999（ほぼ無限）。MaaFW では max_hit=0 は 0 回なので 0 は不可。",
+    "task_bidking_income_label": "即席落札の収益を受け取る",
+    "task_bidking_income_desc": "即席落札ロビーで展示ケース収益を受け取ります。収益がなければ終了し、ゲームは終了しません。",
+    "task_bidking_swipe_label": "スワイプ補正",
+    "task_bidking_swipe_desc": "都市閑趣の左余白を上スワイプし、車両レースを誤タップしないようにします。"
 }

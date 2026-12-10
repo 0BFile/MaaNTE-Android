@@ -11,6 +11,7 @@
         "pre_delay": 0,
         "post_delay": 0,
         "next": [
+            "BidKingCollectIncome",
             "BidKingRound"
         ]
     },
@@ -34,16 +35,12 @@
     "BidKingStart": {
         "desc": "识别并点击开始按钮",
         "recognition": {
-            "type": "TemplateMatch",
+            "type": "Or",
             "param": {
-                "template": "BidKing/start.png",
-                "roi": [
-                    953,
-                    616,
-                    133,
-                    74
-                ],
-                "threshold": 0.7
+                "any_of": [
+                    "BidKingStartTemplate",
+                    "BidKingStartOCR"
+                ]
             }
         },
         "action": {
@@ -60,16 +57,12 @@
     "BidKingConfirm": {
         "desc": "等待并确认开始拍卖",
         "recognition": {
-            "type": "TemplateMatch",
+            "type": "Or",
             "param": {
-                "template": "BidKing/confirm.png",
-                "roi": [
-                    738,
-                    455,
-                    71,
-                    39
-                ],
-                "threshold": 0.7
+                "any_of": [
+                    "BidKingConfirmTemplate",
+                    "BidKingConfirmOCR"
+                ]
             }
         },
         "action": {
@@ -86,16 +79,12 @@
     "BidKingBalance": {
         "desc": "等待拍卖界面的余额标识，每秒检测一次",
         "recognition": {
-            "type": "TemplateMatch",
+            "type": "Or",
             "param": {
-                "template": "BidKing/balance.png",
-                "roi": [
-                    952,
-                    26,
-                    83,
-                    34
-                ],
-                "threshold": 0.7
+                "any_of": [
+                    "BidKingBalanceTemplate",
+                    "BidKingBalanceOCR"
+                ]
             }
         },
         "action": {
@@ -125,7 +114,9 @@
             "BidKingPopupConfirm",
             "BidKingSkip",
             "BidKingClosePanel",
-            "BidKingBid"
+            "BidKingClosePanelAndroid",
+            "BidKingBid",
+            "BidKingBidAndroid"
         ]
     },
     "BidKingBid": {
@@ -193,16 +184,12 @@
     "BidKingConfirmBid": {
         "desc": "确认本次出价（等面板关闭动画落定后再交回轮询判定）",
         "recognition": {
-            "type": "TemplateMatch",
+            "type": "Or",
             "param": {
-                "template": "BidKing/confirm_bid.png",
-                "roi": [
-                    835,
-                    624,
-                    90,
-                    31
-                ],
-                "threshold": 0.7
+                "any_of": [
+                    "BidKingConfirmBidTemplate",
+                    "BidKingConfirmBidOCR"
+                ]
             }
         },
         "action": {
@@ -249,16 +236,12 @@
     "BidKingSkip": {
         "desc": "检测到跳过后结束本轮拍卖",
         "recognition": {
-            "type": "TemplateMatch",
+            "type": "Or",
             "param": {
-                "template": "BidKing/skip.png",
-                "roi": [
-                    905,
-                    631,
-                    124,
-                    71
-                ],
-                "threshold": 0.7
+                "any_of": [
+                    "BidKingSkipTemplate",
+                    "BidKingSkipOCR"
+                ]
             }
         },
         "action": {
@@ -275,16 +258,12 @@
     "BidKingExit": {
         "desc": "检测并点击退出",
         "recognition": {
-            "type": "TemplateMatch",
+            "type": "Or",
             "param": {
-                "template": "BidKing/exit.png",
-                "roi": [
-                    1086,
-                    637,
-                    110,
-                    71
-                ],
-                "threshold": 0.7
+                "any_of": [
+                    "BidKingExitTemplate",
+                    "BidKingExitOCR"
+                ]
             }
         },
         "action": {
@@ -310,5 +289,206 @@
         "rate_limit": 0,
         "pre_delay": 0,
         "post_delay": 0
-    }
+    },
+    "BidKingStartTemplate": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": "BidKing/start.png",
+                "roi": [953, 616, 133, 74],
+                "threshold": 0.7
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "BidKingStartOCR": {
+        "desc": "Android: OCR 开始匹配",
+        "recognition": "OCR",
+        "roi": [900, 620, 300, 80],
+        "expected": ["开始匹配", "開始匹配"],
+        "threshold": 0.7,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "BidKingConfirmTemplate": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": "BidKing/confirm.png",
+                "roi": [738, 455, 71, 39],
+                "threshold": 0.7
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "BidKingConfirmOCR": {
+        "desc": "Android: OCR 确认开始拍卖",
+        "recognition": "OCR",
+        "roi": [550, 400, 480, 150],
+        "expected": ["确认", "確認", "確定"],
+        "threshold": 0.7,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "BidKingBalanceTemplate": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": "BidKing/balance.png",
+                "roi": [952, 26, 83, 34],
+                "threshold": 0.7
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "BidKingBalanceOCR": {
+        "desc": "Android: OCR 当前估价，确认已进入拍卖",
+        "recognition": "OCR",
+        "roi": [950, 80, 300, 60],
+        "expected": ["当前估价", "當前估價"],
+        "threshold": 0.7,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "BidKingConfirmBidTemplate": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": "BidKing/confirm_bid.png",
+                "roi": [835, 624, 90, 31],
+                "threshold": 0.7
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "BidKingConfirmBidOCR": {
+        "desc": "Android: OCR 确认出价",
+        "recognition": "OCR",
+        "roi": [780, 600, 240, 70],
+        "expected": ["确认出价", "確認出價"],
+        "threshold": 0.7,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "BidKingSkipTemplate": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": "BidKing/skip.png",
+                "roi": [905, 631, 124, 71],
+                "threshold": 0.7
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "BidKingSkipOCR": {
+        "desc": "Android: OCR 跳过动画",
+        "recognition": "OCR",
+        "roi": [850, 630, 220, 70],
+        "expected": ["跳过动画", "跳過動畫"],
+        "threshold": 0.7,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "BidKingExitTemplate": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": "BidKing/exit.png",
+                "roi": [1086, 637, 110, 71],
+                "threshold": 0.7
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "BidKingExitOCR": {
+        "desc": "Android: OCR 退出（文本带倒计时）",
+        "recognition": "OCR",
+        "roi": [1040, 630, 220, 70],
+        "expected": ["退出.*", "離開.*"],
+        "threshold": 0.7,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "BidKingBidAndroid": {
+        "desc": "Android: 仅在按钮显示「出价」时点击下方出价；出价后按钮显示金额，避免同回合重复出价",
+        "recognition": "OCR",
+        "roi": [1020, 630, 220, 70],
+        "expected": ["出价", "出價"],
+        "threshold": 0.7,
+        "action": "Click",
+        "target": [1100, 640, 70, 50],
+        "post_delay": 1000,
+        "next": [
+            "BidKingSelectOne"
+        ]
+    },
+    "BidKingClosePanelAndroid": {
+        "desc": "Android: 出价面板残留，点面板右上 X 关闭",
+        "recognition": "OCR",
+        "roi": [780, 600, 240, 70],
+        "expected": ["确认出价", "確認出價"],
+        "threshold": 0.7,
+        "action": "Click",
+        "target": [980, 340, 50, 50],
+        "post_delay": 500,
+        "next": [
+            "BidKingWaitBidOrSkip"
+        ]
+    },
+    "BidKingCollectIncome": {
+        "desc": "Android: 有展览柜收益时先领取（Windows 无操作）",
+        "recognition": "DirectHit",
+        "action": "Custom",
+        "custom_action": "bidking_collect_income",
+        "next": [
+            "BidKingRound"
+        ]
+    },
+    "BidKingIncomeButton": {
+        "recognition": "OCR",
+        "roi": [120, 260, 260, 130],
+        "expected": ["前往领取", "前往領取"],
+        "threshold": 0.7,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "BidKingIncomeClaimButton": {
+        "recognition": "OCR",
+        "roi": [600, 470, 400, 100],
+        "expected": ["领取", "領取"],
+        "threshold": 0.7,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "BidKingIncomePopup": {
+        "recognition": "OCR",
+        "roi": [350, 250, 600, 350],
+        "expected": ["获得物品", "点击空白区域关闭", "點擊空白區域關閉"],
+        "threshold": 0.7,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+
 }

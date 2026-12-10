@@ -2,16 +2,12 @@
     "BidKingPopupConfirm": {
         "desc": "出价额 >100万 的二次确认提示框：点击“确认”使出价生效。注意：该按钮与开始匹配的 BidKingConfirm 共用 BidKing/confirm.png 且坐标相同，两者只能靠 next 链上下文区分，禁止放进同一个候选列表",
         "recognition": {
-            "type": "TemplateMatch",
+            "type": "Or",
             "param": {
-                "template": "BidKing/confirm.png",
-                "roi": [
-                    738,
-                    455,
-                    71,
-                    39
-                ],
-                "threshold": 0.9
+                "any_of": [
+                    "BidKingPopupConfirmTemplate",
+                    "BidKingPopupConfirmOCR"
+                ]
             }
         },
         "action": {
@@ -50,5 +46,29 @@
         "next": [
             "BidKingWaitBidOrSkip"
         ]
+    },
+    "BidKingPopupConfirmTemplate": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": "BidKing/confirm.png",
+                "roi": [738, 455, 71, 39],
+                "threshold": 0.9
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "BidKingPopupConfirmOCR": {
+        "desc": "Android: 高价二次确认的确认按钮",
+        "recognition": "OCR",
+        "roi": [550, 400, 480, 150],
+        "expected": ["确认", "確認", "確定"],
+        "threshold": 0.8,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
     }
+
 }

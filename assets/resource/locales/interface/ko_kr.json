@@ -342,5 +342,13 @@
     "task_new_volleyball_after_match": "경기 후 행동",
     "task_new_volleyball_after_match_desc": "매 경기 종료 후 재시작 또는 종료 선택",
     "task_new_volleyball_after_match_restart": "재시작",
-    "task_new_volleyball_after_match_leave": "종료"
+    "task_new_volleyball_after_match_leave": "종료",
+    "task_bidking_giveup_label": "즉석 낙찰(대충판)",
+    "task_bidking_giveup_desc": "입장료 0인 하이베이 경기장으로 바꾸고, 매칭 후 매 라운드 포기합니다. 입찰하지 않으며 게임을 종료하지 않습니다.",
+    "task_bidking_giveup_loop_label": "반복 횟수",
+    "task_bidking_giveup_loop_desc": "양의 정수. 기본 9999(거의 무한). MaaFW에서 max_hit=0은 0회이므로 0은 사용할 수 없습니다.",
+    "task_bidking_income_label": "즉석 낙찰 수익 받기",
+    "task_bidking_income_desc": "즉석 낙찰 로비에서 전시장 수익을 받습니다. 수익이 없으면 종료하며 게임을 종료하지 않습니다.",
+    "task_bidking_swipe_label": "스와이프 보정",
+    "task_bidking_swipe_desc": "도시 한취 왼쪽 여백을 위로 스와이프하여 차량 경주를 잘못 누르지 않게 합니다."
 }
