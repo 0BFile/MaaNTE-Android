@@ -81,7 +81,17 @@
         "next": [
             "BidKingGiveUpConfirm"
         ],
-        "max_hit": 9999
+        "max_hit": 9999,
+        "target": [
+            1010,
+            640,
+            120,
+            40
+        ],
+        "pre_wait_freezes": {
+            "time": 300,
+            "timeout": 3000
+        }
     },
     "BidKingGiveUpConfirm": {
         "desc": "匹配确认弹窗：OCR 弹窗正文，固定点确认",
@@ -108,7 +118,11 @@
         "post_delay": 1000,
         "next": [
             "BidKingGiveUpWait"
-        ]
+        ],
+        "pre_wait_freezes": {
+            "time": 300,
+            "timeout": 3000
+        }
     },
     "BidKingGiveUpWait": {
         "desc": "等待竞拍/结算/回到大厅；只放弃，不出价，不点退出客户端",
@@ -182,7 +196,17 @@
         "post_delay": 1000,
         "next": [
             "BidKingGiveUpSkipWait"
-        ]
+        ],
+        "target": [
+            900,
+            640,
+            120,
+            45
+        ],
+        "pre_wait_freezes": {
+            "time": 300,
+            "timeout": 3000
+        }
     },
     "BidKingGiveUpExit": {
         "desc": "OCR 退出结算页（立即回大厅，不等 100 秒）",
@@ -202,7 +226,17 @@
         "post_delay": 1000,
         "next": [
             "BidKingGiveUpWait"
-        ]
+        ],
+        "target": [
+            1080,
+            640,
+            120,
+            45
+        ],
+        "pre_wait_freezes": {
+            "time": 300,
+            "timeout": 3000
+        }
     },
     "BidKingGiveUpGiveUpWait": {
         "desc": "已点过放弃，等待结算/跳过动画/退出，不再重复点放弃",
@@ -248,6 +282,16 @@
         "post_delay": 1000,
         "next": [
             "BidKingGiveUpGiveUpWait"
-        ]
+        ],
+        "target": [
+            890,
+            640,
+            100,
+            45
+        ],
+        "pre_wait_freezes": {
+            "time": 400,
+            "timeout": 5000
+        }
     }
 }

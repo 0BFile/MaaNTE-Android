@@ -120,7 +120,11 @@
                     "post_delay": 1500,
                     "next": [
                         "BidKingNavWaitLobby"
-                    ]
+                    ],
+                    "pre_wait_freezes": {
+                        "time": 300,
+                        "timeout": 3000
+                    }
                 },
                 "BidKingNavWaitLobby": {
                     "desc": "等待即刻落槌大厅出现开始匹配",
@@ -229,7 +233,17 @@
                     "next": [
                         "BidKingGiveUpConfirm"
                     ],
-                    "max_hit": 9999
+                    "max_hit": 9999,
+                    "target": [
+                        1010,
+                        640,
+                        120,
+                        40
+                    ],
+                    "pre_wait_freezes": {
+                        "time": 300,
+                        "timeout": 3000
+                    }
                 },
                 "BidKingGiveUpConfirm": {
                     "desc": "匹配确认弹窗：OCR 弹窗正文，固定点确认",
@@ -256,7 +270,11 @@
                     "post_delay": 1000,
                     "next": [
                         "BidKingGiveUpWait"
-                    ]
+                    ],
+                    "pre_wait_freezes": {
+                        "time": 300,
+                        "timeout": 3000
+                    }
                 },
                 "BidKingGiveUpWait": {
                     "desc": "等待竞拍/结算/回到大厅；只放弃，不出价，不点退出客户端",
@@ -343,7 +361,17 @@
                     "post_delay": 1000,
                     "next": [
                         "BidKingGiveUpSkipWait"
-                    ]
+                    ],
+                    "target": [
+                        900,
+                        640,
+                        120,
+                        45
+                    ],
+                    "pre_wait_freezes": {
+                        "time": 300,
+                        "timeout": 3000
+                    }
                 },
                 "BidKingGiveUpSkipWait": {
                     "desc": "已点过跳过动画，只等退出或回大厅，不再重复点跳过动画",
@@ -375,7 +403,17 @@
                     "post_delay": 1000,
                     "next": [
                         "BidKingGiveUpWait"
-                    ]
+                    ],
+                    "target": [
+                        1080,
+                        640,
+                        120,
+                        45
+                    ],
+                    "pre_wait_freezes": {
+                        "time": 300,
+                        "timeout": 3000
+                    }
                 },
                 "BidKingGiveUpClickGiveUp": {
                     "desc": "OCR 放弃按钮并点击识别框中心",
@@ -396,7 +434,17 @@
                     "post_delay": 1000,
                     "next": [
                         "BidKingGiveUpGiveUpWait"
-                    ]
+                    ],
+                    "target": [
+                        890,
+                        640,
+                        100,
+                        45
+                    ],
+                    "pre_wait_freezes": {
+                        "time": 400,
+                        "timeout": 5000
+                    }
                 }
             }
         }

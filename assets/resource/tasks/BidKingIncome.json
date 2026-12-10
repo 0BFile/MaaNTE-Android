@@ -120,7 +120,11 @@
                     "post_delay": 1500,
                     "next": [
                         "BidKingNavWaitLobby"
-                    ]
+                    ],
+                    "pre_wait_freezes": {
+                        "time": 300,
+                        "timeout": 3000
+                    }
                 },
                 "BidKingNavWaitLobby": {
                     "desc": "等待即刻落槌大厅出现开始匹配",
