@@ -363,7 +363,7 @@
                         "BidKingHammerPlaceBid"
                     ],
                     "on_error": [
-                        "BidKingGiveUpBidWait"
+                        "BidKingHammerBidWait"
                     ],
                     "focus": {
                         "Node.Action.Succeeded": "打开出价面板"
@@ -421,7 +421,7 @@
                         "BidKingHammerBidWait"
                     ],
                     "on_error": [
-                        "BidKingGiveUpBidWait"
+                        "BidKingHammerBidWait"
                     ],
                     "focus": {
                         "Node.Action.Succeeded": "确认出价"
