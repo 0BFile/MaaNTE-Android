@@ -33,7 +33,10 @@
         "post_delay": 1000,
         "next": [
             "BidKingGiveUpClickZeroRoom"
-        ]
+        ],
+        "focus": {
+            "Node.Action.Succeeded": "选择会场"
+        }
     },
     "BidKingGiveUpClickZeroRoom": {
         "desc": "会场页：OCR 请选择一个拍卖场确认，固定点选最左侧海贝场",
@@ -60,7 +63,10 @@
         "post_delay": 1000,
         "next": [
             "BidKingGiveUpStart"
-        ]
+        ],
+        "focus": {
+            "Node.Action.Succeeded": "选择海贝场（0 入场费）"
+        }
     },
     "BidKingGiveUpStart": {
         "desc": "OCR 开始匹配",
@@ -91,6 +97,9 @@
         "pre_wait_freezes": {
             "time": 300,
             "timeout": 3000
+        },
+        "focus": {
+            "Node.Action.Succeeded": "开始匹配"
         }
     },
     "BidKingGiveUpConfirm": {
@@ -122,6 +131,9 @@
         "pre_wait_freezes": {
             "time": 300,
             "timeout": 3000
+        },
+        "focus": {
+            "Node.Action.Succeeded": "确认匹配"
         }
     },
     "BidKingGiveUpWait": {
@@ -157,7 +169,10 @@
         "post_delay": 1000,
         "next": [
             "BidKingGiveUpGiveUpWait"
-        ]
+        ],
+        "focus": {
+            "Node.Action.Succeeded": "确认放弃"
+        }
     },
     "BidKingGiveUpGiveUp": {
         "desc": "竞拍界面：OCR 当前估价确认已加载",
@@ -176,7 +191,10 @@
         "action": "DoNothing",
         "next": [
             "BidKingGiveUpClickGiveUp"
-        ]
+        ],
+        "focus": {
+            "Node.Action.Succeeded": "准备放弃"
+        }
     },
     "BidKingGiveUpSkip": {
         "desc": "OCR 跳过动画",
@@ -206,6 +224,9 @@
         "pre_wait_freezes": {
             "time": 300,
             "timeout": 3000
+        },
+        "focus": {
+            "Node.Action.Succeeded": "跳过结算动画"
         }
     },
     "BidKingGiveUpExit": {
@@ -236,6 +257,9 @@
         "pre_wait_freezes": {
             "time": 300,
             "timeout": 3000
+        },
+        "focus": {
+            "Node.Action.Succeeded": "退出结算页"
         }
     },
     "BidKingGiveUpGiveUpWait": {
@@ -292,153 +316,9 @@
         "pre_wait_freezes": {
             "time": 400,
             "timeout": 5000
+        },
+        "focus": {
+            "Node.Action.Succeeded": "点击放弃"
         }
-    },
-    "BidKingGiveUpBidStart": {
-        "desc": "自动即刻落槌：OCR 当前估价确认竞拍，准备出价",
-        "recognition": "OCR",
-        "roi": [
-            950,
-            80,
-            300,
-            60
-        ],
-        "expected": [
-            "当前估价",
-            "當前估價"
-        ],
-        "threshold": 0.6,
-        "action": "DoNothing",
-        "next": [
-            "BidKingGiveUpBidOpen"
-        ]
-    },
-    "BidKingGiveUpBidOpen": {
-        "desc": "OCR 出价并点开面板",
-        "recognition": "OCR",
-        "roi": [
-            1050,
-            630,
-            200,
-            60
-        ],
-        "expected": [
-            "出价",
-            "出價"
-        ],
-        "threshold": 0.6,
-        "action": "Click",
-        "target": [
-            1080,
-            640,
-            120,
-            45
-        ],
-        "pre_wait_freezes": {
-            "time": 300,
-            "timeout": 3000
-        },
-        "post_delay": 800,
-        "next": [
-            "BidKingGiveUpPlaceBid"
-        ],
-        "on_error": [
-            "BidKingGiveUpBidWait"
-        ]
-    },
-    "BidKingGiveUpPlaceBid": {
-        "desc": "清空并逐位输入固定出价额，OCR 回读校验",
-        "recognition": "DirectHit",
-        "action": "Custom",
-        "custom_action": "place_bid",
-        "custom_action_param": {
-            "strategy": "fixed",
-            "strategy_param": {
-                "price": 100000
-            },
-            "debug": false
-        },
-        "on_error": [
-            "BidKingGiveUpBidWait"
-        ],
-        "next": [
-            "BidKingGiveUpConfirmBid"
-        ]
-    },
-    "BidKingGiveUpConfirmBid": {
-        "desc": "OCR 确认出价并点击",
-        "recognition": "OCR",
-        "roi": [
-            780,
-            610,
-            220,
-            60
-        ],
-        "expected": [
-            "确认出价",
-            "確認出價"
-        ],
-        "threshold": 0.6,
-        "action": "Click",
-        "target": [
-            820,
-            620,
-            120,
-            50
-        ],
-        "pre_wait_freezes": {
-            "time": 300,
-            "timeout": 3000
-        },
-        "post_delay": 1000,
-        "next": [
-            "BidKingGiveUpBidWait"
-        ],
-        "on_error": [
-            "BidKingGiveUpBidWait"
-        ]
-    },
-    "BidKingGiveUpBidPopup": {
-        "desc": "高价出价二次确认",
-        "recognition": "OCR",
-        "roi": [
-            550,
-            400,
-            480,
-            150
-        ],
-        "expected": [
-            "确认",
-            "確認",
-            "確定"
-        ],
-        "threshold": 0.8,
-        "action": "Click",
-        "target": [
-            700,
-            450,
-            145,
-            48
-        ],
-        "post_delay": 1000,
-        "next": [
-            "BidKingGiveUpBidWait"
-        ]
-    },
-    "BidKingGiveUpBidWait": {
-        "desc": "已出价，等待落槌/结算/跳过/退出；未落槌则回到放弃",
-        "recognition": "DirectHit",
-        "action": "DoNothing",
-        "rate_limit": 1500,
-        "timeout": 300000,
-        "next": [
-            "BidKingGiveUpBidPopup",
-            "BidKingGiveUpConfirmGiveUp",
-            "BidKingGiveUpSkip",
-            "BidKingGiveUpExit",
-            "BidKingGiveUpBidOpen",
-            "BidKingGiveUpStart"
-        ],
-        "post_delay": 2000
     }
 }

@@ -354,5 +354,5 @@
     "task_bidking_hammer_label": "自動即刻落槌",
     "task_bidking_hammer_desc": "競拍時按固定價格出價，價格足夠時立即落槌；關閉則只放棄。",
     "task_bidking_hammer_price_label": "固定出價額",
-    "task_bidking_hammer_price_desc": "每次競拍出的固定價格（正整數），僅在自動即刻落槌開啟時生效。"
+    "task_bidking_hammer_price_desc": "每次出價的固定金額（正整數）。任務會在每一回合重新開啟出價面板，按此金額出價。"
 }

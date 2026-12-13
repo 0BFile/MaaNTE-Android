@@ -136,6 +136,7 @@
         "resource/tasks/WithdrawMoney.json",
         "resource/tasks/BidKingGiveUp.json",
         "resource/tasks/BidKingIncome.json",
+        "resource/tasks/BidKingHammer.json",
         // group:HethereauHobbies
         "resource/tasks/Fish.json",
         "resource/tasks/BidKing.json",

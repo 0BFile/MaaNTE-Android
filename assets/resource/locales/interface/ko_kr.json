@@ -354,5 +354,5 @@
     "task_bidking_hammer_label": "자동 즉시 낙찰",
     "task_bidking_hammer_desc": "경매에서 고정 가격으로 입찰하며, 가격이 충분하면 즉시 낙찰됩니다. 끄면 포기만 합니다.",
     "task_bidking_hammer_price_label": "고정 입찰가",
-    "task_bidking_hammer_price_desc": "매 라운드 입찰할 고정 가격(양의 정수). 자동 즉시 낙찰이 켜져 있을 때만 사용합니다."
+    "task_bidking_hammer_price_desc": "매 라운드 입찰할 고정 금액(양의 정수). 작업은 매 라운드 입찰 패널을 다시 열고 이 금액으로 입찰합니다."
 }

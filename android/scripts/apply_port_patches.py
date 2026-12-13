@@ -404,6 +404,7 @@ def patch_interface() -> None:
     for name in (
         "resource/tasks/BidKingGiveUp.json",
         "resource/tasks/BidKingIncome.json",
+        "resource/tasks/BidKingHammer.json",
     ):
         if f'"{name}"' not in text:
             anchor = '"resource/tasks/WithdrawMoney.json",'

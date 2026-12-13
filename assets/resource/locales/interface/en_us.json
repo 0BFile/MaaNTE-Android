@@ -350,5 +350,5 @@
     "task_bidking_hammer_label": "Auto instant hammer",
     "task_bidking_hammer_desc": "Bid a fixed price during the auction; if the price is high enough the hammer falls immediately. Disable to only give up.",
     "task_bidking_hammer_price_label": "Fixed bid price",
-    "task_bidking_hammer_price_desc": "Fixed price to bid each round (positive integer). Only used when Auto instant hammer is enabled."
+    "task_bidking_hammer_price_desc": "Fixed amount to bid each round (positive integer). The task reopens the bid panel and bids this amount every round."
 }

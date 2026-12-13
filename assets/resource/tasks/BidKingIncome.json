@@ -19,7 +19,10 @@
                     "max_hit": 1,
                     "next": [
                         "BidKingNavHobbiesWait"
-                    ]
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "进入都市大亨"
+                    }
                 },
                 "BidKingNavHobbiesWait": {
                     "desc": "都市大亨地图动画结束后再识别都市闲趣",
@@ -31,7 +34,10 @@
                         "BidKingNavClickHobbies",
                         "BidKingNavClickHobbiesFixed",
                         "[JumpBack]SceneAnyEnterCityTycoonsMenu"
-                    ]
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "等待都市大亨地图稳定"
+                    }
                 },
                 "BidKingNavClickHobbies": {
                     "desc": "OCR 都市闲趣确认，固定点卡片中心",
@@ -58,7 +64,10 @@
                     "next": [
                         "BidKingNavClickAuction",
                         "BidKingNavScrollMenu"
-                    ]
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "进入都市闲趣"
+                    }
                 },
                 "BidKingNavClickHobbiesFixed": {
                     "desc": "固定点进入都市闲趣（OCR 失败兜底）",
@@ -100,7 +109,10 @@
                     "next": [
                         "BidKingNavClickAuction",
                         "BidKingNavScrollMenu"
-                    ]
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "滑动寻找即刻落槌"
+                    }
                 },
                 "BidKingNavClickAuction": {
                     "desc": "OCR 即刻落槌",
@@ -124,6 +136,9 @@
                     "pre_wait_freezes": {
                         "time": 300,
                         "timeout": 3000
+                    },
+                    "focus": {
+                        "Node.Action.Succeeded": "点击即刻落槌"
                     }
                 },
                 "BidKingNavWaitLobby": {
@@ -144,12 +159,18 @@
                     "rate_limit": 1000,
                     "next": [
                         "BidKingNavLobbyReached"
-                    ]
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "等待即刻落槌大厅"
+                    }
                 },
                 "BidKingNavLobbyReached": {
                     "desc": "已到达即刻落槌大厅",
                     "recognition": "DirectHit",
-                    "action": "DoNothing"
+                    "action": "DoNothing",
+                    "focus": {
+                        "Node.Action.Succeeded": "已到达即刻落槌大厅"
+                    }
                 },
                 "BidKingIncomeEntrance": {
                     "desc": "领取即刻落槌展览柜收益（请在即刻落槌大厅运行）",

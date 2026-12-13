@@ -354,5 +354,5 @@
     "task_bidking_hammer_label": "自動即決落札",
     "task_bidking_hammer_desc": "競売中に固定価格で入札し、価格が十分なら即落札します。オフにすると放棄のみ行います。",
     "task_bidking_hammer_price_label": "固定入札額",
-    "task_bidking_hammer_price_desc": "毎回の入札額（正の整数）。自動即決落札がオンのときのみ有効です。"
+    "task_bidking_hammer_price_desc": "毎回の入札額（正の整数）。タスクは各ラウンドで入札パネルを開き、この金額で入札します。"
 }
