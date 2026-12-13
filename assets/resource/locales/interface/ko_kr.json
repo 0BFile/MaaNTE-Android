@@ -350,5 +350,9 @@
     "task_bidking_income_label": "즉석 낙찰 수익 받기",
     "task_bidking_income_desc": "즉석 낙찰 로비에서 전시장 수익을 받습니다. 수익이 없으면 종료하며 게임을 종료하지 않습니다.",
     "task_bidking_swipe_label": "스와이프 보정",
-    "task_bidking_swipe_desc": "도시 한취 왼쪽 여백을 위로 스와이프하여 차량 경주를 잘못 누르지 않게 합니다."
+    "task_bidking_swipe_desc": "도시 한취 왼쪽 여백을 위로 스와이프하여 차량 경주를 잘못 누르지 않게 합니다.",
+    "task_bidking_hammer_label": "자동 즉시 낙찰",
+    "task_bidking_hammer_desc": "경매에서 고정 가격으로 입찰하며, 가격이 충분하면 즉시 낙찰됩니다. 끄면 포기만 합니다.",
+    "task_bidking_hammer_price_label": "고정 입찰가",
+    "task_bidking_hammer_price_desc": "매 라운드 입찰할 고정 가격(양의 정수). 자동 즉시 낙찰이 켜져 있을 때만 사용합니다."
 }

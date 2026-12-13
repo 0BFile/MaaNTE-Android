@@ -350,5 +350,9 @@
     "task_bidking_income_label": "即席落札の収益を受け取る",
     "task_bidking_income_desc": "即席落札ロビーで展示ケース収益を受け取ります。収益がなければ終了し、ゲームは終了しません。",
     "task_bidking_swipe_label": "スワイプ補正",
-    "task_bidking_swipe_desc": "都市閑趣の左余白を上スワイプし、車両レースを誤タップしないようにします。"
+    "task_bidking_swipe_desc": "都市閑趣の左余白を上スワイプし、車両レースを誤タップしないようにします。",
+    "task_bidking_hammer_label": "自動即決落札",
+    "task_bidking_hammer_desc": "競売中に固定価格で入札し、価格が十分なら即落札します。オフにすると放棄のみ行います。",
+    "task_bidking_hammer_price_label": "固定入札額",
+    "task_bidking_hammer_price_desc": "毎回の入札額（正の整数）。自動即決落札がオンのときのみ有効です。"
 }

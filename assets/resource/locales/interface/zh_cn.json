@@ -350,5 +350,9 @@
     "task_bidking_giveup_loop_label": "循环次数",
     "task_bidking_giveup_loop_desc": "正整数；默认 9999（约等于一直循环）。MaaFW 的 max_hit=0 表示 0 次，不能用 0 表示无限。",
     "task_bidking_swipe_label": "滑动修正",
-    "task_bidking_swipe_desc": "在都市闲趣左侧空白栏上滑，避免误点车辆赛事。"
+    "task_bidking_swipe_desc": "在都市闲趣左侧空白栏上滑，避免误点车辆赛事。",
+    "task_bidking_hammer_label": "自动即刻落槌",
+    "task_bidking_hammer_desc": "竞拍时按固定价格出价，价格足够时立即落槌；关闭则只放弃。",
+    "task_bidking_hammer_price_label": "固定出价额",
+    "task_bidking_hammer_price_desc": "每次竞拍出的固定价格（正整数），仅在自动即刻落槌开启时生效。"
 }
