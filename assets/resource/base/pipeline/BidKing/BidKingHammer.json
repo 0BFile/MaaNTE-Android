@@ -152,7 +152,8 @@
             "BidKingHammerBidOpen",
             "BidKingHammerSkip",
             "BidKingHammerExit",
-            "BidKingHammerStart"
+            "BidKingHammerStart",
+            "BidKingHammerLoopDone"
         ]
     },
     "BidKingHammerBidOpen": {
@@ -293,7 +294,8 @@
             "BidKingHammerSkip",
             "BidKingHammerExit",
             "BidKingHammerBidOpen",
-            "BidKingHammerStart"
+            "BidKingHammerStart",
+            "BidKingHammerLoopDone"
         ]
     },
     "BidKingHammerSkip": {
@@ -360,6 +362,25 @@
         },
         "focus": {
             "Node.Action.Succeeded": "退出结算页"
+        }
+    },
+    "BidKingHammerLoopDone": {
+        "desc": "达到循环次数：大厅 OCR 开始匹配，结束任务",
+        "recognition": "OCR",
+        "roi": [
+            900,
+            620,
+            300,
+            80
+        ],
+        "expected": [
+            "开始匹配",
+            "開始匹配"
+        ],
+        "threshold": 0.6,
+        "action": "StopTask",
+        "focus": {
+            "Node.Action.Succeeded": "达到循环次数，任务结束"
         }
     }
 }
