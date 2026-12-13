@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ctypes
 import json
+import sys
 import time
 from dataclasses import dataclass
 from typing import Any
@@ -613,6 +614,15 @@ def _drag_zoom_control(
     template_threshold: float = DEFAULT_TEMPLATE_THRESHOLD,
 ) -> bool:
     """拖动缩放调节按钮。识别按钮后向上拖拽放大地图视图。"""
+    if sys.platform == "android":
+        # Android 地图缩放是左侧竖直滑条：默认缩放时白色手柄约在 (100,380)，
+        # 向上拖到 (100,280) 即可放大。桌面模板在该 ROI 上匹配不到手机滑条。
+        controller = context.tasker.controller
+        controller.post_swipe(100, 380, 100, 280, 600).wait()
+        time.sleep(0.6)
+        logger.info("MapTeleport android zoom slider dragged")
+        return True
+
     frame = _wait_screen_still(context, max_wait=3.0)
     template = _load_template(ZOOM_CONTROL_BTN_TEMPLATE)
 

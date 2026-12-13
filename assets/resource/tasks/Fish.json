@@ -4,7 +4,11 @@
             "name": "Fish",
             "label": "$task_fish_label",
             "entry": "FishEntrance",
-            "controller": ["Android", "Win32", "Win32-Front"],
+            "controller": [
+                "Android",
+                "Win32",
+                "Win32-Front"
+            ],
             "option": [
                 "FishLoopInfinite",
                 "FishNumber",
@@ -19,7 +23,11 @@
             "name": "FishNew",
             "label": "$task_fish_new_label",
             "entry": "FishNewEntrance",
-            "controller": ["Android", "Win32", "Win32-Front"],
+            "controller": [
+                "Android",
+                "Win32",
+                "Win32-Front"
+            ],
             "description": "$task_fish_new_desc",
             "option": [
                 "FishNewAutoNavi",
@@ -28,7 +36,40 @@
             ],
             "group": [
                 "HethereauHobbies"
-            ]
+            ],
+            "pipeline_override": {
+                "FishNaviEntrance": {
+                    "next": [
+                        "[JumpBack]FishNaviAutoChooseRecommendLocation",
+                        "FishNaviMapExit",
+                        "FishNaviPickLocation",
+                        "[JumpBack]SceneAnyEnterWorld"
+                    ]
+                },
+                "FishNaviMapExit": {
+                    "desc": "Android: 渔获市场「前往」打开的世界地图，点右上 X 回大世界",
+                    "recognition": "OCR",
+                    "roi": [
+                        0,
+                        0,
+                        300,
+                        80
+                    ],
+                    "expected": [
+                        "新赫兰德区",
+                        "新赫蘭德區"
+                    ],
+                    "threshold": 0.6,
+                    "action": "Click",
+                    "target": [
+                        1170,
+                        25,
+                        70,
+                        50
+                    ],
+                    "post_delay": 1000
+                }
+            }
         }
     ],
     "option": {
