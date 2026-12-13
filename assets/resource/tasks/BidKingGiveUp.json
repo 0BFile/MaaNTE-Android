@@ -493,6 +493,9 @@
                     "post_delay": 800,
                     "next": [
                         "BidKingGiveUpPlaceBid"
+                    ],
+                    "on_error": [
+                        "BidKingGiveUpBidWait"
                     ]
                 },
                 "BidKingGiveUpPlaceBid": {
@@ -542,6 +545,9 @@
                     "post_delay": 1000,
                     "next": [
                         "BidKingGiveUpBidWait"
+                    ],
+                    "on_error": [
+                        "BidKingGiveUpBidWait"
                     ]
                 },
                 "BidKingGiveUpBidPopup": {
@@ -576,12 +582,13 @@
                     "recognition": "DirectHit",
                     "action": "DoNothing",
                     "rate_limit": 1500,
-                    "timeout": 180000,
+                    "timeout": 300000,
                     "next": [
                         "BidKingGiveUpBidPopup",
                         "BidKingGiveUpConfirmGiveUp",
                         "BidKingGiveUpSkip",
                         "BidKingGiveUpExit",
+                        "BidKingGiveUpBidOpen",
                         "BidKingGiveUpStart"
                     ],
                     "post_delay": 2000
@@ -611,8 +618,7 @@
                                 "BidKingGiveUpConfirmGiveUp",
                                 "BidKingGiveUpSkip",
                                 "BidKingGiveUpExit",
-                                "BidKingGiveUpBidStart",
-                                "BidKingGiveUpGiveUp",
+                                "BidKingGiveUpBidOpen",
                                 "BidKingGiveUpStart"
                             ]
                         }
