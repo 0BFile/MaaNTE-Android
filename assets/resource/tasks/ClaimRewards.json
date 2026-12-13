@@ -16,7 +16,80 @@
             "option": [
                 "ClaimRewardsActivity",
                 "ClaimRewardsBattlePass"
-            ]
+            ],
+            "pipeline_override": {
+                "ClaimRewardsActivitySwitchToPage2": {
+                    "desc": "Android: 探索指南左侧第二项=活跃度奖励，固定点切换",
+                    "recognition": "OCR",
+                    "roi": [
+                        0,
+                        0,
+                        300,
+                        80
+                    ],
+                    "expected": [
+                        "探索指南",
+                        "探索指南"
+                    ],
+                    "threshold": 0.6,
+                    "action": "Click",
+                    "target": [
+                        60,
+                        260,
+                        60,
+                        60
+                    ],
+                    "post_delay": 1000,
+                    "next": [
+                        "[JumpBack]ClaimRewardsActivityPoints",
+                        "ClaimRewardsBattlePass"
+                    ]
+                },
+                "ClaimRewardsActivityPoints": {
+                    "desc": "Android: 活跃度奖励页，OCR 领取按钮",
+                    "recognition": "OCR",
+                    "roi": [
+                        174,
+                        203,
+                        988,
+                        404
+                    ],
+                    "expected": [
+                        "领取",
+                        "領取"
+                    ],
+                    "threshold": 0.6,
+                    "action": "Click",
+                    "post_delay": 1000
+                },
+                "ClaimRewardsBattlePassBackToPage1": {
+                    "desc": "Android: 环期任务页 OCR 标题，点左侧第一项回历练奖赏",
+                    "recognition": "OCR",
+                    "roi": [
+                        0,
+                        0,
+                        300,
+                        80
+                    ],
+                    "expected": [
+                        "环期任务",
+                        "環期任務"
+                    ],
+                    "threshold": 0.6,
+                    "action": "Click",
+                    "target": [
+                        60,
+                        140,
+                        80,
+                        70
+                    ],
+                    "post_delay": 1000,
+                    "next": [
+                        "[JumpBack]ClaimRewardsBattlePassRewards",
+                        "ClaimRewardsExit"
+                    ]
+                }
+            }
         }
     ],
     "option": {
