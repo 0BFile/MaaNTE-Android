@@ -182,7 +182,10 @@
                     "next": [
                         "[JumpBack]BidKingNavEnsureCityTycoon",
                         "BidKingHammerSelectRoom"
-                    ]
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "自动即刻落槌：开始"
+                    }
                 },
                 "BidKingHammerSelectRoom": {
                     "desc": "大厅：OCR 开始匹配确认，点选择会场",

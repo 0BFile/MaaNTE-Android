@@ -179,7 +179,10 @@
                     "next": [
                         "[JumpBack]BidKingNavEnsureCityTycoon",
                         "BidKingGiveUpSelectRoom"
-                    ]
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "即刻落槌（摆烂版）：开始"
+                    }
                 },
                 "BidKingGiveUpSelectRoom": {
                     "desc": "大厅：OCR 开始匹配确认，固定点点定位图标打开选择会场",

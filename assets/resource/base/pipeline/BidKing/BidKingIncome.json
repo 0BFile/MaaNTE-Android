@@ -6,7 +6,10 @@
         "next": [
             "[JumpBack]BidKingNavEnsureCityTycoon",
             "BidKingIncomeCollect"
-        ]
+        ],
+        "focus": {
+            "Node.Action.Succeeded": "领取即刻落槌收益：进入大厅"
+        }
     },
     "BidKingIncomeCollect": {
         "desc": "OCR 前往领取 → 领取 → 点空白关闭；没有收益则跳过，不退出游戏",
@@ -15,7 +18,10 @@
         "custom_action": "bidking_collect_income",
         "next": [
             "BidKingIncomeDone"
-        ]
+        ],
+        "focus": {
+            "Node.Action.Succeeded": "检查并领取展览柜收益"
+        }
     },
     "BidKingIncomeDone": {
         "desc": "即刻落槌收益领取完成",
