@@ -42,6 +42,7 @@
                     "post_delay": 1000,
                     "next": [
                         "[JumpBack]ClaimRewardsActivityPoints",
+                        "[JumpBack]ClaimRewardsConfirmPopup",
                         "ClaimRewardsBattlePass"
                     ],
                     "pre_wait_freezes": {
@@ -90,8 +91,42 @@
                     "post_delay": 1000,
                     "next": [
                         "[JumpBack]ClaimRewardsBattlePassRewards",
+                        "[JumpBack]ClaimRewardsConfirmPopup",
                         "ClaimRewardsExit"
                     ]
+                },
+                "ClaimRewardsBattlePassSwitchToPage2": {
+                    "desc": "Android: 切到环期赏令第二页，保留原模板识别，弹窗出现时先确认",
+                    "recognition": "TemplateMatch",
+                    "template": [
+                        "Common/Scene/BattlePass/Page2.png",
+                        "Common/Scene/BattlePass/Page2WithRedDot.png"
+                    ],
+                    "action": "Click",
+                    "post_wait_freezes": 500,
+                    "next": [
+                        "[JumpBack]ClaimRewardsBattlePassExp",
+                        "[JumpBack]ClaimRewardsConfirmPopup",
+                        "ClaimRewardsBattlePassBackToPage1"
+                    ]
+                },
+                "ClaimRewardsConfirmPopup": {
+                    "desc": "Android: 关闭获得奖励弹窗（点确认）",
+                    "recognition": "OCR",
+                    "roi": [
+                        380,
+                        480,
+                        530,
+                        100
+                    ],
+                    "expected": [
+                        "确认",
+                        "確認",
+                        "確定"
+                    ],
+                    "threshold": 0.7,
+                    "action": "Click",
+                    "post_delay": 800
                 }
             }
         }
