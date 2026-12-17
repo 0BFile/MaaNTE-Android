@@ -34,10 +34,8 @@
                     "threshold": 0.6,
                     "action": "Click",
                     "target": [
-                        75,
-                        182,
-                        60,
-                        56
+                        96,
+                        222
                     ],
                     "post_delay": 1000,
                     "next": [
@@ -86,10 +84,8 @@
                     "threshold": 0.6,
                     "action": "Click",
                     "target": [
-                        60,
-                        140,
-                        80,
-                        70
+                        97,
+                        167
                     ],
                     "post_delay": 1000,
                     "next": [
@@ -149,10 +145,8 @@
                     "threshold": 0.5,
                     "action": "Click",
                     "target": [
-                        600,
-                        610,
-                        80,
-                        20
+                        640,
+                        620
                     ],
                     "post_delay": 700,
                     "next": [

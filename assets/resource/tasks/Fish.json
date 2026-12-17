@@ -39,32 +39,33 @@
             ],
             "pipeline_override": {
                 "FishNaviEntrance": {
+                    "desc": "Android: 先确保进入大世界，再自动选今日推荐钓点；寻路后直接钓鱼",
                     "next": [
                         "[JumpBack]FishNaviAutoChooseRecommendLocation",
+                        "[JumpBack]SceneAnyEnterWorld",
                         "FishNewStart",
                         "[JumpBack]FishSceneAnyEnterFishGame"
-                    ]
+                    ],
+                    "max_hit": 1
                 },
                 "FishNaviMapExit": {
-                    "desc": "Android: 关闭钓鱼地图回到大世界",
+                    "desc": "Android: 地图界面（右下异象委托）点右上 X 关闭回大世界",
                     "recognition": "OCR",
                     "roi": [
-                        0,
-                        0,
-                        300,
-                        80
+                        1115,
+                        640,
+                        150,
+                        50
                     ],
                     "expected": [
-                        "新赫兰德区",
-                        "新赫蘭德區"
+                        "异象委托",
+                        "異象委託"
                     ],
-                    "threshold": 0.6,
+                    "threshold": 0.5,
                     "action": "Click",
                     "target": [
-                        1170,
-                        25,
-                        70,
-                        50
+                        1203,
+                        49
                     ],
                     "post_delay": 1000,
                     "next": [
@@ -106,10 +107,8 @@
                     "threshold": 0.6,
                     "action": "Click",
                     "target": [
-                        900,
-                        400,
-                        170,
-                        100
+                        945,
+                        480
                     ],
                     "post_delay": 1000,
                     "next": [
@@ -132,10 +131,8 @@
                     "threshold": 0.7,
                     "action": "Click",
                     "target": [
-                        620,
-                        250,
-                        120,
-                        80
+                        680,
+                        290
                     ],
                     "post_delay": 2000,
                     "next": [
@@ -143,22 +140,38 @@
                     ],
                     "focus": {
                         "Node.Action.Succeeded": "进入都市闲趣"
+                    },
+                    "pre_wait_freezes": {
+                        "time": 600,
+                        "timeout": 6000
                     }
                 },
                 "BidKingNavClickHobbiesFixed": {
-                    "desc": "固定点进入都市闲趣（OCR 失败兜底）",
-                    "recognition": "And",
-                    "all_of": [
-                        "InCityTycoonMenu"
+                    "desc": "Android: OCR 都市闲趣后点固定卡片中心（等待地图动画静止）",
+                    "recognition": "OCR",
+                    "roi": [
+                        600,
+                        240,
+                        220,
+                        110
                     ],
+                    "expected": [
+                        "都市闲趣",
+                        "都市閒趣",
+                        "闲趣",
+                        "閒趣"
+                    ],
+                    "threshold": 0.5,
                     "action": "Click",
                     "target": [
-                        620,
-                        250,
-                        120,
-                        80
+                        680,
+                        290
                     ],
-                    "post_delay": 1000,
+                    "pre_wait_freezes": {
+                        "time": 600,
+                        "timeout": 6000
+                    },
+                    "post_delay": 1500,
                     "next": [
                         "FishNaviHethereauHobbiesToSeaAngler"
                     ]
@@ -173,7 +186,8 @@
                         "[JumpBack]BidKingNavEnsureCityTycoon",
                         "BidKingNavClickHobbies",
                         "FishNaviHethereauHobbiesToSeaAngler"
-                    ]
+                    ],
+                    "max_hit": 1
                 },
                 "FishNaviTrack": {
                     "desc": "Android: 今日推荐钓点面板 OCR「追踪」并点击",
@@ -237,10 +251,8 @@
                     "threshold": 0.5,
                     "action": "Click",
                     "target": [
-                        1198,
-                        26,
-                        34,
-                        34
+                        1200,
+                        43
                     ],
                     "post_delay": 700,
                     "next": [
@@ -261,7 +273,9 @@
                         "理想馆钓点",
                         "理想館釣點",
                         "(?i)Imaginist\\s*Fishing\\s*Spot",
-                        "釣場-イマジニスト"
+                        "釣場-イマジニスト",
+                        ".*想馆钓.*",
+                        ".*想館釣.*"
                     ],
                     "pre_delay": 0,
                     "post_delay": 0,
@@ -293,7 +307,9 @@
                         "水菱湖钓点",
                         "水菱湖釣點",
                         "(?i)Caltrop\\s*Lake\\s*Fishing\\s*Spot",
-                        "釣場-ロンバス湖"
+                        "釣場-ロンバス湖",
+                        ".*菱湖钓.*",
+                        ".*菱湖釣.*"
                     ],
                     "pre_delay": 0,
                     "post_delay": 0,
@@ -325,7 +341,9 @@
                         "鹦鹉螺隧道东钓点",
                         "鸚鵡螺隧道東釣點",
                         "(?i)Nautili\\s*Tunnel\\s*East\\s*Fishing\\s*Spot",
-                        "釣場-オウム貝トンネル東"
+                        "釣場-オウム貝トンネル東",
+                        ".*隧道东钓.*",
+                        ".*隧道東釣.*"
                     ],
                     "pre_delay": 0,
                     "post_delay": 0,
@@ -357,7 +375,9 @@
                         "落雨庭钓点",
                         "落雨庭釣點",
                         "(?i)Raindrop\\s*Court\\s*Fishing\\s*Spot",
-                        "釣場-雨落庭"
+                        "釣場-雨落庭",
+                        ".*雨庭钓.*",
+                        ".*雨庭釣.*"
                     ],
                     "pre_delay": 0,
                     "post_delay": 0,
@@ -389,7 +409,9 @@
                         "鹦鹉螺隧道西钓点",
                         "鸚鵡螺隧道西釣點",
                         "(?i)Nautili\\s*Tunnel\\s*West\\s*Fishing\\s*Spot",
-                        "釣場-オウム貝トンネル西"
+                        "釣場-オウム貝トンネル西",
+                        ".*隧道西钓.*",
+                        ".*隧道西釣.*"
                     ],
                     "pre_delay": 0,
                     "post_delay": 0,
@@ -421,7 +443,9 @@
                         "星渚游艇码头钓点",
                         "星渚遊艇碼頭釣點",
                         "(?i)Stellar\\s*Marina\\s*Fishing\\s*Spot",
-                        "釣場-星渚ヨットハーバー"
+                        "釣場-星渚ヨットハーバー",
+                        ".*游艇码头钓.*",
+                        ".*遊艇碼頭釣.*"
                     ],
                     "pre_delay": 0,
                     "post_delay": 0,
@@ -453,7 +477,9 @@
                         "海角广场钓点",
                         "海角廣場釣點",
                         "(?i)Cape\\s*Square\\s*Fishing\\s*Spot",
-                        "釣場-ケープ広場"
+                        "釣場-ケープ広場",
+                        ".*角广场钓.*",
+                        ".*角廣場釣.*"
                     ],
                     "pre_delay": 0,
                     "post_delay": 0,
@@ -485,7 +511,9 @@
                         "湛望角钓点",
                         "湛望角釣點",
                         "(?i)Azure\\s*Vista\\s*Fishing\\s*Spot",
-                        "釣場-クリアビュー丘"
+                        "釣場-クリアビュー丘",
+                        ".*望角钓.*",
+                        ".*望角釣.*"
                     ],
                     "pre_delay": 0,
                     "post_delay": 0,
@@ -517,7 +545,9 @@
                         "向阳岛",
                         "向陽島",
                         "(?i)Sunni\\s*Island",
-                        "ヒナタ島"
+                        "ヒナタ島",
+                        ".*向阳岛.*",
+                        ".*向陽島.*"
                     ],
                     "pre_delay": 0,
                     "post_delay": 0,
@@ -571,20 +601,12 @@
                         "json_path": "FishNavigation",
                         "route_name": "钓鱼路线",
                         "segment_index": 7,
-                        "tolerance": 2,
+                        "tolerance": 10,
                         "angle_backend": "auto",
                         "position_backend": "map",
-                        "debug": false
+                        "debug": false,
+                        "max_duration": 45
                     }
-                },
-                "HaijiaoguangchangTeleport": {
-                    "desc": "使用地图传送至海角广场钓点",
-                    "action": "DoNothing",
-                    "pre_delay": 0,
-                    "post_delay": 0,
-                    "next": [
-                        "HaijiaoguangchangStartNavi"
-                    ]
                 },
                 "LxgStartNavi": {
                     "desc": "开始寻路",
@@ -605,20 +627,12 @@
                         "json_path": "FishNavigation",
                         "route_name": "钓鱼路线",
                         "segment_index": 1,
-                        "tolerance": 2,
+                        "tolerance": 10,
                         "angle_backend": "auto",
                         "position_backend": "map",
-                        "debug": false
+                        "debug": false,
+                        "max_duration": 45
                     }
-                },
-                "LxgTeleport": {
-                    "desc": "使用地图传送至理想馆",
-                    "action": "DoNothing",
-                    "pre_delay": 0,
-                    "post_delay": 0,
-                    "next": [
-                        "LxgStartNavi"
-                    ]
                 },
                 "LytStartNavi": {
                     "desc": "开始寻路",
@@ -639,20 +653,12 @@
                         "json_path": "FishNavigation",
                         "route_name": "钓鱼路线",
                         "segment_index": 4,
-                        "tolerance": 2,
+                        "tolerance": 10,
                         "angle_backend": "auto",
                         "position_backend": "map",
-                        "debug": false
+                        "debug": false,
+                        "max_duration": 45
                     }
-                },
-                "LytTeleport": {
-                    "desc": "使用地图传送至落雨庭",
-                    "action": "DoNothing",
-                    "pre_delay": 0,
-                    "post_delay": 0,
-                    "next": [
-                        "LytStartNavi"
-                    ]
                 },
                 "SlhStartNavi": {
                     "desc": "开始寻路",
@@ -673,20 +679,12 @@
                         "json_path": "FishNavigation",
                         "route_name": "钓鱼路线",
                         "segment_index": 2,
-                        "tolerance": 2,
+                        "tolerance": 10,
                         "angle_backend": "auto",
                         "position_backend": "map",
-                        "debug": false
+                        "debug": false,
+                        "max_duration": 45
                     }
-                },
-                "SlhTeleport": {
-                    "desc": "使用地图传送至水菱湖",
-                    "action": "DoNothing",
-                    "pre_delay": 0,
-                    "post_delay": 0,
-                    "next": [
-                        "SlhStartNavi"
-                    ]
                 },
                 "XiangyangdaoStartNavi": {
                     "desc": "开始寻路",
@@ -707,20 +705,12 @@
                         "json_path": "FishNavigation",
                         "route_name": "钓鱼路线",
                         "segment_index": 9,
-                        "tolerance": 2,
+                        "tolerance": 10,
                         "angle_backend": "auto",
                         "position_backend": "map",
-                        "debug": false
+                        "debug": false,
+                        "max_duration": 45
                     }
-                },
-                "XiangyangdaoTeleport": {
-                    "desc": "使用地图传送至向阳岛钓点",
-                    "action": "DoNothing",
-                    "pre_delay": 0,
-                    "post_delay": 0,
-                    "next": [
-                        "XiangyangdaoStartNavi"
-                    ]
                 },
                 "XingzhuyoutingStartNavi": {
                     "desc": "开始寻路",
@@ -741,20 +731,12 @@
                         "json_path": "FishNavigation",
                         "route_name": "钓鱼路线",
                         "segment_index": 6,
-                        "tolerance": 2,
+                        "tolerance": 10,
                         "angle_backend": "auto",
                         "position_backend": "map",
-                        "debug": false
+                        "debug": false,
+                        "max_duration": 45
                     }
-                },
-                "XingzhuyoutingTeleport": {
-                    "desc": "使用地图传送至星渚游艇码头钓点",
-                    "action": "DoNothing",
-                    "pre_delay": 0,
-                    "post_delay": 0,
-                    "next": [
-                        "XingzhuyoutingStartNavi"
-                    ]
                 },
                 "YingwuluodongStartNavi": {
                     "desc": "开始寻路",
@@ -775,20 +757,12 @@
                         "json_path": "FishNavigation",
                         "route_name": "钓鱼路线",
                         "segment_index": 3,
-                        "tolerance": 2,
+                        "tolerance": 10,
                         "angle_backend": "auto",
                         "position_backend": "map",
-                        "debug": false
+                        "debug": false,
+                        "max_duration": 45
                     }
-                },
-                "YingwuluodongTeleport": {
-                    "desc": "使用地图传送至鹦鹉螺隧道东钓点",
-                    "action": "DoNothing",
-                    "pre_delay": 0,
-                    "post_delay": 0,
-                    "next": [
-                        "YingwuluodongStartNavi"
-                    ]
                 },
                 "YingwuluoxiStartNavi": {
                     "desc": "开始寻路",
@@ -809,20 +783,12 @@
                         "json_path": "FishNavigation",
                         "route_name": "钓鱼路线",
                         "segment_index": 5,
-                        "tolerance": 2,
+                        "tolerance": 10,
                         "angle_backend": "auto",
                         "position_backend": "map",
-                        "debug": false
+                        "debug": false,
+                        "max_duration": 45
                     }
-                },
-                "YingwuluoxiTeleport": {
-                    "desc": "使用地图传送至鹦鹉螺隧道西钓点",
-                    "action": "DoNothing",
-                    "pre_delay": 0,
-                    "post_delay": 0,
-                    "next": [
-                        "YingwuluoxiStartNavi"
-                    ]
                 },
                 "ZhanwangjiaoStartNavi": {
                     "desc": "开始寻路",
@@ -843,20 +809,12 @@
                         "json_path": "FishNavigation",
                         "route_name": "钓鱼路线",
                         "segment_index": 8,
-                        "tolerance": 2,
+                        "tolerance": 10,
                         "angle_backend": "auto",
                         "position_backend": "map",
-                        "debug": false
+                        "debug": false,
+                        "max_duration": 45
                     }
-                },
-                "ZhanwangjiaoTeleport": {
-                    "desc": "使用地图传送至湛望角钓点",
-                    "action": "DoNothing",
-                    "pre_delay": 0,
-                    "post_delay": 0,
-                    "next": [
-                        "ZhanwangjiaoStartNavi"
-                    ]
                 },
                 "FishNaviActivateRecommendRoute": {
                     "pre_delay": 1500,
