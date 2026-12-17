@@ -51,21 +51,24 @@
                     }
                 },
                 "ClaimRewardsActivityPoints": {
-                    "desc": "Android: 活跃度奖励页，OCR 领取按钮",
-                    "recognition": "OCR",
+                    "desc": "Android: 活跃度奖励页，匹配未领取礼盒(蓝)点击一次领取全部日活奖励",
+                    "recognition": "TemplateMatch",
+                    "template": [
+                        "ClaimRewards/ActivityGiftBox.png"
+                    ],
                     "roi": [
-                        174,
-                        203,
-                        988,
-                        404
+                        420,
+                        130,
+                        720,
+                        70
                     ],
-                    "expected": [
-                        "领取",
-                        "領取"
-                    ],
-                    "threshold": 0.6,
+                    "threshold": 0.85,
                     "action": "Click",
-                    "post_delay": 1000
+                    "post_delay": 800,
+                    "next": [
+                        "ClaimRewardsActivityRewardPopupClose",
+                        "ClaimRewardsBattlePass"
+                    ]
                 },
                 "ClaimRewardsBattlePassBackToPage1": {
                     "desc": "Android: 环期任务页 OCR 标题，点左侧第一项回历练奖赏",
@@ -127,6 +130,34 @@
                     "threshold": 0.7,
                     "action": "Click",
                     "post_delay": 800
+                },
+                "ClaimRewardsActivityRewardPopupClose": {
+                    "desc": "Android: 活跃度礼盒获得物品弹窗，点空白区域关闭",
+                    "recognition": "OCR",
+                    "roi": [
+                        240,
+                        280,
+                        800,
+                        380
+                    ],
+                    "expected": [
+                        "获得物品",
+                        "点击空白区域关闭",
+                        "點擊空白區域關閉",
+                        "点击空白处关闭"
+                    ],
+                    "threshold": 0.5,
+                    "action": "Click",
+                    "target": [
+                        600,
+                        610,
+                        80,
+                        20
+                    ],
+                    "post_delay": 700,
+                    "next": [
+                        "ClaimRewardsBattlePass"
+                    ]
                 }
             }
         }
