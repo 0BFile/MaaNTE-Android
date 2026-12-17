@@ -1,4 +1,5 @@
 import math
+import sys
 import threading
 from dataclasses import dataclass
 from typing import Any
@@ -27,15 +28,26 @@ class MapLocationResult:
     camera_heading: float | None = None
 
 
+_IS_ANDROID = sys.platform == "android"
+
+
 class MapLocator:
     MAP_SIZE = (11264, 11264)  # 大地图模板尺寸
-    MINI_MAP_ROI = (28, 15, 150, 150)  # 小地图ROI
-    BUTTON_ROI = (16, 656, 31, 35)
-    MAP_CROP_SIZES = (
-        268,
-        530,
-        660,
-    )  # 大地图匹配模板尺寸（对应不同缩放级别下的小地图尺寸）
+    if _IS_ANDROID:
+        # Android 1280x720 虚拟屏：HUD 与桌面端比例不同，小地图圆心约在
+        # (144,116)，直径 150；左下聊天按钮位于 (42,652)。
+        MINI_MAP_ROI = (69, 41, 150, 150)  # 小地图ROI
+        BUTTON_ROI = (30, 640, 50, 60)
+        # 实测 150px 小地图对应大地图约 350px（桌面端为 268/530/660）。
+        MAP_CROP_SIZES = (350,)
+    else:
+        MINI_MAP_ROI = (28, 15, 150, 150)  # 小地图ROI
+        BUTTON_ROI = (16, 656, 31, 35)
+        MAP_CROP_SIZES = (
+            268,
+            530,
+            660,
+        )  # 大地图匹配模板尺寸（对应不同缩放级别下的小地图尺寸）
     SEARCH_RADIUS = 256  # 邻域搜索半径
     GLOBAL_MIN_SCORE = 0.85  # 全局搜索的最低置信度
     LOCAL_MIN_SCORE = 0.75  # 邻域搜索的最低置信度
@@ -413,6 +425,13 @@ class MapLocator:
         polygon = None
         score = 0.0
         mode = "rejected"
+        # 只用有效地图像素（圆形区域内的暗色像素）参与匹配；玩家箭头、路线、
+        # 感叹号等彩色覆盖物在 template 中被置 0，若仍算进相关窗口会显著拉低
+        # 置信度（Android 小地图覆盖物更大，必须从 mask 中剔除）。
+        match_mask = cv2.bitwise_and(
+            template_mask,
+            np.where(template > 0, 255, 0).astype(np.uint8),
+        )
 
         if np.count_nonzero(template) >= self.MIN_FILTER_PIXELS:
             min_score = self.GLOBAL_MIN_SCORE
@@ -436,7 +455,7 @@ class MapLocator:
                 mode = "local"
 
                 response = cv2.matchTemplate(
-                    search_image, template, cv2.TM_CCORR_NORMED, mask=template_mask
+                    search_image, template, cv2.TM_CCORR_NORMED, mask=match_mask
                 )
                 response = np.nan_to_num(response, nan=-1.0, posinf=-1.0, neginf=-1.0)
                 response[(response < -1e-6) | (response > 1.0 + 1e-6)] = -1.0
@@ -464,7 +483,7 @@ class MapLocator:
                         continue
                     # 核心匹配计算
                     response = cv2.matchTemplate(
-                        region, template, cv2.TM_CCORR_NORMED, mask=template_mask
+                        region, template, cv2.TM_CCORR_NORMED, mask=match_mask
                     )
                     response = np.nan_to_num(
                         response, nan=-1.0, posinf=-1.0, neginf=-1.0

@@ -802,6 +802,154 @@ def _wait_teleport_loading(context: Context) -> bool:
     return result is not None
 
 
+# Android 1280x720 地图索引/传送 UI 坐标（与桌面端布局不同，2026-12 实测）
+_ANDROID_INDEX_BTN = (1085, 660)
+_ANDROID_INDEX_TITLE_ROI = [860, 60, 300, 60]
+_ANDROID_AREA_NAME_ROI = [925, 128, 270, 50]
+_ANDROID_AREA_NEXT_BTN = (1196, 153)
+_ANDROID_SELECTION_ROI = [880, 165, 350, 480]
+_ANDROID_SUB_LIST_ROI = [885, 185, 340, 460]
+_ANDROID_INDEX_CLOSE_BTN = (1198, 87)
+_ANDROID_MAP_CENTER = (640, 360)
+_ANDROID_TELEPORT_BTN_ROI = [900, 600, 200, 65]
+_ANDROID_TELEPORT_BTN_FALLBACK = [940, 618, 110, 38]
+
+
+def _android_tap(context: Context, x: float, y: float) -> bool:
+    return _click_rect_action(context, [int(round(x)) - 1, int(round(y)) - 1, 2, 2])
+
+
+def _run_android_map_teleport_flow(
+    context: Context,
+    teleport_point: TeleportPoint,
+    *,
+    ocr_threshold: float = DEFAULT_OCR_THRESHOLD,
+    action_delay: float = DEFAULT_ACTION_DELAY,
+    max_area_switches: int = DEFAULT_MAX_AREA_SWITCHES,
+) -> bool:
+    """Android 端地图传送：手动点击式布局（右侧地图索引面板 + 居中准星 + 传送按钮）。"""
+    if not _ensure_in_world(context):
+        _notify(context, "地图传送失败：当前未确认处于大世界界面")
+        return False
+
+    if not _press_key_action(context, KEY_M):
+        _notify(context, "地图传送失败：打开地图按键失败")
+        return False
+    time.sleep(1.2)
+    _wait_screen_still(context, max_wait=4.0)
+
+    if not _android_tap(context, *_ANDROID_INDEX_BTN):
+        _notify(context, "地图传送失败：点击地图索引失败")
+        return False
+    time.sleep(0.9)
+    if (
+        _wait_ocr_text(
+            context,
+            "地图索引",
+            _ANDROID_INDEX_TITLE_ROI,
+            threshold=ocr_threshold,
+            max_wait=4.0,
+        )
+        is None
+    ):
+        _notify(context, "地图传送失败：未进入地图索引")
+        return False
+
+    area_found = False
+    for _attempt in range(max_area_switches):
+        if _is_stopping(context):
+            return False
+        frame = _wait_screen_still(context, max_wait=2.5)
+        if _ocr_match(
+            context, frame, teleport_point.area_name, _ANDROID_AREA_NAME_ROI,
+            threshold=ocr_threshold,
+        ) is not None:
+            area_found = True
+            break
+        _android_tap(context, *_ANDROID_AREA_NEXT_BTN)
+        time.sleep(action_delay)
+    if not area_found:
+        _notify(context, "地图传送失败：未找到地区 %s" % teleport_point.area_name)
+        return False
+    logger.info("MapTeleport android area matched: %s", teleport_point.area_name)
+
+    frame = _wait_screen_still(context, max_wait=3.0)
+    detail = _ocr_match(
+        context, frame, teleport_point.selection_name, _ANDROID_SELECTION_ROI,
+        threshold=ocr_threshold,
+    )
+    if detail is None:
+        _notify(context, "地图传送失败：未找到主选项")
+        return False
+    rect = _detail_box(detail)
+    if rect is not None:
+        _android_tap(context, rect[0] + rect[2] / 2, rect[1] + rect[3] / 2)
+    else:
+        _android_tap(context, 960, 228)
+    time.sleep(0.9)
+
+    icon_template = _load_template(teleport_point.icon_path)
+    target_index = max(1, int(teleport_point.icon_index))
+    seen_rows: list[float] = []
+    for scroll_attempt in range(4):
+        frame = _wait_screen_still(context, max_wait=2.5)
+        matches = _find_template_matches(
+            frame, _ANDROID_SUB_LIST_ROI, icon_template,
+            threshold=0.8, max_results=12,
+        )
+        for x, y, w, h, _score in matches:
+            cy = y + h / 2.0
+            if scroll_attempt > 0 and any(abs(cy - prev) < 30 for prev in seen_rows):
+                continue
+            seen_rows.append(cy)
+            if len(seen_rows) == target_index:
+                _android_tap(context, 1000, cy)
+                time.sleep(0.9)
+                scroll_attempt = 99
+                break
+        else:
+            if len(seen_rows) >= target_index:
+                break
+            # 列表不够长：向下滚动露出更多子项
+            context.tasker.controller.post_swipe(1040, 560, 1040, 400, 300).wait()
+            time.sleep(0.5)
+            continue
+        break
+    if len(seen_rows) < target_index:
+        _notify(context, "地图传送失败：未找到第 %s 个传送图标" % target_index)
+        return False
+
+    _android_tap(context, *_ANDROID_INDEX_CLOSE_BTN)
+    time.sleep(0.7)
+    _android_tap(context, *_ANDROID_MAP_CENTER)
+    time.sleep(0.8)
+    detail = _wait_ocr_text(
+        context, "传送", _ANDROID_TELEPORT_BTN_ROI,
+        threshold=ocr_threshold, max_wait=3.5,
+    )
+    if detail is None:
+        _android_tap(context, *_ANDROID_MAP_CENTER)
+        time.sleep(0.8)
+        detail = _wait_ocr_text(
+            context, "传送", _ANDROID_TELEPORT_BTN_ROI,
+            threshold=ocr_threshold, max_wait=3.0,
+        )
+    if detail is None:
+        detail = _wait_ocr_text(
+            context, "傳送", _ANDROID_TELEPORT_BTN_ROI,
+            threshold=ocr_threshold, max_wait=1.0,
+        )
+    if detail is None:
+        _notify(context, "地图传送失败：未找到传送按钮")
+        return False
+
+    rect = _detail_box(detail) or _ANDROID_TELEPORT_BTN_FALLBACK
+    _android_tap(context, rect[0] + rect[2] / 2, rect[1] + rect[3] / 2)
+    time.sleep(1.2)
+    _notify(context, "地图传送已触发：%s" % teleport_point.name)
+    return True
+
+
 def run_map_teleport_flow(
     context: Context | None,
     teleport_point_id: str,
@@ -834,6 +982,15 @@ def run_map_teleport_flow(
     if context is None:
         logger.error("MapTeleport needs Maa context to operate UI")
         return False
+
+    if sys.platform == "android":
+        return _run_android_map_teleport_flow(
+            context,
+            teleport_point,
+            ocr_threshold=ocr_threshold,
+            action_delay=action_delay,
+            max_area_switches=max_area_switches,
+        )
 
     controller = context.tasker.controller
     map_index_icon_template = _load_template(MAP_INDEX_ICON_TEMPLATE)
