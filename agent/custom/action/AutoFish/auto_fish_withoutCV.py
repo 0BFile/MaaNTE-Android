@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sys
 import time
 
 from maa.agent.agent_server import AgentServer
@@ -43,6 +44,10 @@ class AutoFishWithoutCV(CustomAction):
         loop_interval_ms = params["loop_interval_ms"]
 
         controller = context.tasker.controller
+        if sys.platform == "android":
+            # 切到钓鱼二阶段模式：A/D 映射为左右控条按钮(触点 5/6)
+            controller.post_key_down(254).wait()
+            controller.post_key_up(254).wait()
         last_cursor_center = None
         last_sample_time = None
         cursor_velocity = 0.0
@@ -262,3 +267,10 @@ class AutoFishWithoutCV(CustomAction):
             return CustomAction.RunResult(success=False)
         finally:
             release_control_keys()
+            if sys.platform == "android":
+                # 恢复大世界按键映射
+                try:
+                    controller.post_key_down(253).wait()
+                    controller.post_key_up(253).wait()
+                except Exception:
+                    pass

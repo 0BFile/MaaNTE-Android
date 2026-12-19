@@ -4,6 +4,7 @@
 这是可以在后台使用的，在大世界钓鱼旁边选择钓鱼选项进入的操作。
 """
 
+import sys
 import time
 
 from maa.agent.agent_server import AgentServer
@@ -67,5 +68,9 @@ class EnterFishPrepare(CustomAction):
         time.sleep(0.03)
         controller.post_key_up(0x46).wait()
 
+        if sys.platform == "android":
+            # 切到钓鱼模式：F/E/R 映射到钓鱼界面右下角按钮（抛竿/鱼饵/商店）
+            controller.post_key_down(252).wait()
+            controller.post_key_up(252).wait()
         logger.debug("enter_fishprepare: 完成")
         return CustomAction.RunResult(success=True)
