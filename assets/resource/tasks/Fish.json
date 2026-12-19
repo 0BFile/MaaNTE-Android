@@ -601,11 +601,11 @@
                         "json_path": "FishNavigation",
                         "route_name": "钓鱼路线",
                         "segment_index": 7,
-                        "tolerance": 10,
+                        "tolerance": 5,
                         "angle_backend": "auto",
                         "position_backend": "map",
                         "debug": false,
-                        "max_duration": 45
+                        "periodic_jump": true
                     }
                 },
                 "LxgStartNavi": {
@@ -627,11 +627,11 @@
                         "json_path": "FishNavigation",
                         "route_name": "钓鱼路线",
                         "segment_index": 1,
-                        "tolerance": 10,
+                        "tolerance": 5,
                         "angle_backend": "auto",
                         "position_backend": "map",
                         "debug": false,
-                        "max_duration": 45
+                        "periodic_jump": true
                     }
                 },
                 "LytStartNavi": {
@@ -653,11 +653,11 @@
                         "json_path": "FishNavigation",
                         "route_name": "钓鱼路线",
                         "segment_index": 4,
-                        "tolerance": 10,
+                        "tolerance": 5,
                         "angle_backend": "auto",
                         "position_backend": "map",
                         "debug": false,
-                        "max_duration": 45
+                        "periodic_jump": true
                     }
                 },
                 "SlhStartNavi": {
@@ -679,11 +679,11 @@
                         "json_path": "FishNavigation",
                         "route_name": "钓鱼路线",
                         "segment_index": 2,
-                        "tolerance": 10,
+                        "tolerance": 5,
                         "angle_backend": "auto",
                         "position_backend": "map",
                         "debug": false,
-                        "max_duration": 45
+                        "periodic_jump": true
                     }
                 },
                 "XiangyangdaoStartNavi": {
@@ -705,11 +705,11 @@
                         "json_path": "FishNavigation",
                         "route_name": "钓鱼路线",
                         "segment_index": 9,
-                        "tolerance": 10,
+                        "tolerance": 5,
                         "angle_backend": "auto",
                         "position_backend": "map",
                         "debug": false,
-                        "max_duration": 45
+                        "periodic_jump": true
                     }
                 },
                 "XingzhuyoutingStartNavi": {
@@ -731,11 +731,11 @@
                         "json_path": "FishNavigation",
                         "route_name": "钓鱼路线",
                         "segment_index": 6,
-                        "tolerance": 10,
+                        "tolerance": 5,
                         "angle_backend": "auto",
                         "position_backend": "map",
                         "debug": false,
-                        "max_duration": 45
+                        "periodic_jump": true
                     }
                 },
                 "YingwuluodongStartNavi": {
@@ -757,11 +757,11 @@
                         "json_path": "FishNavigation",
                         "route_name": "钓鱼路线",
                         "segment_index": 3,
-                        "tolerance": 10,
+                        "tolerance": 5,
                         "angle_backend": "auto",
                         "position_backend": "map",
                         "debug": false,
-                        "max_duration": 45
+                        "periodic_jump": true
                     }
                 },
                 "YingwuluoxiStartNavi": {
@@ -783,11 +783,11 @@
                         "json_path": "FishNavigation",
                         "route_name": "钓鱼路线",
                         "segment_index": 5,
-                        "tolerance": 10,
+                        "tolerance": 5,
                         "angle_backend": "auto",
                         "position_backend": "map",
                         "debug": false,
-                        "max_duration": 45
+                        "periodic_jump": true
                     }
                 },
                 "ZhanwangjiaoStartNavi": {
@@ -809,11 +809,11 @@
                         "json_path": "FishNavigation",
                         "route_name": "钓鱼路线",
                         "segment_index": 8,
-                        "tolerance": 10,
+                        "tolerance": 5,
                         "angle_backend": "auto",
                         "position_backend": "map",
                         "debug": false,
-                        "max_duration": 45
+                        "periodic_jump": true
                     }
                 },
                 "FishNaviActivateRecommendRoute": {

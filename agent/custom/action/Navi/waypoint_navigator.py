@@ -1,5 +1,6 @@
 import json
 import math
+import sys
 import time
 from dataclasses import dataclass
 from typing import Any, Callable
@@ -139,7 +140,8 @@ class WaypointNavigator:
         self.on_frame = on_frame
         self.should_cancel = should_cancel
         self.frame_interval = max(0.05, float(frame_interval))
-        self.turn_pixels_per_degree = 10.0
+        # 安卓触摸拖拽实测约 0.26°/px（≈3.8 px/°），桌面鼠标为 10 px/°。
+        self.turn_pixels_per_degree = 3.8 if sys.platform == "android" else 10.0
         self.max_turn_degrees = 35.0
         self.resume_forward_degrees = 25.0
 
@@ -364,7 +366,7 @@ class WaypointNavigator:
                 self.last_stop_reason = "timeout"
                 return False
             if distance <= self.tolerance:
-                logger.debug(
+                logger.info(
                     "WaypointNavigator arrived: target=%s current=%s distance=%.1f",
                     target,
                     location.point,
@@ -438,14 +440,17 @@ class WaypointNavigator:
 
             now = time.monotonic()
             if now - last_log_time >= 2.0:
-                logger.debug(
+                logger.info(
                     "WaypointNavigator moving: target=%s current=%s distance=%.1f "
-                    "angle_delta=%.1f turn=%.1f forward=%s",
+                    "heading=%.1f angle_delta=%.1f turn=%.1f dx=%d ppd=%.1f forward=%s",
                     target,
                     location.point,
                     distance,
+                    angle.angle,
                     angle_delta,
                     turn_degrees,
+                    turn_dx,
+                    self.turn_pixels_per_degree,
                     self.w_down,
                 )
                 last_log_time = now

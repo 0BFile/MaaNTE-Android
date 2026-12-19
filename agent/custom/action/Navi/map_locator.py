@@ -38,8 +38,8 @@ class MapLocator:
         # (144,116)，直径 150；左下聊天按钮位于 (42,652)。
         MINI_MAP_ROI = (69, 41, 150, 150)  # 小地图ROI
         BUTTON_ROI = (30, 640, 50, 60)
-        # 实测 150px 小地图对应大地图约 350px（桌面端为 268/530/660）。
-        MAP_CROP_SIZES = (350,)
+        # 实测 150px 小地图对应大地图约 345px（桌面端为 268/530/660）。
+        MAP_CROP_SIZES = (345,)
     else:
         MINI_MAP_ROI = (28, 15, 150, 150)  # 小地图ROI
         BUTTON_ROI = (16, 656, 31, 35)
@@ -50,9 +50,11 @@ class MapLocator:
         )  # 大地图匹配模板尺寸（对应不同缩放级别下的小地图尺寸）
     SEARCH_RADIUS = 256  # 邻域搜索半径
     GLOBAL_MIN_SCORE = 0.85  # 全局搜索的最低置信度
-    LOCAL_MIN_SCORE = 0.75  # 邻域搜索的最低置信度
+    # 邻域搜索的最低置信度；码头/海面等低纹理区域 NCC 峰值会降到 0.76 左右
+    LOCAL_MIN_SCORE = 0.60 if _IS_ANDROID else 0.75
     TELEPORT_DISTANCE = 320
-    SMOOTHING_ALPHA = 0.7  # 越小越平滑，但是响应越慢
+    # 越小越平滑，但是响应越慢；安卓视觉模式控制频率低，关闭平滑避免位置滞后
+    SMOOTHING_ALPHA = 1.0 if _IS_ANDROID else 0.7
     MIN_FILTER_PIXELS = (
         120  # 模板中至少要有这么多有效像素才进行匹配，否则直接放弃，避免误匹配
     )
@@ -306,9 +308,14 @@ class MapLocator:
         mode = result.mode  # 匹配模式（local/global/rejected）
 
         if raw_point is None:
-            self.last_center = None
-            self.smoothed_center = None
-            point = None
+            if _IS_ANDROID:
+                # 安卓没有抓包兜底：偶发低置信度时保留上次位置，下一帧继续邻域跟踪，
+                # 否则会把 last_center 清空而永远回不到全局锁定。
+                point = None
+            else:
+                self.last_center = None
+                self.smoothed_center = None
+                point = None
         elif self.smoothed_center is None or mode == "global_teleport":
             self.smoothed_center = tuple(float(value) for value in raw_point)
             point = raw_point
@@ -320,7 +327,8 @@ class MapLocator:
                 self.smoothed_center[1] * (1.0 - alpha) + raw_point[1] * alpha,
             )
             point = tuple(int(round(value)) for value in self.smoothed_center)
-        self.last_center = raw_point
+        if raw_point is not None or not _IS_ANDROID:
+            self.last_center = raw_point
 
         result = MapLocationResult(
             found=point is not None,

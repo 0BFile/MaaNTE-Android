@@ -811,7 +811,9 @@ _ANDROID_SELECTION_ROI = [880, 165, 350, 480]
 _ANDROID_SUB_LIST_ROI = [885, 185, 340, 460]
 _ANDROID_INDEX_CLOSE_BTN = (1198, 87)
 _ANDROID_MAP_CENTER = (640, 360)
-_ANDROID_TELEPORT_BTN_ROI = [900, 600, 200, 65]
+# 多个兴趣点重叠时，点中心只弹出右侧标签列表，需再点第一个标签打开传送面板
+_ANDROID_POI_LABEL_BTN = (835, 330)
+_ANDROID_TELEPORT_BTN_ROI = [880, 590, 360, 80]
 _ANDROID_TELEPORT_BTN_FALLBACK = [940, 618, 110, 38]
 
 
@@ -925,14 +927,24 @@ def _run_android_map_teleport_flow(
     time.sleep(0.8)
     detail = _wait_ocr_text(
         context, "传送", _ANDROID_TELEPORT_BTN_ROI,
-        threshold=ocr_threshold, max_wait=3.5,
+        threshold=ocr_threshold, max_wait=1.8,
     )
     if detail is None:
-        _android_tap(context, *_ANDROID_MAP_CENTER)
+        # 重叠兴趣点：再点右侧第一个标签（即所选传送点）打开详情面板
+        _android_tap(context, *_ANDROID_POI_LABEL_BTN)
         time.sleep(0.8)
         detail = _wait_ocr_text(
             context, "传送", _ANDROID_TELEPORT_BTN_ROI,
-            threshold=ocr_threshold, max_wait=3.0,
+            threshold=ocr_threshold, max_wait=2.5,
+        )
+    if detail is None:
+        _android_tap(context, *_ANDROID_MAP_CENTER)
+        time.sleep(0.5)
+        _android_tap(context, *_ANDROID_POI_LABEL_BTN)
+        time.sleep(0.8)
+        detail = _wait_ocr_text(
+            context, "传送", _ANDROID_TELEPORT_BTN_ROI,
+            threshold=ocr_threshold, max_wait=2.5,
         )
     if detail is None:
         detail = _wait_ocr_text(
