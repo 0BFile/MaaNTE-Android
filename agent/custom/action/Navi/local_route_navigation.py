@@ -1,5 +1,6 @@
 import json
 import math
+import sys
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -316,11 +317,27 @@ class RunNavigationTaskAction(CustomAction):
             entry = load_params(argv.custom_action_param).get("entry")
             if not isinstance(entry, str) or not entry or entry == argv.node_name:
                 raise ValueError("entry must reference a different pipeline node")
-            with _navigation_task(context, argv.task_detail.task_id):
-                result = context.run_task(entry)
-                return CustomAction.RunResult(
-                    success=result is not None and result.status.succeeded
-                )
+
+            def _send_marker(code: int) -> None:
+                if sys.platform != "android":
+                    return
+                try:
+                    controller = context.tasker.controller
+                    controller.post_key_down(code).wait()
+                    controller.post_key_up(code).wait()
+                except Exception:
+                    pass
+
+            # 进入任务时恢复大世界按键映射（防止上次钓鱼模式残留）
+            _send_marker(253)
+            try:
+                with _navigation_task(context, argv.task_detail.task_id):
+                    result = context.run_task(entry)
+                    return CustomAction.RunResult(
+                        success=result is not None and result.status.succeeded
+                    )
+            finally:
+                _send_marker(253)
         except Exception:
             logger.exception("Navigation task failed: %s", argv.node_name)
             return CustomAction.RunResult(success=False)

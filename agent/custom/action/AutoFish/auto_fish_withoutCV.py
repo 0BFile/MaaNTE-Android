@@ -268,9 +268,10 @@ class AutoFishWithoutCV(CustomAction):
         finally:
             release_control_keys()
             if sys.platform == "android":
-                # 恢复大世界按键映射
+                # 控条结束回到钓鱼一阶段模式（F/E/R 仍是钓鱼按钮），
+                # 任务整体结束/停止时由 run_navigation_task 恢复大世界模式。
                 try:
-                    controller.post_key_down(253).wait()
-                    controller.post_key_up(253).wait()
+                    controller.post_key_down(252).wait()
+                    controller.post_key_up(252).wait()
                 except Exception:
                     pass
