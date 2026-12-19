@@ -32,14 +32,15 @@
                 "roi": [
                     320,
                     380,
-                    180,
-                    140
+                    280,
+                    160
                 ],
                 "expected": [
                     "一咖舍",
                     "(?i)The\\s*Cafe\\s*by\\s*Origen",
                     "壱のコーヒー",
-                    "咖舍"
+                    "咖舍",
+                    "舍"
                 ]
             }
         },
@@ -99,6 +100,7 @@
             }
         },
         "action": "Click",
+        "post_delay": 1000,
         "next": [
             "[JumpBack]SceneClickBlankToExit",
             "[JumpBack]WithdrawMoneyEnterItemList",
