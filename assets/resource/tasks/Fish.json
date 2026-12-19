@@ -819,6 +819,40 @@
                 "FishNaviActivateRecommendRoute": {
                     "pre_delay": 1500,
                     "post_delay": 0
+                },
+                "BidKingNavEnsureCityTycoon": {
+                    "desc": "Android: 大世界按 F5 打开都市大亨，固定等待开场动画结束",
+                    "recognition": {
+                        "type": "And",
+                        "param": {
+                            "all_of": [
+                                "InWorld"
+                            ]
+                        }
+                    },
+                    "action": {
+                        "type": "ClickKey",
+                        "param": {
+                            "key": [
+                                116
+                            ]
+                        }
+                    },
+                    "post_delay": 3500,
+                    "next": [
+                        "BidKingNavHobbiesWait"
+                    ]
+                },
+                "BidKingNavHobbiesWait": {
+                    "desc": "Android: 等待都市大亨地图稳定后识别都市闲趣",
+                    "recognition": "DirectHit",
+                    "action": "DoNothing",
+                    "pre_delay": 0,
+                    "post_delay": 2000,
+                    "next": [
+                        "BidKingNavClickHobbies",
+                        "BidKingNavClickHobbiesFixed"
+                    ]
                 }
             }
         }

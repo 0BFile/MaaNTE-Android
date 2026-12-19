@@ -314,6 +314,10 @@ class WaypointNavigator:
         turn_in_place = False
         stall_anchor: tuple[int, int] | None = None
         stall_since = 0.0
+        progress_anchor: tuple[int, int] | None = None
+        progress_since = time.monotonic()
+        next_unstick_jump = 0.0
+        next_backoff = 0.0
         self.turn_pid.reset()
         self.last_stop_reason = None
 
@@ -378,6 +382,17 @@ class WaypointNavigator:
 
             desired_angle = math.degrees(math.atan2(dx, -dy)) % 360.0
             angle_delta = (desired_angle - angle.angle + 540.0) % 360.0 - 180.0
+            now_stuck = time.monotonic()
+            if (
+                progress_anchor is None
+                or math.dist(location.point, progress_anchor) >= 2.0
+            ):
+                progress_anchor = location.point
+                progress_since = now_stuck
+            stuck_seconds = now_stuck - progress_since
+            # 视觉模式下朝向来自角色箭头，只会在角色移动时更新。角色被障碍物
+            # 卡住时若继续拖拽视角，箭头方向不变会导致原地无限旋转。
+            stuck = location.camera_heading is None and stuck_seconds >= 1.2
             # 原地转身后多对准一点再恢复前进，避免在 35° 附近反复松按 W。
             move_threshold = (
                 self.resume_forward_degrees if turn_in_place else self.max_turn_degrees
@@ -386,12 +401,18 @@ class WaypointNavigator:
             turn_in_place = location.camera_heading is not None and not facing_target
             if turn_in_place and self.w_down:
                 self.release()
-            turn_degrees = self.turn_pid.update(
-                angle_delta, time.monotonic(), heading=angle.angle
-            )
-            turn_dx = int(round(turn_degrees * self.turn_pixels_per_degree))
-            if turn_dx != 0:
-                look_relative(self.controller, turn_dx, 0, steps=8, duration=0.12)
+            if stuck:
+                turn_degrees = 0.0
+                turn_dx = 0
+            else:
+                turn_degrees = self.turn_pid.update(
+                    angle_delta, now_stuck, heading=angle.angle
+                )
+                turn_dx = int(round(turn_degrees * self.turn_pixels_per_degree))
+                if turn_dx != 0:
+                    look_relative(
+                        self.controller, turn_dx, 0, steps=8, duration=0.12
+                    )
             if not turn_in_place:
                 self.press_forward()
 
@@ -432,6 +453,36 @@ class WaypointNavigator:
                 ):
                     self.jump()
                     self._next_jump_at = time.monotonic() + self.jump_interval
+
+            if stuck:
+                # 视觉模式卡住：停止转视角，周期性跳跃尝试翻越，持续卡住则后退一步
+                if now >= next_unstick_jump:
+                    logger.info(
+                        "WaypointNavigator stuck jump: target=%s current=%s "
+                        "distance=%.1f angle_delta=%.1f stuck=%.1fs",
+                        target,
+                        location.point,
+                        distance,
+                        angle_delta,
+                        stuck_seconds,
+                    )
+                    self.jump()
+                    next_unstick_jump = now + 1.2
+                if stuck_seconds >= 4.0 and now >= next_backoff:
+                    logger.info(
+                        "WaypointNavigator stuck backoff: target=%s current=%s",
+                        target,
+                        location.point,
+                    )
+                    self.release()
+                    try:
+                        self.controller.post_key_down(83).wait()  # S 后退
+                        time.sleep(0.4)
+                    finally:
+                        self.controller.post_key_up(83).wait()
+                    next_backoff = time.monotonic() + 4.0
+                    progress_anchor = None
+                    progress_since = time.monotonic()
 
             if not self.sleep_interruptible(self.move_pulse):
                 self.release()
