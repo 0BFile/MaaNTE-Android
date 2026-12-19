@@ -135,6 +135,7 @@
         // group:CityTycoon
         "resource/tasks/Furniture.json",
         "resource/tasks/WithdrawMoney.json",
+        "resource/tasks/LogisticsDispatch.json",
         "resource/tasks/BidKingGiveUp.json",
         "resource/tasks/BidKingIncome.json",
         "resource/tasks/BidKingHammer.json",

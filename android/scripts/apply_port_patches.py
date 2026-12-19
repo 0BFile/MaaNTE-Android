@@ -496,6 +496,7 @@ def patch_interface() -> None:
     # Android-only City Tycoon auction tasks must be in the import list,
     # otherwise ProjectLoader never sees their task JSON.
     for name in (
+        "resource/tasks/LogisticsDispatch.json",
         "resource/tasks/BidKingGiveUp.json",
         "resource/tasks/BidKingIncome.json",
         "resource/tasks/BidKingHammer.json",

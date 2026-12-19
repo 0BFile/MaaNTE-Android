@@ -343,6 +343,8 @@
     "task_new_volleyball_after_match_desc": "每场比赛结束后选择重新开始刷货币或直接离开",
     "task_new_volleyball_after_match_restart": "重新开始",
     "task_new_volleyball_after_match_leave": "离开",
+    "task_logistics_dispatch_label": "自动物流派遣",
+    "task_logistics_dispatch_desc": "都市闲趣 → 同城派送 → 派遣管理：优先点击全部结算并确认所有订单完成弹窗，随后退出回大世界。",
     "task_bidking_giveup_label": "即刻落槌（摆烂版）",
     "task_bidking_giveup_desc": "先切到 0 入场费的海贝场，开始匹配后每回合直接放弃；不出价、不退出游戏。",
     "task_bidking_income_label": "领取即刻落槌收益",

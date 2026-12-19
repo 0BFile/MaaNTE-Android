@@ -343,6 +343,8 @@
     "task_new_volleyball_after_match_desc": "各試合終了後に再開するか離脱するか選択",
     "task_new_volleyball_after_match_restart": "再開",
     "task_new_volleyball_after_match_leave": "離脱",
+    "task_logistics_dispatch_label": "物流派遣自動化",
+    "task_logistics_dispatch_desc": "都市ホビー → 同城派送 → 派遣管理：まず一括精算をクリックし、注文完了ポップアップをすべて確認してから大世界へ戻ります。",
     "task_bidking_giveup_label": "即席落札（手抜き版）",
     "task_bidking_giveup_desc": "0 入場料の海貝場に切り替え、マッチング開始後に毎ラウンド放棄します。入札せず、ゲームを終了しません。",
     "task_bidking_giveup_loop_label": "ループ回数",
