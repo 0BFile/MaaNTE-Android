@@ -493,10 +493,9 @@ def patch_interface() -> None:
         )
     # Android cannot decode .ico; the PNG lives next to interface.json.
     text = text.replace('"icon": "logo.ico"', '"icon": "logo.png"')
-    # Android-only City Tycoon auction tasks must be in the import list,
-    # otherwise ProjectLoader never sees their task JSON.
+    # Android-only auction tasks must be in the import list, otherwise
+    # ProjectLoader never sees their task JSON.
     for name in (
-        "resource/tasks/LogisticsDispatch.json",
         "resource/tasks/BidKingGiveUp.json",
         "resource/tasks/BidKingIncome.json",
         "resource/tasks/BidKingHammer.json",
@@ -506,6 +505,13 @@ def patch_interface() -> None:
             if anchor not in text:
                 raise SystemExit(f"WithdrawMoney import anchor not found in {path}")
             text = text.replace(anchor, anchor + f'\n        "{name}",', 1)
+    # Logistics dispatch lives under City Hobbies (都市闲趣).
+    logistics = "resource/tasks/LogisticsDispatch.json"
+    if f'"{logistics}"' not in text:
+        anchor = '"resource/tasks/Fish.json",'
+        if anchor not in text:
+            raise SystemExit(f"Fish import anchor not found in {path}")
+        text = text.replace(anchor, anchor + f'\n        "{logistics}",', 1)
     write(path, text)
 
 
@@ -1570,6 +1576,19 @@ def add_controller_to_tasks(path: Path, text: str, controllers: str) -> str:
     )
 
 
+def patch_old_fish_android_disabled() -> None:
+    """Keep Android controller only on FishNew, not the legacy Fish task."""
+    path = TASKS / "Fish.json"
+    text = read(path)
+    start = text.index('"name": "Fish"')
+    end = text.index('"name": "FishNew"', start)
+    block = text[start:end]
+    if '"Android"' in block:
+        block = re.sub(r'^\s*"Android",\s*$\n?', "", block, flags=re.MULTILINE)
+        text = text[:start] + block + text[end:]
+        write(path, text)
+
+
 def patch_tasks() -> None:
     for path in sorted(TASKS.rglob("*.json")):
         text = read(path)
@@ -1627,6 +1646,7 @@ def main() -> None:
     patch_scroll_actions()
     patch_pinkpaw_story_skip()
     patch_pinkpaw_interact_click()
+    patch_old_fish_android_disabled()
     patch_tasks()
     print("Android port patches applied.")
 
