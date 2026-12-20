@@ -1,5 +1,7 @@
 # 拍卖之王（即刻落槌）实机记录
 
+> 旧「自动拍卖之王」任务（`tasks/BidKing.json` + `pipeline/BidKing/BidKing.json` / `BidKingStatus.json` + 模板图）已移除，玩法统一由即刻落槌系列任务（`BidKingGiveUp` / `BidKingHammer` / `BidKingIncome`）处理。
+
 - 日期：2026-12-09
 - 分辨率：1280×720（MaaNTE 虚拟屏）
 - 录制：`C:\Users\CTZen\AppData\Local\Temp\opencode\bidking_frames`，约 1 帧/秒，`frames.log` 带时间戳

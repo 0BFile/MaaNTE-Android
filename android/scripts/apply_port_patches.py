@@ -61,9 +61,12 @@ ANDROID_DISABLED_TASKS = {
     # Character city-ability recording walks the character UI with desktop
     # templates; the Android layout differs and the task is not usable yet.
     "SyncCharacterAbilityCityAbility.json",
+    # Legacy BidKing (自动拍卖之王) task was removed from the project and its
+    # function is covered by BidKingGiveUp/Hammer/Income. Keep the file name
+    # here so an upstream sync that reintroduces it stays desktop-only.
+    "BidKing.json",
     # Not ported / not verified on Android yet: keep them desktop-only so the
     # Android task page marks them unsupported until each has a touch/OCR port.
-    "BidKing.json",
     "MakeCoffee.json",
     "MakeCoffeeLite.json",
     "MakeTomatoJuice.json",

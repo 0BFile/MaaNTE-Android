@@ -4,7 +4,7 @@
 职责边界：
   - 本动作：按策略名取到策略 → 取得本轮出价额 → 清空输入框 → 逐位点数字 → 回读校验
   - Pipeline：点"确认出价"、处理 >100万 二次确认弹窗、面板残留自愈
-    （见 BidKing.json 的 BidKingConfirmBid 与 BidKingStatus.json）
+    （由即刻落槌任务自己的节点处理）
   - 策略：只负责算出"本轮出多少"，不决定点击顺序、不提交确认（见 strategies/）
 
 Pipeline 参数（custom_action_param）：
@@ -133,7 +133,7 @@ class PlaceBid(CustomAction):
             if target is None or target <= 0:
                 if target is not None:
                     logger.warning(f"⚠️ 策略返回非正数 {target}，按放弃本轮处理")
-                logger.info("🛑 本轮不出价，面板交由 Pipeline 的 BidKingClosePanel 收起")
+                logger.info("🛑 本轮不出价，面板交由 Pipeline 的关闭节点收起")
                 PrintT(context, "bidking.skip_round", strategy_name)
                 return CustomAction.RunResult(success=False)
 
