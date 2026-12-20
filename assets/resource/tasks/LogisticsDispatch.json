@@ -129,26 +129,53 @@
                     "post_delay": 2500,
                     "next": [
                         "LogisticsDispatchOpenManage",
-                        "LogisticsDispatchOpenManageFixed"
+                        "LogisticsDispatchOpenManageFixed",
+                        "LogisticsDispatchSkipNoManage"
                     ],
                     "focus": {
                         "Node.Action.Succeeded": "打开同城派送"
                     }
                 },
                 "LogisticsDispatchOpenManage": {
-                    "desc": "同城派送地图：OCR 派遣管理并点击",
-                    "recognition": "OCR",
-                    "roi": [
-                        60,
-                        605,
-                        270,
-                        65
+                    "desc": "同城派送地图：OCR 派遣管理且按钮高亮可用（没有已派遣订单时按钮为灰色不可点）",
+                    "recognition": "And",
+                    "all_of": [
+                        {
+                            "recognition": "OCR",
+                            "roi": [
+                                60,
+                                605,
+                                270,
+                                65
+                            ],
+                            "expected": [
+                                "派遣管理",
+                                "派遣管理"
+                            ],
+                            "threshold": 0.6
+                        },
+                        {
+                            "recognition": "ColorMatch",
+                            "roi": [
+                                75,
+                                630,
+                                240,
+                                20
+                            ],
+                            "method": 4,
+                            "lower": [
+                                170,
+                                170,
+                                170
+                            ],
+                            "upper": [
+                                255,
+                                255,
+                                255
+                            ],
+                            "count": 500
+                        }
                     ],
-                    "expected": [
-                        "派遣管理",
-                        "派遣管理"
-                    ],
-                    "threshold": 0.6,
                     "action": "Click",
                     "target": [
                         192,
@@ -157,26 +184,53 @@
                     "post_delay": 1800,
                     "next": [
                         "LogisticsDispatchClaimAll",
-                        "LogisticsDispatchClaimAllFixed"
+                        "LogisticsDispatchClaimAllFixed",
+                        "LogisticsDispatchAfterClaim"
                     ],
                     "focus": {
                         "Node.Action.Succeeded": "打开派遣管理"
                     }
                 },
                 "LogisticsDispatchOpenManageFixed": {
-                    "desc": "同城派送地图：OCR 今日派遣确认后固定点打开派遣管理",
-                    "recognition": "OCR",
-                    "roi": [
-                        60,
-                        75,
-                        190,
-                        50
+                    "desc": "同城派送地图：OCR 今日派送且派遣管理按钮可用时固定点打开",
+                    "recognition": "And",
+                    "all_of": [
+                        {
+                            "recognition": "OCR",
+                            "roi": [
+                                60,
+                                75,
+                                190,
+                                50
+                            ],
+                            "expected": [
+                                "今日派送",
+                                "今日派送"
+                            ],
+                            "threshold": 0.6
+                        },
+                        {
+                            "recognition": "ColorMatch",
+                            "roi": [
+                                75,
+                                630,
+                                240,
+                                20
+                            ],
+                            "method": 4,
+                            "lower": [
+                                170,
+                                170,
+                                170
+                            ],
+                            "upper": [
+                                255,
+                                255,
+                                255
+                            ],
+                            "count": 500
+                        }
                     ],
-                    "expected": [
-                        "今日派送",
-                        "今日派送"
-                    ],
-                    "threshold": 0.6,
                     "action": "Click",
                     "target": [
                         192,
@@ -185,8 +239,20 @@
                     "post_delay": 1800,
                     "next": [
                         "LogisticsDispatchClaimAll",
-                        "LogisticsDispatchClaimAllFixed"
+                        "LogisticsDispatchClaimAllFixed",
+                        "LogisticsDispatchAfterClaim"
                     ]
+                },
+                "LogisticsDispatchSkipNoManage": {
+                    "desc": "派遣管理按钮不可用（没有已派遣订单）：跳过并退出",
+                    "recognition": "DirectHit",
+                    "action": "DoNothing",
+                    "next": [
+                        "LogisticsDispatchMapExit"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "没有已派遣订单，跳过派遣管理"
+                    }
                 },
                 "LogisticsDispatchClaimAll": {
                     "desc": "派遣管理：OCR 全部结算（优先一次领取全部已完成派遣）",
