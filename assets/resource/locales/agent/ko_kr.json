@@ -119,5 +119,11 @@
     "bidking.income_open": "[즉시 낙찰] 받으러 가기 클릭",
     "bidking.income_claim": "[즉시 낙찰] 받기 클릭",
     "bidking.income_popup": "[즉시 낙찰] 획득 아이템 팝업 닫기",
-    "bidking.income_done": "[즉시 낙찰] 수익 수령 완료"
+    "bidking.income_done": "[즉시 낙찰] 수익 수령 완료",
+    "logistics.dispatch_scan": "[물류 파견 자동화] 파견 가능한 주문 스캔(%d회차)",
+    "logistics.dispatch_pick": "[물류 파견 자동화] %d성 주문 우선 파견",
+    "logistics.dispatch_done": "[물류 파견 자동화] 파견 성공, 다음 주문 계속",
+    "logistics.dispatch_limit": "[물류 파견 자동화] 동시 파견 한도 도달, 중지",
+    "logistics.dispatch_refresh": "[물류 파견 자동화] 파견 가능한 주문 없음, 새로고침 시도",
+    "logistics.dispatch_finished": "[물류 파견 자동화] 자동 파견 종료(성공 %d건)"
 }

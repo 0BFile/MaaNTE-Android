@@ -190,7 +190,7 @@ cd android/host
 | 领取一咖舍收益（`WithdrawMoney`） | ✅ | 上游 v1.7.1 OCR ROI/延迟修复已合并，Android 保留长按兜底与 `withdraw_money_claim` |
 | 即刻落槌系列（`BidKingGiveUp` / `BidKingIncome` / `BidKingHammer`） | ✅ | 摆烂放弃 / 领取收益 / 自动即刻落槌 |
 | 钓鱼任务（新）（`FishNew`） | ✅ | 小地图视觉寻路 + 星渚码头钓点 + 连续抛竿/控条 |
-| 自动物流派遣（`LogisticsDispatch`） | ✅ | 都市闲趣 → 同城派送 → 派遣管理 → 全部结算；空闲司机自动派单分支待补 |
+| 自动物流派遣（`LogisticsDispatch`） | ✅ | 都市闲趣 → 同城派送 → 全部结算 + 按星数优先自动派司机 + 无任务尝试刷新 + 上限退出；刷新实际点击分支待每日重置回归 |
 | 贝果灌水（`BagelSpamAndroid`） | ✅ | 拍照/保存/发布 + InputText；上游 `BagelSpam` 桌面任务仍仅 `Win32-Front` |
 | 按键测试（`KeyTest`） | ✅ | Android 按键映射自检 |
 | 虚拟副屏 / 后台模式 | ✅ | MaaFwApp VirtualDisplay，1280×720@240dpi |

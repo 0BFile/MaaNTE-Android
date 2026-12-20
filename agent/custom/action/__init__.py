@@ -57,6 +57,7 @@ _MODULES = [
     "MapTeleport.teleport_to_point",
     "Navi.local_route_navigation",
     "Navi.online_map_navigation_action",
+    "LogisticsDispatch.auto_dispatch",
 ]
 
 for _module_name in _MODULES:
@@ -137,5 +138,6 @@ __all__ = [
     "LuckyStarRoundGate",
     "LuckyStarRetryOrFinish",
     "PickWalletRunAll",
+    "LogisticsAutoDispatch",
 ]
 __all__ = [name for name in __all__ if name in globals()]

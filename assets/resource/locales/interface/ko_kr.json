@@ -345,7 +345,7 @@
     "task_new_volleyball_after_match_restart": "재시작",
     "task_new_volleyball_after_match_leave": "종료",
     "task_logistics_dispatch_label": "물류 파견 자동화",
-    "task_logistics_dispatch_desc": "도시 취미 → 동성 배송 → 파견 관리: 일괄 정산을 우선 클릭하고 모든 주문 완료 팝업을 확인한 뒤 대세계로 돌아갑니다.",
+    "task_logistics_dispatch_desc": "도시 취미 → 동성 배송 → 파견 관리: 일괄 정산 후 별이 많은 주문부터 우선 파견하고, 파견 가능한 주문이 없으면 새로고침을 시도한 뒤 대세계로 돌아갑니다.",
     "task_bidking_giveup_label": "즉석 낙찰(대충판)",
     "task_bidking_giveup_desc": "입장료 0인 하이베이 경기장으로 바꾸고, 매칭 후 매 라운드 포기합니다. 입찰하지 않으며 게임을 종료하지 않습니다.",
     "task_bidking_giveup_loop_label": "반복 횟수",

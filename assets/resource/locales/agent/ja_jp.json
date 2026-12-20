@@ -119,5 +119,11 @@
     "bidking.income_open": "[即決落札] 受け取りへをクリック",
     "bidking.income_claim": "[即決落札] 受け取るをクリック",
     "bidking.income_popup": "[即決落札] 獲得アイテムポップアップを閉じる",
-    "bidking.income_done": "[即決落札] 収益を受け取りました"
+    "bidking.income_done": "[即決落札] 収益を受け取りました",
+    "logistics.dispatch_scan": "[物流派遣自動化] 派遣可能な注文をスキャン（%d 回目）",
+    "logistics.dispatch_pick": "[物流派遣自動化] %d つ星の注文を優先して派遣",
+    "logistics.dispatch_done": "[物流派遣自動化] 派遣成功、次の注文へ",
+    "logistics.dispatch_limit": "[物流派遣自動化] 同時派遣の上限に達したため停止",
+    "logistics.dispatch_refresh": "[物流派遣自動化] 派遣可能な注文がないため更新を試行",
+    "logistics.dispatch_finished": "[物流派遣自動化] 自動派遣終了（成功 %d 件）"
 }

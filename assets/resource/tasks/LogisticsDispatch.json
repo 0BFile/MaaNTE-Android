@@ -244,11 +244,11 @@
                     ]
                 },
                 "LogisticsDispatchSkipNoManage": {
-                    "desc": "派遣管理按钮不可用（没有已派遣订单）：跳过并退出",
+                    "desc": "派遣管理按钮不可用（没有已派遣订单）：跳过结算，直接进入自动派遣",
                     "recognition": "DirectHit",
                     "action": "DoNothing",
                     "next": [
-                        "LogisticsDispatchMapExit"
+                        "LogisticsDispatchAutoDispatch"
                     ],
                     "focus": {
                         "Node.Action.Succeeded": "没有已派遣订单，跳过派遣管理"
@@ -341,12 +341,12 @@
                     }
                 },
                 "LogisticsDispatchAfterClaim": {
-                    "desc": "结算后关闭派遣管理并退出派送地图",
+                    "desc": "结算后关闭派遣管理，然后自动派遣司机",
                     "recognition": "DirectHit",
                     "action": "DoNothing",
                     "next": [
                         "LogisticsDispatchCloseManage",
-                        "LogisticsDispatchMapExit"
+                        "LogisticsDispatchAutoDispatch"
                     ]
                 },
                 "LogisticsDispatchCloseManage": {
@@ -372,6 +372,81 @@
                     "next": [
                         "LogisticsDispatchAfterClaim"
                     ]
+                },
+                "LogisticsDispatchAutoDispatch": {
+                    "desc": "按订单星数从高到低自动派遣司机；没有可派遣订单时尝试刷新",
+                    "recognition": "DirectHit",
+                    "action": {
+                        "type": "Custom",
+                        "param": {
+                            "custom_action": "logistics_auto_dispatch"
+                        }
+                    },
+                    "next": [
+                        "LogisticsDispatchMapExit"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "自动派遣司机完成"
+                    }
+                },
+                "LogisticsDispatchRefreshAvailable": {
+                    "desc": "刷新按钮可用检测（按钮高亮背景）",
+                    "recognition": {
+                        "type": "ColorMatch",
+                        "param": {
+                            "roi": [
+                                75,
+                                555,
+                                245,
+                                25
+                            ],
+                            "method": 4,
+                            "lower": [
+                                170,
+                                170,
+                                170
+                            ],
+                            "upper": [
+                                255,
+                                255,
+                                255
+                            ],
+                            "count": 500
+                        }
+                    },
+                    "action": "DoNothing"
+                },
+                "LogisticsDispatchDriverPickerOpen": {
+                    "desc": "司机选择面板 OCR 确认",
+                    "recognition": "OCR",
+                    "roi": [
+                        40,
+                        70,
+                        390,
+                        70
+                    ],
+                    "expected": [
+                        "司机列表",
+                        "司機列表"
+                    ],
+                    "threshold": 0.5,
+                    "action": "DoNothing"
+                },
+                "LogisticsDispatchLimitToast": {
+                    "desc": "同时派遣数量已达上限提示 OCR",
+                    "recognition": "OCR",
+                    "roi": [
+                        350,
+                        335,
+                        580,
+                        50
+                    ],
+                    "expected": [
+                        "同时派遣数量已达上限",
+                        "同時派遣數量已達上限"
+                    ],
+                    "threshold": 0.5,
+                    "action": "DoNothing"
                 },
                 "LogisticsDispatchMapExit": {
                     "desc": "退出同城派送地图/大地图回大世界",

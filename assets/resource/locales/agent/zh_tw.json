@@ -119,5 +119,11 @@
     "bidking.income_open": "[即刻落槌] 點擊前往領取",
     "bidking.income_claim": "[即刻落槌] 點擊領取",
     "bidking.income_popup": "[即刻落槌] 關閉獲得物品彈窗",
-    "bidking.income_done": "[即刻落槌] 收益領取完成"
+    "bidking.income_done": "[即刻落槌] 收益領取完成",
+    "logistics.dispatch_scan": "[自動物流派遣] 掃描可派遣訂單（第 %d 輪）",
+    "logistics.dispatch_pick": "[自動物流派遣] 優先派遣 %d 星訂單",
+    "logistics.dispatch_done": "[自動物流派遣] 派遣成功，繼續下一單",
+    "logistics.dispatch_limit": "[自動物流派遣] 同時派遣數量已達上限，停止派遣",
+    "logistics.dispatch_refresh": "[自動物流派遣] 沒有可派遣訂單，嘗試刷新",
+    "logistics.dispatch_finished": "[自動物流派遣] 自動派遣結束（成功 %d 單）"
 }

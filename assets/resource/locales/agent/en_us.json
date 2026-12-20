@@ -119,5 +119,11 @@
     "bidking.income_open": "[BidKing] Clicking go to claim",
     "bidking.income_claim": "[BidKing] Clicking claim",
     "bidking.income_popup": "[BidKing] Closing reward popup",
-    "bidking.income_done": "[BidKing] Income claimed"
+    "bidking.income_done": "[BidKing] Income claimed",
+    "logistics.dispatch_scan": "[Auto logistics] Scanning dispatchable orders (round %d)",
+    "logistics.dispatch_pick": "[Auto logistics] Dispatching %d-star order first",
+    "logistics.dispatch_done": "[Auto logistics] Dispatched successfully, continuing",
+    "logistics.dispatch_limit": "[Auto logistics] Simultaneous dispatch limit reached, stopping",
+    "logistics.dispatch_refresh": "[Auto logistics] No dispatchable orders, trying refresh",
+    "logistics.dispatch_finished": "[Auto logistics] Dispatch finished (%d succeeded)"
 }
