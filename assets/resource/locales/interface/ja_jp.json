@@ -123,6 +123,7 @@
     "task_fountain_desc": "噴水のチェックイン位置を識別し、チェックインボタンタップしてください。",
     "task_bagel_spam_label": "ベーグル掲示板書き込み",
     "task_bagel_spam_desc": "写真撮影、保存、ベーグル投稿を自動で実行します。フォアグラウンドコントローラーのみ対応。",
+    "task_bagel_spam_android_desc": "写真撮影・保存からベイグルへの投稿まで自動で行います（Android タッチ版）。",
     "task_bagel_spam_option_text_mode_label": "テキストモード",
     "task_bagel_spam_option_text_mode_desc": "投稿文の生成方法を選択",
     "task_bagel_spam_option_text_mode_preset": "プリセットランダム",

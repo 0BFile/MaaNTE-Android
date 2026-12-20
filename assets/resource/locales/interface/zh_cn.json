@@ -100,6 +100,7 @@
     "task_fountain_desc": "识别并点击喷泉打卡按钮。",
     "task_bagel_spam_label": "贝果灌水",
     "task_bagel_spam_desc": "自动完成拍照、保存并发布贝果内容。仅支持前台控制器。",
+    "task_bagel_spam_android_desc": "自动完成拍照、保存并发布贝果内容（Android 触摸版）。",
     "task_bagel_spam_option_text_mode_label": "文本模式",
     "task_bagel_spam_option_text_mode_desc": "选择灌水文本的生成方式",
     "task_bagel_spam_option_text_mode_preset": "预设随机",

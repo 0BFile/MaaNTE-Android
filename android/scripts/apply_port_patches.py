@@ -39,9 +39,10 @@ DESKTOP_ONLY_TASKS = {
 }
 
 # These tasks are built around a real keyboard layout (piano notes, Tetris
-# move/rotate/drop keys, volleyball hotkeys, text-editing Delete).  They stay
-# available on desktop but are not advertised on Android until a calibrated
-# touch/gamepad layout exists.
+# move/rotate/drop keys, volleyball hotkeys, desktop text-editing Delete).
+# They stay available on desktop but are not advertised on Android until a
+# calibrated touch/gamepad layout exists.  Android BagelSpam uses its own
+# BagelSpamAndroid task (no Delete key needed).
 ANDROID_DISABLED_TASKS = {
     "AutoPlay.json",
     "Tetris.json",
@@ -505,13 +506,16 @@ def patch_interface() -> None:
             if anchor not in text:
                 raise SystemExit(f"WithdrawMoney import anchor not found in {path}")
             text = text.replace(anchor, anchor + f'\n        "{name}",', 1)
-    # Logistics dispatch lives under City Hobbies (都市闲趣).
-    logistics = "resource/tasks/LogisticsDispatch.json"
-    if f'"{logistics}"' not in text:
-        anchor = '"resource/tasks/Fish.json",'
-        if anchor not in text:
-            raise SystemExit(f"Fish import anchor not found in {path}")
-        text = text.replace(anchor, anchor + f'\n        "{logistics}",', 1)
+    # Android-only City Hobbies tasks (都市闲趣).
+    for name in (
+        "resource/tasks/LogisticsDispatch.json",
+        "resource/tasks/BagelSpamAndroid.json",
+    ):
+        if f'"{name}"' not in text:
+            anchor = '"resource/tasks/Fish.json",'
+            if anchor not in text:
+                raise SystemExit(f"Fish import anchor not found in {path}")
+            text = text.replace(anchor, anchor + f'\n        "{name}",', 1)
     write(path, text)
 
 

@@ -94,6 +94,7 @@
     "task_fountain_desc": "Identify and click the Nacupeda's Pool Check-in button。",
     "task_bagel_spam_label": "Bagel Forum Flood",
     "task_bagel_spam_desc": "Automatically takes a photo, saves it, and publishes Bagel content. Front controller only.",
+    "task_bagel_spam_android_desc": "Take a photo, save it, and publish Bagel posts automatically (Android touch version).",
     "task_bagel_spam_option_text_mode_label": "Text Mode",
     "task_bagel_spam_option_text_mode_desc": "Choose how to generate forum post text",
     "task_bagel_spam_option_text_mode_preset": "Preset Random",

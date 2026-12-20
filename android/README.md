@@ -196,7 +196,7 @@ cd android/host
 | 排球/新排球/周常排球 | ❌ | 需要排球小游戏的触控按钮布局，当前未在 Android 开放 |
 | 粉爪大劫案（PinkPawHeist） | ❌ | `pinkpaw_core3` 仍用 Win32 SendInput 发鼠标/键盘，按要求 Android 关闭 |
 | 喷泉打卡/小游戏（FountainCheckin） | ❌ | 小游戏/剧情流程未移植，按要求 Android 关闭 |
-| 拍立得/文字发布（BagelSpam） | ❌ | 依赖 Delete 键清空文本输入，当前未在 Android 开放 |
+| 拍立得/文字发布（`BagelSpamAndroid`） | ✅ | 触摸+OCR+InputText；上游 `BagelSpam` 桌面任务仍仅 `Win32-Front`（Android 任务页显示「贝果灌水」） |
 | 音频闪避（SoundTrigger） | ❌ | 依赖 Windows WASAPI loopback（`soundcard`），Android 不提供 |
 | 网络坐标/在线地图导航 | ❌ | 依赖 `pktmon`/`pcap` 抓包，Android 无对应权限与接口 |
 | AutoFScroll | ❌ | 依赖轮询物理 F 键，Android 没有全局键盘状态 |
@@ -213,7 +213,7 @@ cd android/host
 - `assets/resource/base/pipeline/Interface/Scene/Scene.json`：新增启动/登录/账号选择的 OCR 公开节点，并排在旧模板识别和 Esc 兜底之前。
 - `agent/custom/action/Common/click.py`：`click_override` 支持 `android_target`，登录页在 Android 上点屏幕正中央，桌面端仍点 OCR 文字。
 - `assets/interface.json`：新增 `Adb` 类型的 `Android` 控制器。
-- `assets/resource/tasks/*.json`：给可在 Android 运行的任务追加 `Android` 控制器；钢琴/Tetris/排球/BagelSpam 等只保留桌面控制器。
+- `assets/resource/tasks/*.json`：给可在 Android 运行的任务追加 `Android` 控制器；钢琴/Tetris/排球/桌面 `BagelSpam` 等只保留桌面控制器，Android 贝果使用独立 `BagelSpamAndroid.json`（触摸+OCR+InputText）。
 - `assets/resource/tasks/StartGame.json` + `base/pipeline/Common/StartGame.json`：启动游戏任务。
 - `agent/main.py`：Android 跳过 venv 和 pip，直接使用打包运行时。
 - `agent/custom/action/rhythm/feats/play.py`：音游开始时切换四轨触摸模式，结束时恢复世界模式。

@@ -94,6 +94,7 @@
     "task_fountain_desc": "분수 체크인 버튼을 인식하고 클릭합니다.",
     "task_bagel_spam_label": "베이글 게시판 도배",
     "task_bagel_spam_desc": "사진 촬영, 저장, 베이글 게시를 자동으로 수행합니다. 포그라운드 컨트롤러만 지원합니다.",
+    "task_bagel_spam_android_desc": "사진 촬영, 저장, 베이글 게시물 게시를 자동으로 완료합니다(Android 터치 버전).",
     "task_bagel_spam_option_text_mode_label": "텍스트 모드",
     "task_bagel_spam_option_text_mode_desc": "게시글 텍스트 생성 방식 선택",
     "task_bagel_spam_option_text_mode_preset": "프리셋 랜덤",

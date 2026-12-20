@@ -47,7 +47,7 @@
 | `F` | 交互 fallback `(885,389)`；有稳定文字时优先 OCR | ✅ |
 | `Esc` | 菜单 / 关闭 `(1219,44)`；全屏菜单由 `CloseButton` 模板点击 | ✅ |
 | `Alt/Ctrl` | 忽略；Alt+Click 退化为普通点击 | ✅ |
-| `Delete` | 仅 BagelSpam（Android 关闭） | ✅ |
+| `Delete` | 显式忽略；桌面 BagelSpam 仍关闭，Android 使用 `BagelSpamAndroid`（不需要清空文本） | ✅ |
 
 ### 1.1 手机菜单 App 网格（OCR 点击）
 
@@ -136,6 +136,24 @@ Android 系统返回键不可用（只会弹退出游戏），完全不注入 Ba
 | 退出 | 派遣管理 X `(1196,47)`；同城派送/大地图 X `(1203,49)`；大地图以右下 OCR「异象委托」确认 | ROI `[1115,640,150,50]` | ✅ |
 | 空闲司机派单 | 待每日重置/有待派遣订单时补全 | — | ⏳ |
 
+## 4.2 贝果灌水（`BagelSpamAndroid`，都市闲趣组）
+
+上游桌面任务 `BagelSpam` 仍仅保留 `Win32-Front`；Android 使用独立的 `BagelSpamAndroid` 任务（同样显示为「贝果灌水」）。
+
+流程：大世界 `Esc` 打开手机菜单 → 左下相机 `(911,636)` → 拍照（模板匹配）→ 保存（模板匹配）→ OCR「保存成功」→ 关闭预览 X `(1197,55)` → 关闭相机 X `(1188,41)` → 手机菜单点贝果 `(1083,410)` → 贝果主页「发布」`(94,662)` → OCR「今日发布次数: N/5」检查上限 → 点「请选择发布内容」`(270,380)` → 图片选择页点「确认」`(1135,648)`（第一张默认选中）→ 点标题框 `(1060,160)` → InputText 输入标题 → 点正文框 `(1060,400)` → InputText 输入正文 → 点「发布」`(1168,643)` → 等待回主页后循环 → 达到 5/5 或发布次数后 `SceneAnyEnterWorld` 回大世界。
+
+| 步骤 | Android 操作 | 说明 |
+|---|---|---|
+| 相机入口 | 手机菜单左下相机 `(911,636)` | 手机菜单用 `InEscMenu` 识别；相机图标不在大世界 HUD |
+| 拍照 | 模板 `shot_greenmask.png`，命中 `(1117,306)` | 沿用上游 ROI `[1074,268,139,141]` |
+| 保存照片 | 模板 `save_greenmask.png`，命中 `(1189,672)` | 沿用上游 ROI `[1159,616,115,104]`；Android 提示「保存成功」 |
+| 关闭预览/相机 | `(1197,55)` / `(1188,41)` | 保存后仍停在预览页，需要连续关闭两层 |
+| 贝果入口 | 手机菜单贝果图标 `(1083,410)` | 移动端在手机菜单网格里，不在世界 HUD |
+| 发布/图片选择 | 发布 `(94,662)`；图片区 `(270,380)`；确认 `(1135,648)` | Android 图片选择页第一张默认选中，无需上游多选/滚动步骤 |
+| 输入标题/正文 | 点输入框后 `bagel_spam_output_text` → `controller.post_input_text` | 走 Maa InputText（Android 端由宿主 `TextInputDispatcher` 处理，含中文） |
+| 每次打开发布页 | 标题/正文为空，不需要 Delete 清空 | 因此 Android 不使用上游的滑动选中 + `Delete` 流程 |
+| 今日发布次数 | OCR ROI `[701,570,210,80]`，匹配 `今日发布次数[:：] 5/5` | 达到 5/5 后退出任务回大世界 |
+
 ## 5. 粉爪大劫案（任务当前 Android 关闭）
 
 | 场景 | 触摸替代 |
@@ -201,7 +219,7 @@ PinkPawHeist 当前在 Android 关闭；这些映射留给重新启用时使用�
 
 ## 7. 暂不搬运/关闭
 
-`PinkPawHeist`、`FountainCheckin`、`Tetris`、`Volleyball` / `VolleyballWeekly` / `NewVolleyball`、`AutoPlay`、`BagelSpam`、`AutoFScroll`、`AutonomousDrivingDataset`、`OnlineMapNavigation`、`SoundDodge`。
+`PinkPawHeist`、`FountainCheckin`、`Tetris`、`Volleyball` / `VolleyballWeekly` / `NewVolleyball`、`AutoPlay`、`AutoFScroll`、`AutonomousDrivingDataset`、`OnlineMapNavigation`、`SoundDodge`。（`BagelSpam` 桌面任务仍关闭，Android 使用上面的 `BagelSpamAndroid`。）
 
 ## 8. 仍待处理
 
@@ -230,9 +248,9 @@ python android/scripts/audit_touch_inputs.py --strict   # 有未映射键时返�
 当前结论：
 
 - Android 可用任务用到的键已覆盖：`F1~F5`、`B/C/J/M/T`、`Esc`、`Space`、`Shift`、`W/A/S/D`、方向键、`E/Q/R/G`、`F`、`1/2/3`、鼠标左/右键。
-- `Delete`、`Ctrl/Alt`、`4` 在 Android 端显式消费，不注入键盘事件；依赖它们的任务已关闭。
+- `Delete`、`Ctrl/Alt`、`4` 在 Android 端显式消费，不注入键盘事件；桌面 `BagelSpam` 依赖 Delete 仍关闭，Android 用 `BagelSpamAndroid`（每次打开发布页为空，无需 Delete）。
 - `Swipe` / `LongPress` 直接走 Maa 触摸，不需要转换。
 - `Scroll` 统一由 `android_scroll` 转成竖直 swipe（扫描全部 pipeline，新增文件也会覆盖）。
 - `SceneClickBlankToExit` 已从 Esc 改为 `scene_click_blank_to_exit`：Android 点空白 `(300,360)`，桌面仍按 Esc。
 - 共享场景状态新增 OCR 兜底：`InBattlePassMenu`（环期赏令/历练奖赏）、`InScarboroughFairMenu`（斯卡布罗集市）；桌面模板仍然保留。
-- 仍缺少触摸路径的只有已关闭任务：`Tetris`、`Volleyball*`、`PinkPawHeist`、`BagelSpam`、`AutoFScroll`、`FountainCheckin`、`SoundDodge`、`OnlineMapNavigation`。重新开放前必须先补触摸/OCR 层。
+- 仍缺少触摸路径的只有已关闭任务：`Tetris`、`Volleyball*`、`PinkPawHeist`、`AutoFScroll`、`FountainCheckin`、`SoundDodge`、`OnlineMapNavigation`。重新开放前必须先补触摸/OCR 层。

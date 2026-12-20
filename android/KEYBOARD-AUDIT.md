@@ -35,7 +35,7 @@
 | `4` | 角色 4 / 主控 | 移动端只显示 1/2/3；按 4 当前被消费，不切换 |
 | `0` | `PinkPawHeist/tools.json` | 不是真实虚拟键，是 PinkPawHeist 自定义动作占位 |
 | `18/164` | `Alt` | 有意忽略，Alt+Click 退化为普通点击 |
-| `46` | `Delete` | 仅 BagelSpam（Android 已关闭） |
+| `46` | `Delete` | 仅桌面 BagelSpam；Android 使用 `BagelSpamAndroid`（无需 Delete） |
 
 **结论：** 钓鱼和小游戏需要像音游一样的“模式标记”，进入时把 `A/D/E/Q/R/F/Space` 切到对应触控按钮，退出时恢复世界键位。否则这些上游任务在 Android 上会被世界键位抢走。
 
@@ -218,7 +218,7 @@ Windows 在钓鱼准备界面也不能用键盘，全部是鼠标点击，Androi
 - `Tetris`（俄罗斯方块，键盘布局）
 - `Volleyball` / `VolleyballWeekly` / `NewVolleyball`（排球系列，键盘/触控布局）
 - `AutoPlay`（自动钢琴，钢琴键布局）
-- `BagelSpam`（需要 Delete 键）
+- `BagelSpam`（桌面任务需要 Delete 键；Android 已提供独立的 `BagelSpamAndroid`）
 - `AutoFScroll` / `AutonomousDrivingDataset`（物理键盘轮询）
 - `OnlineMapNavigation` / `SoundDodge`（桌面抓包 / WASAPI）
 
