@@ -184,26 +184,24 @@ cd android/host
 
 | 功能 | 状态 | 说明 |
 |---|---|---|
-| 核心日常/钓鱼（新）/咖啡/家具/领奖/音游等触摸+OCR 任务 | ✅ | 走 MaaFramework Android 控制器和触摸映射 |
-| 钓鱼任务（旧 `Fish`） | ❌ | 仅保留桌面端；Android 任务页只显示 `FishNew` |
-| 自动物流派遣（`LogisticsDispatch`） | ✅ | 都市闲趣 → 同城派送 → 派遣管理 → 全部结算，不进物流中心绿色界面 |
+| 启动游戏（`StartGame`） | ✅ | 启动游戏并等待进入大世界；更新/大版本重启提示适配待补 |
+| 领取奖励（`ClaimRewards`） | ✅ | OCR/固定坐标，活动奖励优先点全部领取 |
+| 家具领取（`Furniture`） | ✅ | 一键领取/赋能总览流程 |
+| 领取一咖舍收益（`WithdrawMoney`） | ✅ | 上游 v1.7.1 OCR ROI/延迟修复已合并，Android 保留长按兜底与 `withdraw_money_claim` |
+| 即刻落槌系列（`BidKingGiveUp` / `BidKingIncome` / `BidKingHammer`） | ✅ | 摆烂放弃 / 领取收益 / 自动即刻落槌 |
+| 钓鱼任务（新）（`FishNew`） | ✅ | 小地图视觉寻路 + 星渚码头钓点 + 连续抛竿/控条 |
+| 自动物流派遣（`LogisticsDispatch`） | ✅ | 都市闲趣 → 同城派送 → 派遣管理 → 全部结算；空闲司机自动派单分支待补 |
+| 贝果灌水（`BagelSpamAndroid`） | ✅ | 拍照/保存/发布 + InputText；上游 `BagelSpam` 桌面任务仍仅 `Win32-Front` |
+| 按键测试（`KeyTest`） | ✅ | Android 按键映射自检 |
 | 虚拟副屏 / 后台模式 | ✅ | MaaFwApp VirtualDisplay，1280×720@240dpi |
 | 移动/交互/返回等按键 | ✅ | 移动/交互为触摸；返回点右上角关闭按钮，启动/登录阶段由 OCR 等待 |
 | 启动/登录/账号选择 | ✅ | 纯 OCR 节点，不依赖模板比对；账号弹窗只点「登录」 |
-| 音游四轨 D/F/J/K | ✅ | 按 `rhythm_config.json` 的轨道坐标多指触摸 |
-| 自动钢琴 | ❌ | 需要每个音符对应的钢琴键布局，当前未在 Android 开放 |
-| 俄罗斯方块 | ❌ | 需要 A/D/J/K/空格对应的触控按钮布局，当前未在 Android 开放 |
-| 排球/新排球/周常排球 | ❌ | 需要排球小游戏的触控按钮布局，当前未在 Android 开放 |
-| 粉爪大劫案（PinkPawHeist） | ❌ | `pinkpaw_core3` 仍用 Win32 SendInput 发鼠标/键盘，按要求 Android 关闭 |
-| 喷泉打卡/小游戏（FountainCheckin） | ❌ | 小游戏/剧情流程未移植，按要求 Android 关闭 |
-| 拍立得/文字发布（`BagelSpamAndroid`） | ✅ | 触摸+OCR+InputText；上游 `BagelSpam` 桌面任务仍仅 `Win32-Front`（Android 任务页显示「贝果灌水」） |
-| 音频闪避（SoundTrigger） | ❌ | 依赖 Windows WASAPI loopback（`soundcard`），Android 不提供 |
-| 网络坐标/在线地图导航 | ❌ | 依赖 `pktmon`/`pcap` 抓包，Android 无对应权限与接口 |
-| AutoFScroll | ❌ | 依赖轮询物理 F 键，Android 没有全局键盘状态 |
-| 数据集采集（自动驾驶） | ❌ | 同上，依赖物理键盘轮询 |
+| 音游四轨 D/F/J/K 触摸映射 | 🔧 | 映射保留，但 `Rhythm`（超强音）任务尚未移植，任务页暂标记「不支持该任务」 |
+| 钓鱼任务（旧 `Fish`） | ❌ | 仅保留桌面端；Android 任务页显示「不支持该任务」，只开放 `FishNew` |
+| 未移植 / 不移植任务 | ❌ | 任务页灰显并标注「不支持该任务」：自动做咖啡 / 平民版 / 安魂曲、自动排球系列、泯除方块、抚摸、魔女占卜、自动捡钱包、自动命中幸运星、自动演奏、自动拍卖之王（旧 `BidKing`）、粉爪大劫案、喷泉打卡、音频闪避、在线地图导航、AutoFScroll、数据集采集、实时辅助、角色都市特技记录 |
 | 更新检查 | ⚠️ | PI 的 MirrorChyan rid 是桌面包，Android 包会提示“resource not found”，不影响任务 |
 
-未在 Android 上开放的任务仍保留在项目里（控制器列表中没有 `Android`，因此不会出现在 Android 任务页），桌面版不受影响。
+未在 Android 上开放的任务仍保留在项目里：控制器列表中没有 `Android`，Android「添加任务」页会灰显并标注「不支持该任务」，桌面版不受影响。
 
 ## 源码改动说明
 

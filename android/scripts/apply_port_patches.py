@@ -61,6 +61,17 @@ ANDROID_DISABLED_TASKS = {
     # Character city-ability recording walks the character UI with desktop
     # templates; the Android layout differs and the task is not usable yet.
     "SyncCharacterAbilityCityAbility.json",
+    # Not ported / not verified on Android yet: keep them desktop-only so the
+    # Android task page marks them unsupported until each has a touch/OCR port.
+    "BidKing.json",
+    "MakeCoffee.json",
+    "MakeCoffeeLite.json",
+    "MakeTomatoJuice.json",
+    "PickWallet.json",
+    "PukaLand.json",
+    "Rhythm.json",
+    "Touch.json",
+    "WitchDivination.json",
 }
 
 SCENE_INTERFACE = (
@@ -1565,7 +1576,7 @@ def patch_scroll_actions() -> None:
             write(path, text)
 
 
-ANDROID_TASKS_WITHOUT_CONTROLLER = {"Fish.json", "Rhythm.json", "Touch.json"}
+ANDROID_TASKS_WITHOUT_CONTROLLER = {"Fish.json"}
 
 
 def add_controller_to_tasks(path: Path, text: str, controllers: str) -> str:

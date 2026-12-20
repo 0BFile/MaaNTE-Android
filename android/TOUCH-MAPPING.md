@@ -217,9 +217,11 @@ PinkPawHeist 当前在 Android 关闭；这些映射留给重新启用时使用�
 | 7 | 相机/视角拖拽 |
 | 8-15 | `TouchKeyMap` 的键盘点按 |
 
-## 7. 暂不搬运/关闭
+## 7. 暂不搬运/关闭（任务页统一标注「不支持该任务」）
 
-`PinkPawHeist`、`FountainCheckin`、`Tetris`、`Volleyball` / `VolleyballWeekly` / `NewVolleyball`、`AutoPlay`、`AutoFScroll`、`AutonomousDrivingDataset`、`OnlineMapNavigation`、`SoundDodge`。（`BagelSpam` 桌面任务仍关闭，Android 使用上面的 `BagelSpamAndroid`。）
+以下任务暂未移植或不打算移植，控制器已移除 `Android`，Android「添加任务」页会灰显并显示「不支持该任务」：
+
+`Rhythm`（超强音）、`MakeCoffee` / `MakeCoffeeLite` / `MakeTomatoJuice`（做咖啡系列）、`Touch`（抚摸）、`WitchDivination`（魔女占卜）、`PickWallet`（自动捡钱包）、`PukaLand`（自动命中幸运星）、`BidKing`（旧自动拍卖之王）、`AutoPlay`（自动演奏）、`Tetris`（泯除方块）、`Volleyball` / `VolleyballWeekly` / `NewVolleyball`（排球系列）、`PinkPawHeist`（粉爪大劫案，暂缓）、`FountainCheckin`（喷泉打卡）、`AutoFScroll`、`AutonomousDrivingDataset`、`OnlineMapNavigation`、`SoundDodge`、`RealTime`（实时辅助）、`SyncCharacterAbilityCityAbility`（角色都市特技记录）、旧 `Fish`。（`BagelSpam` 桌面任务仍关闭，Android 使用上面的 `BagelSpamAndroid`。）
 
 ## 8. 仍待处理
 
