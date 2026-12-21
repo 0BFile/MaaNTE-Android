@@ -269,34 +269,39 @@ def _drag_knob_arc(
     start_angle: float,
     target_angle: float,
     *,
-    steps: int = 36,
-    step_delay: float = 0.025,
-    contact: int = 7,
+    step_deg: float = 7.0,
+    swipe_ms: int = 120,
+    pause_sec: float = 0.035,
 ) -> None:
-    """沿表盘圆环画弧线拖动黄色滑块。
+    """沿表盘圆环画弧线拖动黄色滑块（分段短弧 swipe 链）。
 
-    时间系统只接受手指贴着圆环轨道的拖动，起点到终点的直线会离开圆环导致拖不动。
-    这里从滑块当前位置出发，按最短方向沿圆环逐步移动到目标角度再松手。
+    时间系统只接受手指贴着圆环轨道的拖动，起点到终点的直线/一次性长弧都可能失效。
+    这里把弧线拆成每段约 7° 的短 swipe（短弦几乎贴着圆环），每段终点作为下一段起点重新按下，
+    相当于连续多次沿圆环把滑块往前拨，实测最稳定。
     """
     two_pi = 2.0 * math.pi
-    delta = (target_angle - start_angle + math.pi) % two_pi - math.pi
-
-    x0 = ccx + radius * math.cos(start_angle)
-    y0 = ccy + radius * math.sin(start_angle)
+    # 实测表盘只响应顺时针（角度增大、时间向后拨）的圆环拖动：逆时针拖动时目标会停在当前时间。
+    # 所以一律顺时针从当前角度绕到目标角度，必要时多绕一圈。
+    delta = (target_angle - start_angle) % two_pi
+    if delta < math.radians(0.5):
+        delta = 0.0 if delta < math.radians(0.2) else delta + two_pi
+    if delta == 0.0:
+        return
+    step = math.radians(abs(step_deg))
+    count = max(1, int(math.ceil(delta / step)))
     controller = _fresh_controller(context)
-    controller.post_touch_down(int(round(x0)), int(round(y0)), contact).wait()
-    try:
-        time.sleep(0.08)
-        for i in range(1, steps + 1):
-            ang = start_angle + delta * (i / float(steps))
-            px = ccx + radius * math.cos(ang)
-            py = ccy + radius * math.sin(ang)
-            controller.post_touch_move(int(round(px)), int(round(py)), contact).wait()
-            time.sleep(step_delay)
-        # 在终点稍作停留，让游戏把滑块吸附到刻度上
-        time.sleep(0.15)
-    finally:
-        controller.post_touch_up(contact).wait()
+    px = int(round(ccx + radius * math.cos(start_angle)))
+    py = int(round(ccy + radius * math.sin(start_angle)))
+    for i in range(1, count + 1):
+        ang = start_angle + min(delta, i * step)
+        nx = int(round(ccx + radius * math.cos(ang)))
+        ny = int(round(ccy + radius * math.sin(ang)))
+        if nx == px and ny == py:
+            continue
+        controller.post_swipe(px, py, nx, ny, swipe_ms).wait()
+        time.sleep(pause_sec)
+        px, py = nx, ny
+    time.sleep(0.3)
 
 
 def set_time_target(
@@ -338,8 +343,9 @@ def set_time_target(
             radius,
             start_angle,
             target_angle,
-            steps=36 if attempt == 0 else 48,
-            step_delay=0.025 if attempt == 0 else 0.035,
+            step_deg=7.0 if attempt == 0 else 5.0,
+            swipe_ms=120 if attempt == 0 else 150,
+            pause_sec=0.035,
         )
         time.sleep(1.0)
         img = _fresh_image(context)

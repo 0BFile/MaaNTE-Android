@@ -217,10 +217,10 @@ cd android/host
 - `agent/main.py`：Android 跳过 venv 和 pip，直接使用打包运行时。
 - `agent/custom/action/rhythm/feats/play.py`：音游开始时切换四轨触摸模式，结束时恢复世界模式。
 - `agent/custom/action/rhythm/feats/android_prepare.py`：超强音 Android 进入准备（调时间 → 检查当前视角交互提示 → 传送喷泉电话亭 + 等落地定位确认 → 本地寻路到鼓台 → 转镜头找「超强音」提示进入选曲）与退出（`rhythm_exit_android` 关闭选曲界面回大世界）。
-- `agent/custom/action/Common/game_time.py`：手机「时间系统」自动调到安全游玩窗 03:00–11:00 的 08:00（游戏时间约 1 游戏小时/分钟；手机菜单图标模板识别；表盘以 `(639,340)` 为圆心、实测滑块半径沿圆环画弧拖动，直线拖不动；点击确认后等数秒昼夜快进动画结束再读时间/关闭）。
-- `assets/resource/routes/RhythmNavigation.json`：超强音实走路线（22 个点：电话亭 → 出口贴左细路径 → 广场 → 楼梯 → 门口窄门 → 大厅 → 鼓台）。
+- `agent/custom/action/Common/game_time.py`：手机「时间系统」自动调到安全游玩窗 03:00–11:00 的 08:00（游戏时间约 1 游戏小时/分钟；手机菜单图标模板识别；表盘以 `(639,340)` 为圆心、实测滑块半径，**只响应顺时针圆环拖动**，用分段约 7° 的短 swipe 链拨动；点击确认后等数秒昼夜快进动画结束再读时间/关闭）。
+- `assets/resource/routes/RhythmNavigation.json`：超强音实走路线（23 个点：电话亭 → 出口贴左细路径 → 广场 → 楼梯 → 门口窄门 → 大厅途径点4 → 鼓台）。
 - `agent/custom/action/Navi/map_locator.py`：Android 邻域搜索半径收紧到 96、局部阈值 0.70，避免小地图被覆盖物干扰时跳到远处相似街区。
-- `agent/custom/action/Navi/waypoint_navigator.py`：Android 单次最大转角 35°→22°；新增 `skip_initial_turn`（传送落地首帧不按不可靠朝向读数转向）与 `stuck_jump_enabled`（超强音寻路关闭卡住跳跃，避免爬墙翻出路线）。
+- `agent/custom/action/Navi/waypoint_navigator.py`：新增 `skip_initial_turn`（传送落地首帧不按不可靠朝向读数转向）与 `stuck_jump_enabled`（超强音寻路关闭卡住跳跃，避免爬墙翻出路线）。
 - `agent/custom/action/rhythm/feats/repeat_decision.py`：活力消耗 OCR 合并全部文本块；Android 连续演奏经 `RhythmReenter` 重新点击鼓台入口。
 - `assets/resource/base/pipeline/Rhythm/Rhythm.json`：新增 `RhythmReenter` / `RhythmExit` / `RhythmFail`；失败路径经 `rhythm_fail_android` 返回失败，App 正确显示任务失败。
 - `assets/resource/base/image/Common/Button/TimeSystemApp.png`：手机菜单「时间系统」图标模板。

@@ -142,9 +142,7 @@ class WaypointNavigator:
         self.frame_interval = max(0.05, float(frame_interval))
         # 安卓触摸拖拽实测约 0.26°/px（≈3.8 px/°），桌面鼠标为 10 px/°。
         self.turn_pixels_per_degree = 3.8 if sys.platform == "android" else 10.0
-        # Android 视觉模式朝向反馈有延迟，单次大角度拖拽容易转过头/绕圈：
-        # 改用较小单次转角多帧累计；桌面端保持 35。
-        self.max_turn_degrees = 22.0 if sys.platform == "android" else 35.0
+        self.max_turn_degrees = 35.0
         self.resume_forward_degrees = 25.0
 
         self.align_threshold = 4.0
