@@ -44,6 +44,8 @@ class RouteRunner:
         self._current_point: Waypoint | None = None
         self._moving_target: tuple[int, Waypoint] | None = None
         self._lock = threading.Lock()
+        # 仅在末段（最后 3 个路径点）卡住时允许跳跃脱困（用于上台阶等矮障碍）。
+        self.stuck_jump_at_end = False
 
     def configure(
         self,
@@ -146,6 +148,11 @@ class RouteRunner:
                 self.navigator.set_jump_enabled(jump_on)
             else:
                 self.navigator.set_jump_enabled(False)
+
+            if self.stuck_jump_at_end and self.navigator is not None:
+                self.navigator.stuck_jump_enabled = (
+                    current_index >= len(waypoints) - 3
+                )
 
             target = waypoints[current_index]
             with self._lock:

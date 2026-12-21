@@ -211,10 +211,18 @@ class LocalRouteNavigation:
         route_name: str = "",
         segment_index: int = 1,
         jump_when_stuck: bool = False,
+        stuck_jump_at_end: bool = False,
     ) -> bool:
-        """执行路线段。jump_when_stuck 允许在坐标定位确认近距离卡住时补跳一次。"""
+        """执行路线段。
+
+        jump_when_stuck 允许在坐标定位确认近距离卡住时补跳一次；
+        stuck_jump_at_end 仅在最后 3 个路径点卡住时允许跳跃脱困（Android 视觉
+        模式没有 camera_heading，用于上台阶等矮障碍）。
+        """
         if self._closed:
             raise RuntimeError("local route navigation is closed")
+
+        self.runner.stuck_jump_at_end = bool(stuck_jump_at_end)
 
         segment_started_at = time.time()
         self.runner.start()

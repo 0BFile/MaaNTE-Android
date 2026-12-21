@@ -300,11 +300,25 @@ def _navigate_to_livehouse(context: Context) -> bool:
                 # 传送落地后的初始朝向读数不可靠：跳过第一次相机转向直接按当前朝向迈步，
                 # 朝向反馈会在下一帧自动纠偏，避免一上来就转向撞到电话亭/墙角。
                 impl.skip_initial_turn = True
-                # 卡住时不跳跃：部分场景跳跃会让角色扒上墙/翻出路线，反而彻底迷路
+                # 卡住时不跳跃：部分场景跳跃会让角色扒上墙/翻出路线，反而彻底迷路；
+                # 仅末段（最后 3 个路径点，LiveHouse 台阶/鼓台附近）允许卡住时跳跃上台阶。
                 impl.stuck_jump_enabled = False
-            return bool(
-                navigator.run_route(route_name=NAV_ROUTE_NAME, segment_index=1)
+            ok = navigator.run_route(
+                route_name=NAV_ROUTE_NAME,
+                segment_index=1,
+                stuck_jump_at_end=True,
             )
+            if not ok and not context.tasker.stopping:
+                logger.warning(
+                    "rhythm: route timed out, retrying from nearest waypoint with end jump"
+                )
+                time.sleep(0.5)
+                ok = navigator.run_route(
+                    route_name=NAV_ROUTE_NAME,
+                    segment_index=1,
+                    stuck_jump_at_end=True,
+                )
+            return bool(ok)
     except Exception:
         logger.exception("rhythm navigation failed")
         return False
