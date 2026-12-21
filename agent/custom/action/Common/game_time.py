@@ -242,19 +242,27 @@ def ensure_time_screen(context: Context) -> bool:
 
 
 def close_time_system(context: Context) -> None:
-    for _ in range(5):
+    for step in range(5):
         if context.tasker.stopping:
             return
         img = _fresh_image(context)
-        if is_time_screen(context, img):
+        on_time = is_time_screen(context, img)
+        on_phone = False if on_time else is_phone_menu(context, img)
+        logger.info(
+            "adjust_game_time: close step=%d time_screen=%s phone_menu=%s",
+            step + 1,
+            on_time,
+            on_phone,
+        )
+        if on_time:
             _tap(context, *TIME_CLOSE_X)
-            time.sleep(1.5)
+            time.sleep(1.6)
             continue
-        if is_phone_menu(context, img):
+        if on_phone:
             _tap(context, *PHONE_OUTSIDE)
-            time.sleep(1.5)
+            time.sleep(1.6)
             continue
-        # 既不是时间系统也不是手机菜单（可能正处于关闭动画中），稍等再确认一次
+        # 既不是时间系统也不是手机菜单：已回到大世界
         return
     logger.warning("adjust_game_time: failed to close time system cleanly")
 
