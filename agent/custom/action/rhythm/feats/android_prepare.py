@@ -1,0 +1,420 @@
+"""超强音 Android 进入准备与退出。
+
+进入流程（rhythm_prepare_android）：
+1. 已处于选曲界面 → 直接成功。
+2. 打开手机「时间系统」把游戏时间调整到 LiveHouse 可游玩时段（03:00-15:00）。
+3. 在当前视角寻找鼓台交互入口「超强音」，找到后点击进入选曲。
+4. 不在鼓台附近时：通过地图传送（喷泉 / ReroRero 电话亭）到 LiveHouse 附近，
+   沿实际走通的路线（电话亭广场 -> 楼梯 -> LiveHouse 门口窄门 -> 大厅 -> 鼓台）
+   寻路到鼓台，再转动镜头找到交互入口并进入。
+
+退出（rhythm_exit_android）：演奏结束后若仍在选曲界面，点右上角 X 回到大世界。
+
+注意：MaaFramework 每次访问 tasker.controller 都会替换原生代理，controller 必须在
+每次使用前即时获取；长时间持有旧 controller 再调用会触发 SIGSEGV。
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import sys
+import time
+from pathlib import Path
+
+from maa.agent.agent_server import AgentServer
+from maa.custom_action import CustomAction
+from maa.context import Context
+from maa.pipeline import JOCR, JRecognitionType
+
+from utils.logger import logger
+from utils.maafocus import PrintT
+
+from ...Common.game_time import ensure_playable_time
+from ...Common.utils import click_rect, get_image, look_relative, match_template_in_region
+from ...MapTeleport.teleport_to_point import run_map_teleport_flow
+from ...Navi.coordinate_position import raw_coordinate_to_map
+from ...Navi.local_route_navigation import LocalRouteNavigation, resolve_route_json_path
+from ...Navi.map_locator import MapLocator
+
+PROMPT_ROI = [730, 345, 330, 95]
+PROMPT_EXPECTED = ["超强音", "超強音"]
+
+TELEPORT_POINT_ID = "fountain"
+NAV_ROUTE_FILE = "RhythmNavigation.json"
+NAV_ROUTE_NAME = "超强音"
+# 3.5px：单帧位移约 3~5px，容差小于它会在目标格点周围绕圈；鼓台距离差一点时改用
+# 到达后的「向前小步补进 + 重试提示」处理
+NAV_TOLERANCE = 3.5
+NAV_MAX_DURATION = 35.0
+# 到达后向鼓台方向补进的小步（秒）
+NUDGE_FORWARD_HOLD = 0.18
+NUDGE_FORWARD_TIMES = 3
+# 传送落地后确认定位点与路线起点一致的最大允许距离（大地图像素）
+TELEPORT_START_MAX_DIST = 35.0
+TELEPORT_READY_TIMEOUT = 45.0
+
+# 世界 HUD 左下角聊天按钮（与 MapLocator 的 Android BUTTON_ROI 一致）
+HUD_CHAT_ROI = (30, 640, 50, 60)
+# 镜头水平扫动：拖动 120px ≈ 31.6°，12 次足够转满一圈（步幅小避免漏掉较窄的交互朝向）
+SCAN_DRAG_PX = 120
+SCAN_STEPS = 12
+SONG_SELECT_CLOSE_X = (1197, 47)
+
+
+def _fresh_controller(context: Context):
+    return context.tasker.controller
+
+
+def _fresh_image(context: Context):
+    return get_image(_fresh_controller(context))
+
+
+def _tap(context: Context, x: float, y: float) -> None:
+    click_rect(
+        _fresh_controller(context),
+        [int(round(x)) - 1, int(round(y)) - 1, 2, 2],
+        0.005,
+    )
+
+
+def _box_xywh(box):
+    if box is None:
+        return None
+    if isinstance(box, (list, tuple)) and len(box) >= 4:
+        return [int(box[0]), int(box[1]), int(box[2]), int(box[3])]
+    if all(hasattr(box, k) for k in ("x", "y", "w", "h")):
+        return [int(box.x), int(box.y), int(box.w), int(box.h)]
+    return None
+
+
+def _prompt_box(context: Context, img):
+    if img is None or img.size == 0:
+        return None
+    try:
+        detail = context.run_recognition_direct(
+            JRecognitionType.OCR,
+            JOCR(roi=PROMPT_ROI, expected=PROMPT_EXPECTED, threshold=0.45),
+            img,
+        )
+    except Exception as exc:
+        logger.debug("rhythm prompt OCR failed: %s", exc)
+        return None
+    if detail is None or not detail.hit or detail.best_result is None:
+        return None
+    return _box_xywh(getattr(detail.best_result, "box", None))
+
+
+def _is_song_select(context: Context) -> bool:
+    img = _fresh_image(context)
+    res = context.run_recognition("RhythmSceneOnSongSelect", img)
+    return bool(res and res.hit)
+
+
+def _wait_song_select(context: Context, timeout: float = 15.0) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if context.tasker.stopping:
+            return False
+        if _is_song_select(context):
+            return True
+        time.sleep(0.4)
+    return False
+
+
+def _try_enter_prompt(context: Context) -> bool:
+    img = _fresh_image(context)
+    box = _prompt_box(context, img)
+    if box is None:
+        return False
+    PrintT(context, "rhythm.android_enter_prompt")
+    click_rect(_fresh_controller(context), box, 0.005)
+    time.sleep(0.6)
+    return _wait_song_select(context, 15.0)
+
+
+def _nudge_forward(context: Context, hold: float = NUDGE_FORWARD_HOLD) -> None:
+    """沿当前镜头方向向前迈一小步（W 触摸摇杆），用于从到达点补进到鼓台交互范围。"""
+    controller = _fresh_controller(context)
+    controller.post_key_down(87).wait()
+    try:
+        time.sleep(hold)
+    finally:
+        controller.post_key_up(87).wait()
+
+
+def _scan_for_prompt(context: Context) -> bool:
+    """水平转一圈寻找鼓台交互入口（调用前应先检查当前视角）。"""
+    PrintT(context, "rhythm.android_search_prompt")
+    for _ in range(SCAN_STEPS):
+        if context.tasker.stopping:
+            return False
+        look_relative(
+            _fresh_controller(context),
+            SCAN_DRAG_PX,
+            0,
+            steps=10,
+            duration=0.22,
+            contact=7,
+        )
+        time.sleep(0.45)
+        if _try_enter_prompt(context):
+            return True
+    return False
+
+
+def _is_world_hud(context: Context) -> bool:
+    img = _fresh_image(context)
+    if img is None or img.size == 0:
+        return False
+    try:
+        assets = MapLocator.shared_assets()
+        found, _prob, _x, _y = match_template_in_region(
+            img,
+            HUD_CHAT_ROI,
+            assets["chat_template"],
+            min_similarity=0.2,
+            green_mask=True,
+        )
+        return bool(found)
+    except Exception as exc:
+        logger.debug("rhythm world HUD check failed: %s", exc)
+        return False
+
+
+def _ensure_world_view(context: Context) -> None:
+    """尽量从地图/其它全屏界面退回大世界（手机菜单/时间系统留给时间流程处理）。"""
+    if _is_world_hud(context):
+        return
+    for _ in range(2):
+        if context.tasker.stopping:
+            return
+        _tap(context, 1219, 44)
+        time.sleep(1.0)
+        if _is_world_hud(context):
+            return
+
+
+def _route_start_map_point():
+    """读取路线第一点的地图坐标，用于确认传送落地后的初始定位是否正确。"""
+    try:
+        route_path = resolve_route_json_path(NAV_ROUTE_FILE)
+        data = json.loads(Path(route_path).read_text(encoding="utf-8"))
+        routes = data.get("routes") or []
+        route = None
+        for item in routes:
+            if isinstance(item, dict) and NAV_ROUTE_NAME in (
+                str(item.get("name", "")),
+                str(item.get("id", "")),
+            ):
+                route = item
+                break
+        if route is None and routes:
+            route = routes[0]
+        segments = (route or {}).get("segments") or []
+        points = (segments[0] if segments else route or {}).get("points") or []
+        first = points[0]
+        if "x" in first and "y" in first:
+            return raw_coordinate_to_map(float(first["x"]), float(first["y"]))
+        if "pixelX" in first and "pixelY" in first:
+            return int(round(first["pixelX"])), int(round(first["pixelY"]))
+    except Exception:
+        logger.exception("rhythm: failed to read route start point")
+    return None
+
+
+def _wait_teleport_arrival(context: Context, expected_xy, timeout: float = TELEPORT_READY_TIMEOUT) -> bool:
+    """等待传送加载完成，并确认定位点已落在路线起点附近。
+
+    传送后游戏有加载画面和淡入过程；淡入时 HUD 可能先出现而小地图尚未恢复，
+    此时 NCC 全局匹配可能落到远处相似的暗色街区，导致寻路一开始就朝错误方向跑。
+    这里先持续定位，连续两次匹配到路线起点附近后才开始正式寻路。
+    """
+    if expected_xy is None:
+        return True
+    deadline = time.monotonic() + timeout
+    locator = MapLocator(debug=False)
+    confirmed = 0
+    try:
+        while time.monotonic() < deadline:
+            if context.tasker.stopping:
+                return False
+            img = _fresh_image(context)
+            if img is None or img.size == 0:
+                time.sleep(0.3)
+                continue
+            res = locator.locate(img)
+            if res.found and res.point is not None:
+                dist = math.hypot(
+                    res.point[0] - expected_xy[0], res.point[1] - expected_xy[1]
+                )
+                logger.info(
+                    "rhythm: teleport arrival locate point=%s score=%.3f dist=%.1f mode=%s",
+                    res.point,
+                    res.score,
+                    dist,
+                    res.mode,
+                )
+                if dist <= TELEPORT_START_MAX_DIST:
+                    confirmed += 1
+                    if confirmed >= 2:
+                        return True
+                else:
+                    # 位置不对（多为淡入残帧误匹配），清掉历史位置，下一帧重新全局定位
+                    confirmed = 0
+                    locator.last_center = None
+                    locator.smoothed_center = None
+            else:
+                confirmed = 0
+            time.sleep(0.35)
+    finally:
+        locator.close()
+    logger.warning("rhythm: teleport arrival not confirmed within %.0fs", timeout)
+    return False
+
+
+def _navigate_to_livehouse(context: Context) -> bool:
+    try:
+        PrintT(context, "rhythm.android_nav_start")
+        ok = run_map_teleport_flow(context, TELEPORT_POINT_ID)
+        if not ok:
+            logger.warning("rhythm: map teleport to %s failed", TELEPORT_POINT_ID)
+            return False
+        expected = _route_start_map_point()
+        if not _wait_teleport_arrival(context, expected):
+            return False
+        time.sleep(0.5)
+        with LocalRouteNavigation(
+            context,
+            NAV_ROUTE_FILE,
+            tolerance=NAV_TOLERANCE,
+            angle_backend="auto",
+            position_backend="map",
+            frame_interval=0.1,
+            max_duration=NAV_MAX_DURATION,
+            periodic_jump=False,
+        ) as navigator:
+            navigator.runner.start()
+            impl = navigator.runner.navigator
+            if impl is not None:
+                # 传送落地后的初始朝向读数不可靠：跳过第一次相机转向直接按当前朝向迈步，
+                # 朝向反馈会在下一帧自动纠偏，避免一上来就转向撞到电话亭/墙角。
+                impl.skip_initial_turn = True
+                # 卡住时不跳跃：部分场景跳跃会让角色扒上墙/翻出路线，反而彻底迷路
+                impl.stuck_jump_enabled = False
+            return bool(
+                navigator.run_route(route_name=NAV_ROUTE_NAME, segment_index=1)
+            )
+    except Exception:
+        logger.exception("rhythm navigation failed")
+        return False
+
+
+@AgentServer.custom_action("rhythm_prepare_android")
+class RhythmPrepareAndroid(CustomAction):
+    def run(self, context: Context, argv: CustomAction.RunArg) -> CustomAction.RunResult:
+        if sys.platform != "android":
+            # 桌面端保持上游行为：假设玩家已经在歌曲选择界面
+            return CustomAction.RunResult(success=True)
+
+        if _is_song_select(context):
+            return CustomAction.RunResult(success=True)
+
+        reenter = False
+        raw_params = getattr(argv, "custom_action_param", None)
+        if raw_params:
+            try:
+                params = (
+                    raw_params
+                    if isinstance(raw_params, dict)
+                    else json.loads(raw_params)
+                )
+                reenter = bool(params.get("reenter", False))
+            except Exception:
+                reenter = False
+
+        if reenter:
+            PrintT(context, "rhythm.android_reenter")
+            if _try_enter_prompt(context):
+                PrintT(context, "rhythm.android_enter_done")
+                return CustomAction.RunResult(success=True)
+            # 兜底：按完整流程重新调时间 / 寻路
+
+        _ensure_world_view(context)
+
+        # 1) 自动调整游戏时间到 LiveHouse 可游玩时段（03:00-15:00）
+        if not ensure_playable_time(context):
+            PrintT(context, "rhythm.android_time_failed")
+
+        # 2) 只检查当前视角一次：能看到交互入口就直接进；看不到就传送+寻路，不原地转圈
+        if _try_enter_prompt(context):
+            PrintT(context, "rhythm.android_enter_done")
+            return CustomAction.RunResult(success=True)
+
+        # 3) 传送到 LiveHouse 附近并沿实走路线寻路到鼓台
+        PrintT(context, "rhythm.android_teleport")
+        if _navigate_to_livehouse(context):
+            PrintT(context, "rhythm.android_nav_done")
+        else:
+            PrintT(context, "rhythm.android_nav_failed")
+
+        # 4) 到达鼓台后寻找交互入口：先看当前视角；没看到就朝当前面向小步补进再试
+        #    （寻路容差 3.5px 时可能停在鼓台交互范围边缘），最后再转镜头找一圈
+        if _try_enter_prompt(context):
+            PrintT(context, "rhythm.android_enter_done")
+            return CustomAction.RunResult(success=True)
+        for _ in range(NUDGE_FORWARD_TIMES):
+            if context.tasker.stopping:
+                break
+            _nudge_forward(context)
+            time.sleep(0.35)
+            if _try_enter_prompt(context):
+                PrintT(context, "rhythm.android_enter_done")
+                return CustomAction.RunResult(success=True)
+        if _scan_for_prompt(context):
+            PrintT(context, "rhythm.android_enter_done")
+            return CustomAction.RunResult(success=True)
+
+        PrintT(context, "rhythm.android_enter_failed")
+        return CustomAction.RunResult(success=False)
+
+
+@AgentServer.custom_action("rhythm_exit_android")
+class RhythmExitAndroid(CustomAction):
+    """演奏结束后若仍在歌曲选择界面，点右上角 X 退回大世界。桌面端不做任何事。"""
+
+    def run(self, context: Context, _argv: CustomAction.RunArg) -> CustomAction.RunResult:
+        if sys.platform != "android":
+            return CustomAction.RunResult(success=True)
+        for _ in range(3):
+            if context.tasker.stopping:
+                break
+            if not _is_song_select(context):
+                break
+            _tap(context, *SONG_SELECT_CLOSE_X)
+            time.sleep(1.5)
+        return CustomAction.RunResult(success=True)
+
+
+@AgentServer.custom_action("rhythm_fail_android")
+class RhythmFailAndroid(CustomAction):
+    """超强音失败收尾：尽量关闭残留的选曲界面，并返回失败让 App 上报任务失败。
+
+    MaaFramework 里动作失败后若 on_error 指向一个成功的节点（例如 RhythmExit），
+    error_handling 会被清除、任务最终会被算作「完成」。失败路径必须落在一个
+    返回 success=False 且没有后续 on_error 的节点上，任务状态才会是 Failed。
+    """
+
+    def run(self, context: Context, _argv: CustomAction.RunArg) -> CustomAction.RunResult:
+        if sys.platform == "android":
+            try:
+                for _ in range(2):
+                    if context.tasker.stopping:
+                        break
+                    if not _is_song_select(context):
+                        break
+                    _tap(context, *SONG_SELECT_CLOSE_X)
+                    time.sleep(1.2)
+            except Exception:
+                logger.exception("rhythm: fail cleanup failed")
+        return CustomAction.RunResult(success=False)

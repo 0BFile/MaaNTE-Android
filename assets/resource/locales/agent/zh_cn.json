@@ -123,5 +123,18 @@
     "logistics.dispatch_done": "[自动物流派遣] 派遣成功，继续下一单",
     "logistics.dispatch_limit": "[自动物流派遣] 同时派遣数量已达上限，停止派遣",
     "logistics.dispatch_refresh": "[自动物流派遣] 没有可派遣订单，尝试刷新",
-    "logistics.dispatch_finished": "[自动物流派遣] 自动派遣结束（成功 %d 单）"
+    "logistics.dispatch_finished": "[自动物流派遣] 自动派遣结束（成功 %d 单）",
+    "rhythm.android_adjust_time": "[超强音] 当前时间接近打烊或不在营业时间（03:00-15:00），自动调整时间到 %d:00",
+    "rhythm.android_time_already": "[超强音] 当前时间 %02d:%02d 已可游玩",
+    "rhythm.android_time_done": "[超强音] 时间调整完成",
+    "rhythm.android_enter_prompt": "[超强音] 检测到鼓台交互入口，进入歌曲选择",
+    "rhythm.android_enter_done": "[超强音] 已进入歌曲选择界面",
+    "rhythm.android_search_prompt": "[超强音] 转动镜头寻找鼓台交互入口",
+    "rhythm.android_enter_failed": "[超强音] 未找到鼓台交互入口",
+    "rhythm.android_time_failed": "[超强音] 自动调整时间失败，继续尝试寻找鼓台入口",
+    "rhythm.android_reenter": "[超强音] 重新进入超强音选曲",
+    "rhythm.android_teleport": "[超强音] 附近未找到鼓台入口，传送前往 LiveHouse 并寻路",
+    "rhythm.android_nav_start": "[超强音] 传送到喷泉传送点，开始寻路到 LiveHouse 鼓台",
+    "rhythm.android_nav_done": "[超强音] 已到达 LiveHouse 鼓台附近",
+    "rhythm.android_nav_failed": "[超强音] 寻路未到达目标位置，尝试直接寻找鼓台入口"
 }

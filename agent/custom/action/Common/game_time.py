@@ -1,0 +1,459 @@
+"""Android 游戏内时间调整工具。
+
+界面：手机菜单 -> 时间系统。时间系统是 24 小时制圆盘：顶部 12:00，右侧 18:00，
+底部 0:00，左侧 6:00；圆心约 (639, 340)，滑块轨道半径约 161px。
+当前时间用白色圆点表示，目标时间用黄色圆点 / 粉色弧线表示，调整后点右下角「确认」。
+
+重要经验：
+- 只能沿圆环轨迹拖动滑块（手指必须贴着轨道），直线拖动或偏离轨道会拖不动；
+- 点击「确认」后游戏会播放数秒昼夜快进动画（标题栏/底栏隐藏），要等动画结束再读时间并关闭；
+- MaaFramework 的 tasker.controller 代理在每次访问后会被替换，任何 controller 都必须在
+  使用前即时获取并只在一次连续调用内使用，跨函数持有旧 controller 会崩溃（SIGSEGV）。
+"""
+
+from __future__ import annotations
+
+import math
+import re
+import sys
+import time
+
+import cv2
+import numpy as np
+
+from maa.agent.agent_server import AgentServer
+from maa.custom_action import CustomAction
+from maa.context import Context
+from maa.pipeline import JOCR, JRecognitionType
+
+from utils.logger import logger
+from utils.maafocus import PrintT
+
+from .utils import click_rect, get_image, load_params
+from ..Navi.resource_paths import resource_base_path
+
+# 时间系统界面中央的「当前时间 > 目标时间」文本
+TIME_ROI = [560, 310, 160, 60]
+# 左上角「时间系统」标题
+TIME_SCREEN_ROI = [45, 20, 240, 60]
+# 手机菜单里「时间系统」图标和文字所在的小块区域（OCR 兜底）
+PHONE_TIME_APP_ROI = [1115, 375, 105, 95]
+# 手机菜单里「时间系统」应用图标模板
+PHONE_APP_TEMPLATE = "image/Common/Button/TimeSystemApp.png"
+PHONE_APP_SEARCH_ROI = (1040, 340, 240, 200)
+# 右下角「确认」按钮
+CONFIRM_ROI = [960, 635, 300, 80]
+PHONE_ICON = (1219, 44)
+TIME_APP_ICON = (1164, 409)
+TIME_CLOSE_X = (1196, 47)
+PHONE_OUTSIDE = (300, 360)
+# 表盘圆心/默认半径（实测 1280x720：圆心 y=340，滑块轨道半径约 161.5px）
+DIAL_CENTER = (639, 340)
+DIAL_DEFAULT_RADIUS = 161.5
+PLAYABLE_START_HOUR = 3
+# 游戏内时间流速约 1 游戏小时/分钟，寻路到鼓台约需 2 分钟；开始时间晚于 11:00 时
+# 到达时可能已过 15:00 打烊，因此安全窗口取 03:00-11:00，默认调到 08:00
+PLAYABLE_END_HOUR = 11
+TARGET_HOUR = 8
+
+_phone_app_template_cache = None
+
+
+def _load_phone_app_template():
+    global _phone_app_template_cache
+    if _phone_app_template_cache is None:
+        path = resource_base_path() / PHONE_APP_TEMPLATE
+        _phone_app_template_cache = cv2.imread(str(path), cv2.IMREAD_COLOR)
+        if _phone_app_template_cache is None:
+            logger.warning("adjust_game_time: template not found: %s", path)
+    return _phone_app_template_cache
+
+
+def _fresh_controller(context: Context):
+    """即时获取 controller 代理：Maa Agent 每次访问都会替换原生代理，不能长期缓存。"""
+    return context.tasker.controller
+
+
+def _fresh_image(context: Context):
+    return get_image(_fresh_controller(context))
+
+
+def _tap(context: Context, x: int, y: int) -> None:
+    click_rect(_fresh_controller(context), [int(x) - 1, int(y) - 1, 2, 2], 0.005)
+
+
+def _ocr_detail(context: Context, img, roi, expected=None, threshold=0.4):
+    if img is None or img.size == 0:
+        return None
+    try:
+        kwargs = {"roi": [int(v) for v in roi]}
+        if expected:
+            kwargs["expected"] = expected
+            kwargs["threshold"] = threshold
+        detail = context.run_recognition_direct(
+            JRecognitionType.OCR, JOCR(**kwargs), img
+        )
+    except Exception as exc:
+        logger.debug("time OCR failed: %s", exc)
+        return None
+    if detail is None or not detail.hit or detail.best_result is None:
+        return None
+    return detail.best_result
+
+
+def _ocr_text(context: Context, img, roi) -> str:
+    best = _ocr_detail(context, img, roi)
+    if best is None:
+        return ""
+    return getattr(best, "text", "") or ""
+
+
+def _box_xywh(box):
+    if box is None:
+        return None
+    if isinstance(box, (list, tuple)) and len(box) >= 4:
+        return [int(box[0]), int(box[1]), int(box[2]), int(box[3])]
+    if all(hasattr(box, k) for k in ("x", "y", "w", "h")):
+        return [int(box.x), int(box.y), int(box.w), int(box.h)]
+    return None
+
+
+def read_game_time(context: Context, img):
+    best = _ocr_detail(context, img, TIME_ROI)
+    if best is None:
+        return None
+    text = getattr(best, "text", "") or ""
+    m = re.search(r"(\d{1,2})\s*[:：]\s*(\d{2})", text)
+    if not m:
+        return None
+    hour = int(m.group(1))
+    minute = int(m.group(2))
+    if 0 <= hour <= 24 and 0 <= minute <= 59:
+        return hour % 24, minute
+    return None
+
+
+def is_time_screen(context: Context, img) -> bool:
+    return (
+        _ocr_detail(
+            context,
+            img,
+            TIME_SCREEN_ROI,
+            expected=["时间系统", "時間系統", "Time System"],
+            threshold=0.45,
+        )
+        is not None
+    )
+
+
+def is_phone_menu(context: Context, img) -> bool:
+    if img is None or img.size == 0:
+        return False
+    if (
+        _ocr_detail(
+            context,
+            img,
+            PHONE_TIME_APP_ROI,
+            expected=["时间系统", "時間系統", "Time System"],
+            threshold=0.35,
+        )
+        is not None
+    ):
+        return True
+    template = _load_phone_app_template()
+    if template is None:
+        return False
+    x, y, w, h = PHONE_APP_SEARCH_ROI
+    H, W = img.shape[:2]
+    x1 = min(W, x + w)
+    y1 = min(H, y + h)
+    if x1 - x < template.shape[1] or y1 - y < template.shape[0]:
+        return False
+    try:
+        res = cv2.matchTemplate(
+            img[y:y1, x:x1], template, cv2.TM_CCOEFF_NORMED
+        )
+        _, max_val, _, _ = cv2.minMaxLoc(res)
+    except Exception as exc:
+        logger.debug("adjust_game_time: phone template match failed: %s", exc)
+        return False
+    return float(max_val) >= 0.78
+
+
+def find_time_knob(img):
+    if img is None or img.size == 0:
+        return None
+    rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+    r = rgb[:, :, 0].astype(int)
+    g = rgb[:, :, 1].astype(int)
+    b = rgb[:, :, 2].astype(int)
+    mask = ((r > 180) & (g > 160) & (b < 130)).astype(np.uint8)
+    zone = np.zeros_like(mask)
+    zone[120:600, 380:900] = mask[120:600, 380:900]
+    n, _labels, stats, cents = cv2.connectedComponentsWithStats(zone, 8)
+    best = None
+    best_dist = 1e9
+    cx0, cy0 = DIAL_CENTER
+    for i in range(1, n):
+        _x, _y, w, h, area = stats[i]
+        if area < 80 or w < 12 or h < 12:
+            continue
+        cx, cy = float(cents[i][0]), float(cents[i][1])
+        dist = math.hypot(cx - cx0, cy - cy0)
+        if 110 <= dist <= 230 and dist < best_dist:
+            best = (cx, cy)
+            best_dist = dist
+    return best
+
+
+def ensure_time_screen(context: Context) -> bool:
+    img = _fresh_image(context)
+    for attempt in range(5):
+        if context.tasker.stopping:
+            return False
+        if is_time_screen(context, img):
+            return True
+        if is_phone_menu(context, img):
+            _tap(context, *TIME_APP_ICON)
+            time.sleep(2.0)
+            img = _fresh_image(context)
+            if is_time_screen(context, img):
+                return True
+            # 手机菜单已打开但没切进时间系统（可能点在动画中），再点一次
+            if is_phone_menu(context, img):
+                _tap(context, *TIME_APP_ICON)
+                time.sleep(1.8)
+                img = _fresh_image(context)
+                if is_time_screen(context, img):
+                    return True
+            logger.warning(
+                "adjust_game_time: phone menu visible but time screen did not open (attempt=%d)",
+                attempt + 1,
+            )
+            continue
+        # 手机菜单未打开：点右上角手机图标打开；若之前处于其它全屏界面则先被这次点击关掉
+        _tap(context, *PHONE_ICON)
+        time.sleep(1.8)
+        img = _fresh_image(context)
+        if is_time_screen(context, img):
+            return True
+    logger.warning("adjust_game_time: phone menu / time system not detected")
+    return False
+
+
+def close_time_system(context: Context) -> None:
+    for _ in range(5):
+        if context.tasker.stopping:
+            return
+        img = _fresh_image(context)
+        if is_time_screen(context, img):
+            _tap(context, *TIME_CLOSE_X)
+            time.sleep(1.5)
+            continue
+        if is_phone_menu(context, img):
+            _tap(context, *PHONE_OUTSIDE)
+            time.sleep(1.5)
+            continue
+        # 既不是时间系统也不是手机菜单（可能正处于关闭动画中），稍等再确认一次
+        return
+    logger.warning("adjust_game_time: failed to close time system cleanly")
+
+
+def _drag_knob_arc(
+    context: Context,
+    cx: float,
+    cy: float,
+    ccx: float,
+    ccy: float,
+    radius: float,
+    start_angle: float,
+    target_angle: float,
+    *,
+    steps: int = 36,
+    step_delay: float = 0.025,
+    contact: int = 7,
+) -> None:
+    """沿表盘圆环画弧线拖动黄色滑块。
+
+    时间系统只接受手指贴着圆环轨道的拖动，起点到终点的直线会离开圆环导致拖不动。
+    这里从滑块当前位置出发，按最短方向沿圆环逐步移动到目标角度再松手。
+    """
+    two_pi = 2.0 * math.pi
+    delta = (target_angle - start_angle + math.pi) % two_pi - math.pi
+
+    x0 = ccx + radius * math.cos(start_angle)
+    y0 = ccy + radius * math.sin(start_angle)
+    controller = _fresh_controller(context)
+    controller.post_touch_down(int(round(x0)), int(round(y0)), contact).wait()
+    try:
+        time.sleep(0.08)
+        for i in range(1, steps + 1):
+            ang = start_angle + delta * (i / float(steps))
+            px = ccx + radius * math.cos(ang)
+            py = ccy + radius * math.sin(ang)
+            controller.post_touch_move(int(round(px)), int(round(py)), contact).wait()
+            time.sleep(step_delay)
+        # 在终点稍作停留，让游戏把滑块吸附到刻度上
+        time.sleep(0.15)
+    finally:
+        controller.post_touch_up(contact).wait()
+
+
+def set_time_target(
+    context: Context, hour: int, minute: int = 0
+) -> bool:
+    ccx, ccy = DIAL_CENTER
+    hour %= 24
+    # 24h 圆盘：0:00 在下，6:00 在左，12:00 在上，18:00 在右
+    target_angle = math.radians(90.0 + hour * 15.0 + minute * 0.25)
+
+    confirm = None
+    img = None
+    for attempt in range(2):
+        img = _fresh_image(context)
+        knob = find_time_knob(img)
+        if knob is None:
+            logger.warning("adjust_game_time: time dial knob not found")
+            return False
+        cx, cy = knob
+        dist = math.hypot(cx - ccx, cy - ccy)
+        # 以实测轨道半径为准（滑块中心到表盘圆心的距离），避免沿错误的圆拖动
+        radius = dist if 140.0 <= dist <= 185.0 else DIAL_DEFAULT_RADIUS
+        start_angle = math.atan2(cy - ccy, cx - ccx)
+        logger.info(
+            "adjust_game_time: drag arc attempt=%d knob=(%.1f,%.1f) r=%.1f start=%.1fdeg target=%.1fdeg",
+            attempt + 1,
+            cx,
+            cy,
+            radius,
+            math.degrees(start_angle) % 360.0,
+            math.degrees(target_angle) % 360.0,
+        )
+        _drag_knob_arc(
+            context,
+            cx,
+            cy,
+            ccx,
+            ccy,
+            radius,
+            start_angle,
+            target_angle,
+            steps=36 if attempt == 0 else 48,
+            step_delay=0.025 if attempt == 0 else 0.035,
+        )
+        time.sleep(1.0)
+        img = _fresh_image(context)
+        logger.info(
+            "adjust_game_time: after drag time_text=%r", _ocr_text(context, img, TIME_ROI)
+        )
+        confirm = _ocr_detail(
+            context, img, CONFIRM_ROI, expected=["确认", "確認", "確定"], threshold=0.4
+        )
+        if confirm is not None:
+            break
+        # 可能已经在目标时间（拖动同一位置不会出现确认按钮）
+        now = read_game_time(context, img)
+        if now is not None and now[0] == hour and abs(now[1] - minute) <= 3:
+            logger.info("adjust_game_time: already at target time %02d:%02d", hour, minute)
+            return True
+
+    if confirm is None:
+        now = read_game_time(context, img) if img is not None else None
+        logger.warning(
+            "adjust_game_time: confirm button not found after arc drag (now=%s target=%02d:%02d text=%r)",
+            now,
+            hour,
+            minute,
+            _ocr_text(context, img, TIME_ROI) if img is not None else "",
+        )
+        return False
+
+    box = _box_xywh(getattr(confirm, "box", None))
+    if box is not None:
+        click_rect(_fresh_controller(context), box, 0.005)
+    else:
+        _tap(context, 1125, 675)
+    # 点击「确认」后游戏会播放数秒的昼夜快进动画（期间标题栏/底栏隐藏、时间数字滚动），
+    # 必须等动画结束回到时间系统界面后再读取时间并关闭界面。
+    time.sleep(1.0)
+    deadline = time.monotonic() + 14.0
+    settled = False
+    while time.monotonic() < deadline:
+        if context.tasker.stopping:
+            return False
+        img = _fresh_image(context)
+        if is_time_screen(context, img):
+            settled = True
+            break
+        time.sleep(0.5)
+    time.sleep(0.4)
+    img = _fresh_image(context)
+    now = read_game_time(context, img)
+    if now is not None:
+        logger.info(
+            "adjust_game_time: applied (settled=%s), now=%02d:%02d",
+            settled,
+            now[0],
+            now[1],
+        )
+        if now[0] != hour or abs(now[1] - minute) > 5:
+            logger.warning(
+                "adjust_game_time: time after confirm=%02d:%02d target=%02d:%02d",
+                now[0],
+                now[1],
+                hour,
+                minute,
+            )
+    elif not settled:
+        logger.warning("adjust_game_time: time-lapse animation did not settle in time")
+    return True
+
+
+def ensure_playable_time(
+    context: Context,
+    start_hour: int = PLAYABLE_START_HOUR,
+    end_hour: int = PLAYABLE_END_HOUR,
+    target_hour: int = TARGET_HOUR,
+) -> bool:
+    if not ensure_time_screen(context):
+        logger.warning("ensure_playable_time: failed to open time system")
+        # 可能停在手机菜单或其它界面，先清掉残留 UI，避免后续地图传送被挡住
+        close_time_system(context)
+        return False
+
+    img = _fresh_image(context)
+    now = read_game_time(context, img)
+    if now is not None and start_hour <= now[0] < end_hour:
+        PrintT(context, "rhythm.android_time_already", now[0], now[1])
+        close_time_system(context)
+        return True
+
+    if now is None:
+        logger.warning("ensure_playable_time: failed to read current time, adjust anyway")
+    else:
+        logger.info(
+            "ensure_playable_time: current time %02d:%02d outside playable window",
+            now[0],
+            now[1],
+        )
+    PrintT(context, "rhythm.android_adjust_time", target_hour)
+    ok = set_time_target(context, target_hour, 0)
+    if ok:
+        PrintT(context, "rhythm.android_time_done")
+    close_time_system(context)
+    return ok
+
+
+@AgentServer.custom_action("adjust_game_time")
+class AdjustGameTime(CustomAction):
+    def run(self, context: Context, argv: CustomAction.RunArg) -> CustomAction.RunResult:
+        if sys.platform != "android":
+            return CustomAction.RunResult(success=True)
+        params = load_params(argv.custom_action_param)
+        hour = int(params.get("hour", 10))
+        minute = int(params.get("minute", 0))
+        if not ensure_time_screen(context):
+            return CustomAction.RunResult(success=False)
+        ok = set_time_target(context, hour, minute)
+        close_time_system(context)
+        return CustomAction.RunResult(success=ok)

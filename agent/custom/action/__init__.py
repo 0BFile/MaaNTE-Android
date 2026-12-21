@@ -58,6 +58,8 @@ _MODULES = [
     "Navi.local_route_navigation",
     "Navi.online_map_navigation_action",
     "LogisticsDispatch.auto_dispatch",
+    "Common.game_time",
+    "rhythm.feats.android_prepare",
 ]
 
 for _module_name in _MODULES:
@@ -139,5 +141,9 @@ __all__ = [
     "LuckyStarRetryOrFinish",
     "PickWalletRunAll",
     "LogisticsAutoDispatch",
+    "AdjustGameTime",
+    "RhythmPrepareAndroid",
+    "RhythmExitAndroid",
+    "RhythmFailAndroid",
 ]
 __all__ = [name for name in __all__ if name in globals()]

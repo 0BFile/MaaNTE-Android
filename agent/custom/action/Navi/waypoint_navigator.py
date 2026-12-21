@@ -142,7 +142,9 @@ class WaypointNavigator:
         self.frame_interval = max(0.05, float(frame_interval))
         # 安卓触摸拖拽实测约 0.26°/px（≈3.8 px/°），桌面鼠标为 10 px/°。
         self.turn_pixels_per_degree = 3.8 if sys.platform == "android" else 10.0
-        self.max_turn_degrees = 35.0
+        # Android 视觉模式朝向反馈有延迟，单次大角度拖拽容易转过头/绕圈：
+        # 改用较小单次转角多帧累计；桌面端保持 35。
+        self.max_turn_degrees = 22.0 if sys.platform == "android" else 35.0
         self.resume_forward_degrees = 25.0
 
         self.align_threshold = 4.0
@@ -156,6 +158,12 @@ class WaypointNavigator:
         self.w_down = False
         self.space_down = False
         self._last_w_down_at = 0.0
+        # 传送落地后的初始朝向读数可能不可靠；为 True 时跳过第一次相机转向直接前进，
+        # 交给下一帧的朝向反馈纠偏（由超强音 Android 进入流程按需开启）。
+        self.skip_initial_turn = False
+        # 卡住时是否用跳跃尝试脱困。部分场景跳跃会让角色扒上墙/翻出路线，反而彻底迷路，
+        # 需要稳妥步行时由调用方关闭（只保留后退脱困）。
+        self.stuck_jump_enabled = True
 
         # 周期性跳跃参数
         self.jump_interval = 3.0
@@ -409,6 +417,16 @@ class WaypointNavigator:
                     angle_delta, now_stuck, heading=angle.angle
                 )
                 turn_dx = int(round(turn_degrees * self.turn_pixels_per_degree))
+                if turn_dx != 0 and self.skip_initial_turn:
+                    logger.info(
+                        "WaypointNavigator skip initial turn: target=%s angle_delta=%.1f dx=%d",
+                        target,
+                        angle_delta,
+                        turn_dx,
+                    )
+                    self.skip_initial_turn = False
+                    turn_dx = 0
+                    turn_degrees = 0.0
                 if turn_dx != 0:
                     look_relative(
                         self.controller, turn_dx, 0, steps=8, duration=0.12
@@ -456,7 +474,7 @@ class WaypointNavigator:
 
             if stuck:
                 # 视觉模式卡住：停止转视角，周期性跳跃尝试翻越，持续卡住则后退一步
-                if now >= next_unstick_jump:
+                if self.stuck_jump_enabled and now >= next_unstick_jump:
                     logger.info(
                         "WaypointNavigator stuck jump: target=%s current=%s "
                         "distance=%.1f angle_delta=%.1f stuck=%.1fs",

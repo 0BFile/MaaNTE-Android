@@ -1,12 +1,28 @@
 {
     "RhythmEntrance": {
-        "desc": "演奏功能入口",
-        "action": "DoNothing",
+        "desc": "演奏功能入口（Android: 自动调时间、寻路到 LiveHouse 鼓台并交互进入选曲；桌面端直接放行）",
+        "action": "Custom",
         "next": [
             "RhythmSelectSong"
         ],
         "on_error": [
-            "RhythmExit"
+            "RhythmFail"
+        ],
+        "custom_action": "rhythm_prepare_android",
+        "custom_action_param": {}
+    },
+    "RhythmReenter": {
+        "desc": "Android: 结算退出后重新点击鼓台交互入口进入选曲（桌面端不使用）",
+        "action": "Custom",
+        "custom_action": "rhythm_prepare_android",
+        "custom_action_param": {
+            "reenter": true
+        },
+        "next": [
+            "RhythmSelectSong"
+        ],
+        "on_error": [
+            "RhythmFail"
         ]
     },
     "RhythmSelectSong": {
@@ -47,7 +63,7 @@
             "RhythmAfterPlaying"
         ],
         "on_error": [
-            "RhythmExit"
+            "RhythmFail"
         ]
     },
     "RhythmAfterPlaying": {
@@ -112,7 +128,15 @@
         ]
     },
     "RhythmExit": {
-        "desc": "演奏任务完成",
+        "desc": "演奏任务完成（Android 退出选曲界面回到大世界；桌面端直接结束）",
+        "action": "Custom",
+        "custom_action": "rhythm_exit_android",
+        "next": []
+    },
+    "RhythmFail": {
+        "desc": "超强音失败收尾（清理残留界面并保持任务失败状态，让 App 上报任务失败）",
+        "action": "Custom",
+        "custom_action": "rhythm_fail_android",
         "next": []
     }
 }

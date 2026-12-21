@@ -811,6 +811,13 @@ _ANDROID_SELECTION_ROI = [880, 165, 350, 480]
 _ANDROID_SUB_LIST_ROI = [885, 185, 340, 460]
 _ANDROID_INDEX_CLOSE_BTN = (1198, 87)
 _ANDROID_MAP_CENTER = (640, 360)
+# 地图索引折叠状态下四个主选项的固定行坐标（OCR 偶发识别不到时兜底）
+_ANDROID_SELECTION_FALLBACKS = {
+    "异象追猎": (990, 227),
+    "推荐地点": (990, 287),
+    "都市店铺": (990, 347),
+    "特殊地点": (990, 407),
+}
 # 多个兴趣点重叠时，点中心只弹出右侧标签列表，需再点第一个标签打开传送面板
 _ANDROID_POI_LABEL_BTN = (835, 330)
 _ANDROID_TELEPORT_BTN_ROI = [880, 590, 360, 80]
@@ -878,17 +885,28 @@ def _run_android_map_teleport_flow(
     frame = _wait_screen_still(context, max_wait=3.0)
     detail = _ocr_match(
         context, frame, teleport_point.selection_name, _ANDROID_SELECTION_ROI,
-        threshold=ocr_threshold,
+        threshold=min(ocr_threshold, 0.35),
     )
     if detail is None:
-        _notify(context, "地图传送失败：未找到主选项")
-        return False
-    rect = _detail_box(detail)
-    if rect is not None:
-        _android_tap(context, rect[0] + rect[2] / 2, rect[1] + rect[3] / 2)
+        # OCR 偶发识别不到折叠行标题时按固定行坐标点击兜底
+        fallback = _ANDROID_SELECTION_FALLBACKS.get(teleport_point.selection_name)
+        if fallback is None:
+            _notify(context, "地图传送失败：未找到主选项")
+            return False
+        logger.warning(
+            "MapTeleport android selection OCR missed, tap fallback: %s %s",
+            teleport_point.selection_name,
+            fallback,
+        )
+        _android_tap(context, *fallback)
+        time.sleep(0.9)
     else:
-        _android_tap(context, 960, 228)
-    time.sleep(0.9)
+        rect = _detail_box(detail)
+        if rect is not None:
+            _android_tap(context, rect[0] + rect[2] / 2, rect[1] + rect[3] / 2)
+        else:
+            _android_tap(context, 960, 228)
+        time.sleep(0.9)
 
     icon_template = _load_template(teleport_point.icon_path)
     target_index = max(1, int(teleport_point.icon_index))

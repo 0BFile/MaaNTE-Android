@@ -72,7 +72,6 @@ ANDROID_DISABLED_TASKS = {
     "MakeTomatoJuice.json",
     "PickWallet.json",
     "PukaLand.json",
-    "Rhythm.json",
     "Touch.json",
     "WitchDivination.json",
 }
@@ -1579,7 +1578,7 @@ def patch_scroll_actions() -> None:
             write(path, text)
 
 
-ANDROID_TASKS_WITHOUT_CONTROLLER = {"Fish.json"}
+ANDROID_TASKS_WITHOUT_CONTROLLER = {"Fish.json", "Rhythm.json"}
 
 
 def add_controller_to_tasks(path: Path, text: str, controllers: str) -> str:

@@ -48,10 +48,12 @@ class MapLocator:
             530,
             660,
         )  # 大地图匹配模板尺寸（对应不同缩放级别下的小地图尺寸）
-    SEARCH_RADIUS = 256  # 邻域搜索半径
+    # 邻域搜索半径（大地图像素）。Android 视觉定位每帧位移很小，缩小邻域窗口可避免
+    # 小地图被追踪图标等覆盖物遮挡时匹配到远处相似街区，导致寻路突然跑偏。
+    SEARCH_RADIUS = 96 if _IS_ANDROID else 256
     GLOBAL_MIN_SCORE = 0.85  # 全局搜索的最低置信度
     # 邻域搜索的最低置信度；码头/海面等低纹理区域 NCC 峰值会降到 0.76 左右
-    LOCAL_MIN_SCORE = 0.60 if _IS_ANDROID else 0.75
+    LOCAL_MIN_SCORE = 0.70 if _IS_ANDROID else 0.75
     TELEPORT_DISTANCE = 320
     # 越小越平滑，但是响应越慢；安卓视觉模式控制频率低，关闭平滑避免位置滞后
     SMOOTHING_ALPHA = 1.0 if _IS_ANDROID else 0.7

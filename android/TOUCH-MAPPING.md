@@ -167,6 +167,31 @@ Android 系统返回键不可用（只会弹退出游戏），完全不注入 Ba
 | 每次打开发布页 | 标题/正文为空，不需要 Delete 清空 | 因此 Android 不使用上游的滑动选中 + `Delete` 流程 |
 | 今日发布次数 | OCR ROI `[701,570,210,80]`，匹配 `今日发布次数[:：] 5/5` | 达到 5/5 后退出任务回大世界 |
 
+## 4.3 超强音（`Rhythm`，都市闲趣组）
+
+Android 进入准备由 `rhythm_prepare_android`（`agent/custom/action/rhythm/feats/android_prepare.py`）完成，桌面端该动作直接放行，保持上游「已在选曲界面」的前提。
+
+流程：已在大世界 → 检查游戏时间，不在安全游玩窗 03:00–11:00 则通过手机菜单「时间系统」调到 08:00 → 只检查当前视角一次是否出现「超强音」交互提示（不原地转圈）→ 没有提示则地图传送至「喷泉（ReroRero 电话亭，第 2 个）」→ 等传送加载完成并确认小地图定位连续 2 次落在路线起点附近 → 沿实走路线 22 点寻路到 LiveHouse 大厅鼓台（跳过落地首次旋转、关闭卡住跳跃、Android 单次最大转角 22°、容差 3.5px）→ 到达后先检查提示，没看到就沿当前面向小步前进最多 3 次（每次 0.18s）再检查，最后小步转一圈找「超强音」提示并点击进入选曲 → 上游自动选曲 + 自动连打（D/F/J/K 四轨触摸）→ 结算点右上角 X → `rhythm_exit_android` 在选曲界面点 X 回到大世界。任一进入准备/演奏失败经 `RhythmFail`（`rhythm_fail_android`）收尾并保持失败，App 上报任务失败。
+
+| 界面 / 步骤 | Android 识别 / 操作 | 坐标 / ROI | 状态 |
+|---|---|---|---|
+| 手机菜单 → 时间系统 | 右上角手机图标 `(1219,44)`；「时间系统」应用图标 `(1164,409)`（OCR 读不到时用模板 `Common/Button/TimeSystemApp.png`） | 模板搜索 ROI `(1040,340,240,200)`，阈值 0.78 | ✅ |
+| 时间系统表盘 | 24h 圆盘：顶部 12:00、右 18:00、底 0:00、左 6:00；圆心 `(639,340)`，滑块轨道半径约 `161.5px`；**必须沿圆环画弧拖动**（直线/偏离轨道会拖不动），从当前黄色滑块角度最短方向拖到目标角度 | 当前时间 OCR ROI `[560,310,160,60]`；确认 OCR ROI `[960,635,300,80]`（兜底点 `(1128,675)`） | ✅ |
+| 确认后的昼夜快进动画 | 点击确认后标题栏/底栏隐藏、时间滚动约 6–8 秒；等待标题「时间系统」重新出现后再读时间 | 标题 OCR ROI `[45,20,240,60]` | ✅ |
+| 关闭时间系统 | 时间系统 X `(1196,47)` → 手机菜单外空白 `(300,360)`；循环确认两者都不再可见 | — | ✅ |
+| 鼓台交互提示 | OCR「超强音 / 超強音」后点文字框；到达鼓台后当前视角没看到时先沿面向小步补进（W 0.18s × 最多 3 次），仍没有才小步水平转镜头（120px≈31.6°，最多 12 步） | ROI `[730,345,330,95]`，阈值 0.45 | ✅ |
+| 地图传送 | `MapTeleport` Android 流程选「绘空」→「推荐地点」第 2 个电话亭图标；主选项 OCR 失败时按固定行坐标 `(990,287)` 兜底 | 区域/选项/子列表 ROI 见 `teleport_to_point.py` | ✅ |
+| 传送落地校验 | 传送后先轮询小地图定位，连续 2 次匹配到路线起点 `(3781,5589)` 附近（≤35px）才开始寻路，避免淡入残帧把初始定位匹配到远处相似街区 | `MapLocator` Android 邻域半径 96、局部阈值 0.70 | ✅ |
+| 实走路线 | `assets/resource/routes/RhythmNavigation.json`「超强音」segment 1，共 22 点，容差 3.5：电话亭 `(3781,5589)` → 出口贴左细路径 `(3784,5584)`→`(3784,5580)`→`(3786,5575)`→`(3788,5568)` → `(3790,5564)` → 广场斜穿 → 途径点1 `(3834,5469)` → 途径点2 门口 `(3855,5458)` → 窄门 `(3855,5453)`→`(3853,5453)` → 大厅 `(3846,5456)` → 鼓台 `(3853,5437)`；关闭周期跳跃；`skip_initial_turn=True`（落地第一帧不转向）；`stuck_jump_enabled=False`（卡住不跳跃，避免爬墙翻出路线） | `json_path: RhythmNavigation.json` | ✅ |
+| 演奏 / 选曲 / 结算 | `RhythmSceneOnSongSelect` 模板(ROI `[0,0,180,120]`) 或 OCR 标题「超强音」ROI `[75,15,190,65]`；开始按钮 OCR ROI `[880,630,380,70]`；结算「得分」OCR ROI `[540,495,480,120]`；活力消耗合并全部 OCR 文本块读取 | — | ✅ |
+| 退出选曲回大世界 | 选曲界面右上角 X `(1197,47)`（`RhythmExitAndroid`，桌面端无操作） | — | ✅ |
+| 失败上报 | `RhythmEntrance` / `RhythmReenter` / `RhythmPlaying` 的 `on_error` 指向 `RhythmFail`（`rhythm_fail_android`：关残留选曲界面后返回 `success=False`，无后续 `on_error`），MaaFramework 任务状态为 Failed，App 显示任务失败 | — | ✅ |
+
+注意：
+- 时间系统滑块拖动使用触点 7 的 `post_touch_down → post_touch_move → post_touch_up`；`controller` 必须在每次使用前即时获取（`context.tasker.controller`），跨函数长期持有旧代理会触发 `MaaControllerPostScreencap` SIGSEGV。
+- 游戏内时间流速约 1 游戏小时/分钟（寻路约 2 分钟），安全游玩窗取 03:00–11:00、默认调到 08:00，避免 14:00 起步走到鼓台时已过 15:00 打烊。
+- 寻路容差不要小于单帧位移（约 3~5px），否则会在目标格点周围绕圈；到鼓台的最后 1~2px 用到达后向前小步补进处理。
+
 ## 5. 粉爪大劫案（任务当前 Android 关闭）
 
 | 场景 | 触摸替代 |
@@ -234,7 +259,7 @@ PinkPawHeist 当前在 Android 关闭；这些映射留给重新启用时使用�
 
 以下任务暂未移植或不打算移植，控制器已移除 `Android`，Android「添加任务」页会灰显并显示「不支持该任务」：
 
-`Rhythm`（超强音）、`MakeCoffee` / `MakeCoffeeLite` / `MakeTomatoJuice`（做咖啡系列）、`Touch`（抚摸）、`WitchDivination`（魔女占卜）、`PickWallet`（自动捡钱包）、`PukaLand`（自动命中幸运星）、`AutoPlay`（自动演奏）、`Tetris`（泯除方块）、`Volleyball` / `VolleyballWeekly` / `NewVolleyball`（排球系列）、`PinkPawHeist`（粉爪大劫案，暂缓）、`FountainCheckin`（喷泉打卡）、`AutoFScroll`、`AutonomousDrivingDataset`、`OnlineMapNavigation`、`SoundDodge`、`RealTime`（实时辅助）、`SyncCharacterAbilityCityAbility`（角色都市特技记录）、旧 `Fish`。（`BagelSpam` 桌面任务仍关闭，Android 使用上面的 `BagelSpamAndroid`。）
+`MakeCoffee` / `MakeCoffeeLite` / `MakeTomatoJuice`（做咖啡系列）、`Touch`（抚摸）、`WitchDivination`（魔女占卜）、`PickWallet`（自动捡钱包）、`PukaLand`（自动命中幸运星）、`AutoPlay`（自动演奏）、`Tetris`（泯除方块）、`Volleyball` / `VolleyballWeekly` / `NewVolleyball`（排球系列）、`PinkPawHeist`（粉爪大劫案，暂缓）、`FountainCheckin`（喷泉打卡）、`AutoFScroll`、`AutonomousDrivingDataset`、`OnlineMapNavigation`、`SoundDodge`、`RealTime`（实时辅助）、`SyncCharacterAbilityCityAbility`（角色都市特技记录）、旧 `Fish`。（`BagelSpam` 桌面任务仍关闭，Android 使用上面的 `BagelSpamAndroid`；`Rhythm`（超强音）已移植，见 4.3。）
 
 旧任务 `BidKing`（自动拍卖之王）已移除，统一使用上面的即刻落槌系列（`BidKingGiveUp` / `BidKingIncome` / `BidKingHammer`）；旧的 `pipeline/BidKing/BidKing.json`、`BidKingStatus.json` 和模板图片已一并删除。
 
