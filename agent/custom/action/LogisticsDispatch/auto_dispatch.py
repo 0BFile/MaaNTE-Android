@@ -39,8 +39,10 @@ DRIVER_PLUS = (1183, 118)
 DISPATCH_BUTTON = (1045, 625)
 REFRESH_BUTTON = (195, 568)
 MAP_CLOSE_X = (1219, 44)
+TAB_ACTIVE_ROI = (1062, 34, 1180, 68)  # 「派遣司机」页签内部，选中时整块高亮黄色
 LIMIT_TOAST_NODE = "LogisticsDispatchLimitToast"
 DRIVER_PICKER_NODE = "LogisticsDispatchDriverPickerOpen"
+DISPATCHED_NODE = "LogisticsDispatchOrderDispatched"
 REFRESH_AVAILABLE_NODE = "LogisticsDispatchRefreshAvailable"
 
 
@@ -181,6 +183,60 @@ def _row_selected(img, row_top: int) -> bool:
     return int(pink[y0:y1, 62:316].sum()) > 150
 
 
+def _wait_stable(
+    controller,
+    max_wait: float = 3.0,
+    interval: float = 0.25,
+    stable_frames: int = 2,
+):
+    """等待选单后的地图平移/缩放/渐隐动画结束，避免点击被动画吞掉。"""
+    img = get_image(controller)
+    prev = cv2.resize(img, (160, 90), interpolation=cv2.INTER_AREA).astype(np.int16)
+    deadline = time.monotonic() + max_wait
+    stable = 0
+    while time.monotonic() < deadline:
+        time.sleep(interval)
+        nxt = get_image(controller)
+        small = cv2.resize(nxt, (160, 90), interpolation=cv2.INTER_AREA).astype(np.int16)
+        diff = float(np.abs(small - prev).mean())
+        img = nxt
+        prev = small
+        if diff < 1.2:
+            stable += 1
+            if stable >= stable_frames:
+                return img
+        else:
+            stable = 0
+    return img
+
+
+def _dispatch_tab_active(img) -> bool:
+    x0, y0, x1, y1 = TAB_ACTIVE_ROI
+    roi = cv2.cvtColor(img[y0:y1, x0:x1], cv2.COLOR_BGR2RGB).astype(int)
+    r, g, b = roi[:, :, 0], roi[:, :, 1], roi[:, :, 2]
+    yellow = (r > 180) & (g > 120) & (b < 110) & (r - b > 90)
+    return float(yellow.mean()) > 0.25
+
+
+def _ensure_dispatch_tab(controller) -> bool:
+    """切到「派遣司机」页签并确认高亮生效，未生效时重试。"""
+    for attempt in range(3):
+        img = _wait_stable(controller)
+        if _dispatch_tab_active(img):
+            return True
+        _tap(controller, *DISPATCH_TAB)
+        deadline = time.monotonic() + 2.0
+        while time.monotonic() < deadline:
+            time.sleep(0.3)
+            if _dispatch_tab_active(get_image(controller)):
+                return True
+        logger.warning(
+            "logistics_auto_dispatch: dispatch tab not active after tap (attempt %s)",
+            attempt + 1,
+        )
+    return False
+
+
 def _scan_best_order(controller, context, round_no: int):
     PrintT(context, "logistics.dispatch_scan", round_no)
     img = _scroll_to_top(controller, get_image(controller))
@@ -240,7 +296,7 @@ class LogisticsAutoDispatch(CustomAction):
             img, found = _scroll_find_order(controller, sig)
             if found is None:
                 logger.warning("logistics_auto_dispatch: best order not found while scrolling")
-                break
+                return CustomAction.RunResult(success=False)
             _score, _mx, row_top = found
 
             # 选中订单
@@ -253,46 +309,65 @@ class LogisticsAutoDispatch(CustomAction):
                 img = get_image(controller)
                 if not _row_selected(img, row_top):
                     logger.warning("logistics_auto_dispatch: failed to select order row")
-                    break
+                    return CustomAction.RunResult(success=False)
 
-            # 切到派遣司机页签并打开司机选择
-            _tap(controller, *DISPATCH_TAB)
-            time.sleep(0.8)
-            _tap(controller, *DRIVER_PLUS)
-            time.sleep(1.0)
-            img = get_image(controller)
-            picker = context.run_recognition(DRIVER_PICKER_NODE, img)
-            if not (picker and picker.hit):
+            # 切到派遣司机页签；选单后地图会平移/缩放，点击前先等画面稳定并确认页签高亮
+            if not _ensure_dispatch_tab(controller):
+                logger.warning(
+                    "logistics_auto_dispatch: failed to switch to dispatch driver tab"
+                )
+                return CustomAction.RunResult(success=False)
+
+            # 打开司机选择面板，并用 OCR 确认「司机列表」已出现
+            opened = False
+            for attempt in range(3):
+                _wait_stable(controller)
                 _tap(controller, *DRIVER_PLUS)
                 time.sleep(1.0)
                 img = get_image(controller)
                 picker = context.run_recognition(DRIVER_PICKER_NODE, img)
-                if not (picker and picker.hit):
-                    logger.warning("logistics_auto_dispatch: driver picker did not open")
+                if picker and picker.hit:
+                    opened = True
                     break
+                logger.warning(
+                    "logistics_auto_dispatch: driver picker not open after tap (attempt %s)",
+                    attempt + 1,
+                )
+            if not opened:
+                logger.warning("logistics_auto_dispatch: driver picker did not open")
+                return CustomAction.RunResult(success=False)
 
-            # 点派遣；检查是否出现同时派遣上限提示
+            # 点派遣后轮询右侧面板是否变成「派遣中」或出现同时派遣上限提示。
+            # 列表在派遣后会重排/播放动画，不能只看点击后瞬间的列表截图。
             _tap(controller, *DISPATCH_BUTTON)
-            time.sleep(0.9)
+            dispatched = False
+            limited = False
             img = get_image(controller)
-            toast = context.run_recognition(LIMIT_TOAST_NODE, img)
-            if toast and toast.hit:
-                PrintT(context, "logistics.dispatch_limit")
-                _tap(controller, *MAP_CLOSE_X)
-                time.sleep(1.2)
-                break
-
-            time.sleep(0.8)
-            img = get_image(controller)
-            still = _locate_signature(img, sig)
-            if still is not None:
-                _score2, _mx2, row_top2 = still
-                rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
-                if _timer_green(rgb, row_top2 + STAR_OFFSET_Y) < 0.01:
-                    logger.warning(
-                        "logistics_auto_dispatch: order state did not change after dispatch"
-                    )
+            deadline = time.monotonic() + 4.5
+            while True:
+                toast = context.run_recognition(LIMIT_TOAST_NODE, img)
+                if toast and toast.hit:
+                    PrintT(context, "logistics.dispatch_limit")
+                    _tap(controller, *MAP_CLOSE_X)
+                    time.sleep(1.2)
+                    limited = True
                     break
+                status = context.run_recognition(DISPATCHED_NODE, img)
+                if status and status.hit:
+                    dispatched = True
+                    break
+                if time.monotonic() >= deadline:
+                    break
+                time.sleep(0.5)
+                img = get_image(controller)
+
+            if limited:
+                break
+            if not dispatched:
+                logger.warning(
+                    "logistics_auto_dispatch: order did not enter dispatched state"
+                )
+                return CustomAction.RunResult(success=False)
 
             successful += 1
             PrintT(context, "logistics.dispatch_done")

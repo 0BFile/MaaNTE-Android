@@ -608,7 +608,7 @@
                     },
                     "next": [
                         "FishNewStart",
-                        "FishSceneAnyEnterFishGame"
+                        "FishNewApproachSpot"
                     ]
                 },
                 "LxgStartNavi": {
@@ -638,7 +638,7 @@
                     },
                     "next": [
                         "FishNewStart",
-                        "FishSceneAnyEnterFishGame"
+                        "FishNewApproachSpot"
                     ]
                 },
                 "LytStartNavi": {
@@ -668,7 +668,7 @@
                     },
                     "next": [
                         "FishNewStart",
-                        "FishSceneAnyEnterFishGame"
+                        "FishNewApproachSpot"
                     ]
                 },
                 "SlhStartNavi": {
@@ -698,7 +698,7 @@
                     },
                     "next": [
                         "FishNewStart",
-                        "FishSceneAnyEnterFishGame"
+                        "FishNewApproachSpot"
                     ]
                 },
                 "XiangyangdaoStartNavi": {
@@ -728,7 +728,7 @@
                     },
                     "next": [
                         "FishNewStart",
-                        "FishSceneAnyEnterFishGame"
+                        "FishNewApproachSpot"
                     ]
                 },
                 "XingzhuyoutingStartNavi": {
@@ -758,7 +758,7 @@
                     },
                     "next": [
                         "FishNewStart",
-                        "FishSceneAnyEnterFishGame"
+                        "FishNewApproachSpot"
                     ]
                 },
                 "YingwuluodongStartNavi": {
@@ -788,7 +788,7 @@
                     },
                     "next": [
                         "FishNewStart",
-                        "FishSceneAnyEnterFishGame"
+                        "FishNewApproachSpot"
                     ]
                 },
                 "YingwuluoxiStartNavi": {
@@ -818,7 +818,7 @@
                     },
                     "next": [
                         "FishNewStart",
-                        "FishSceneAnyEnterFishGame"
+                        "FishNewApproachSpot"
                     ]
                 },
                 "ZhanwangjiaoStartNavi": {
@@ -848,12 +848,24 @@
                     },
                     "next": [
                         "FishNewStart",
-                        "FishSceneAnyEnterFishGame"
+                        "FishNewApproachSpot"
                     ]
                 },
                 "FishNaviActivateRecommendRoute": {
                     "pre_delay": 1500,
                     "post_delay": 0
+                },
+                "FishNewApproachSpot": {
+                    "desc": "Android: 路线终点未出现「钓鱼」提示时，向前小步补进并确认交互提示",
+                    "recognition": "DirectHit",
+                    "action": "Custom",
+                    "custom_action": "fish_approach_spot",
+                    "pre_delay": 0,
+                    "post_delay": 0,
+                    "next": [
+                        "FishNewStart",
+                        "FishSceneAnyEnterFishGame"
+                    ]
                 },
                 "BidKingNavEnsureCityTycoon": {
                     "desc": "Android: 大世界按 F5 打开都市大亨，固定等待开场动画结束",

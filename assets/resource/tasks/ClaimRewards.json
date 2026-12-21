@@ -19,7 +19,7 @@
             ],
             "pipeline_override": {
                 "ClaimRewardsActivitySwitchToPage2": {
-                    "desc": "Android: 探索指南左侧第二项=活跃度奖励，固定点切换",
+                    "desc": "Android: 探索指南左侧第二项=活跃度奖励，固定点切换；随后循环领取任务奖励与活跃度礼盒",
                     "recognition": "OCR",
                     "roi": [
                         0,
@@ -39,7 +39,9 @@
                     ],
                     "post_delay": 1000,
                     "next": [
-                        "[JumpBack]ClaimRewardsActivityPoints",
+                        "[JumpBack]ClaimRewardsActivityClaimTasks",
+                        "[JumpBack]ClaimRewardsActivityGiftBox",
+                        "[JumpBack]ClaimRewardsActivityRewardPopupClose",
                         "[JumpBack]ClaimRewardsConfirmPopup",
                         "ClaimRewardsBattlePass"
                     ],
@@ -48,8 +50,25 @@
                         "timeout": 3000
                     }
                 },
-                "ClaimRewardsActivityPoints": {
-                    "desc": "Android: 活跃度奖励页，匹配未领取礼盒(蓝)点击一次领取全部日活奖励",
+                "ClaimRewardsActivityClaimTasks": {
+                    "desc": "Android: 活跃度奖励页，OCR 识别卡片上的「领取」并点击（点一次会自动领取其余可领任务）",
+                    "recognition": "OCR",
+                    "roi": [
+                        174,
+                        203,
+                        988,
+                        404
+                    ],
+                    "expected": [
+                        "领取",
+                        "領取"
+                    ],
+                    "threshold": 0.6,
+                    "action": "Click",
+                    "post_delay": 1000
+                },
+                "ClaimRewardsActivityGiftBox": {
+                    "desc": "Android: 活跃度奖励页，匹配未领取礼盒(蓝)点击一次领取全部已达成的活跃度奖励",
                     "recognition": "TemplateMatch",
                     "template": [
                         "ClaimRewards/ActivityGiftBox.png"
@@ -62,11 +81,7 @@
                     ],
                     "threshold": 0.85,
                     "action": "Click",
-                    "post_delay": 800,
-                    "next": [
-                        "ClaimRewardsActivityRewardPopupClose",
-                        "ClaimRewardsBattlePass"
-                    ]
+                    "post_delay": 1000
                 },
                 "ClaimRewardsBattlePassBackToPage1": {
                     "desc": "Android: 环期任务页 OCR 标题，点左侧第一项回历练奖赏",
@@ -148,10 +163,7 @@
                         640,
                         620
                     ],
-                    "post_delay": 700,
-                    "next": [
-                        "ClaimRewardsBattlePass"
-                    ]
+                    "post_delay": 700
                 }
             }
         }

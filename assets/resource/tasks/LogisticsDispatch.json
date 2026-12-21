@@ -432,6 +432,22 @@
                     "threshold": 0.5,
                     "action": "DoNothing"
                 },
+                "LogisticsDispatchOrderDispatched": {
+                    "desc": "派遣结果确认：右侧订单面板底部出现「派遣中」",
+                    "recognition": "OCR",
+                    "roi": [
+                        880,
+                        560,
+                        340,
+                        100
+                    ],
+                    "expected": [
+                        "派遣中",
+                        "派遣中"
+                    ],
+                    "threshold": 0.5,
+                    "action": "DoNothing"
+                },
                 "LogisticsDispatchLimitToast": {
                     "desc": "同时派遣数量已达上限提示 OCR",
                     "recognition": "OCR",
