@@ -130,6 +130,7 @@
     "logistics.dispatch_limit": "[Auto logistics] Simultaneous dispatch limit reached, stopping",
     "logistics.dispatch_refresh": "[Auto logistics] No dispatchable orders, trying refresh",
     "logistics.dispatch_finished": "[Auto logistics] Dispatch finished (%d succeeded)",
+    "logistics.dispatch_personal_only": "[Auto logistics] This order must be delivered personally before dispatching a driver; skipping it",
     "rhythm.android_adjust_time": "[Rhythm] Current time is outside the safe playable window (closing at 15:00), adjusting time to %d:00",
     "rhythm.android_time_already": "[Rhythm] Current time %02d:%02d is already playable",
     "rhythm.android_time_done": "[Rhythm] Time adjusted",

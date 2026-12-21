@@ -130,6 +130,7 @@
     "logistics.dispatch_limit": "[物流派遣自動化] 同時派遣の上限に達したため停止",
     "logistics.dispatch_refresh": "[物流派遣自動化] 派遣可能な注文がないため更新を試行",
     "logistics.dispatch_finished": "[物流派遣自動化] 自動派遣終了（成功 %d 件）",
+    "logistics.dispatch_personal_only": "[物流派遣自動化] この注文は自分で配送しないとドライバーを派遣できません。スキップします",
     "rhythm.android_adjust_time": "[超強音] 閉店間際または営業時間外のため、%d:00 に時間を調整します",
     "rhythm.android_time_already": "[超強音] 現在時刻 %02d:%02d はプレイ可能です",
     "rhythm.android_time_done": "[超強音] 時間調整完了",

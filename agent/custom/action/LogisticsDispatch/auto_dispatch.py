@@ -40,7 +40,9 @@ DISPATCH_BUTTON = (1045, 625)
 REFRESH_BUTTON = (195, 568)
 MAP_CLOSE_X = (1219, 44)
 TAB_ACTIVE_ROI = (1062, 34, 1180, 68)  # 「派遣司机」页签内部，选中时整块高亮黄色
+PICKER_CLOSE_POINT = (1150, 300)  # 点司机面板外侧（右侧订单详情）关闭司机列表
 LIMIT_TOAST_NODE = "LogisticsDispatchLimitToast"
+PERSONAL_ONLY_NODE = "LogisticsDispatchPersonalOnlyToast"
 DRIVER_PICKER_NODE = "LogisticsDispatchDriverPickerOpen"
 DISPATCHED_NODE = "LogisticsDispatchOrderDispatched"
 REFRESH_AVAILABLE_NODE = "LogisticsDispatchRefreshAvailable"
@@ -237,18 +239,22 @@ def _ensure_dispatch_tab(controller) -> bool:
     return False
 
 
-def _scan_best_order(controller, context, round_no: int):
+def _scan_best_order(controller, context, round_no: int, skip_keys=None):
     PrintT(context, "logistics.dispatch_scan", round_no)
+    skip_keys = skip_keys or set()
     img = _scroll_to_top(controller, get_image(controller))
     best = None
     for _ in range(10):
         for row in _find_rows(img):
             if not row["dispatchable"]:
                 continue
+            sig = row["sig"].copy()
+            if hashlib.md5(sig.tobytes()).hexdigest() in skip_keys:
+                continue
             if best is None or row["stars"] > best["stars"]:
                 best = {
                     "stars": row["stars"],
-                    "sig": row["sig"].copy(),
+                    "sig": sig,
                 }
         before = _list_gray(img)
         _swipe(controller, 170, 490, 170, 300, 700)
@@ -264,14 +270,15 @@ class LogisticsAutoDispatch(CustomAction):
     def run(self, context: Context, argv: CustomAction.RunArg) -> CustomAction.RunResult:
         controller = context.tasker.controller
         attempted: set[str] = set()
+        skipped: set[str] = set()  # 需亲自派送等无法派司机的订单签名
         refreshed = 0
         successful = 0
 
-        for round_no in range(1, 13):
+        for round_no in range(1, 17):
             if context.tasker.stopping:
                 return CustomAction.RunResult(success=False)
 
-            best = _scan_best_order(controller, context, round_no)
+            best = _scan_best_order(controller, context, round_no, skipped)
             if best is None:
                 img = get_image(controller)
                 refresh = context.run_recognition(REFRESH_AVAILABLE_NODE, img)
@@ -342,6 +349,7 @@ class LogisticsAutoDispatch(CustomAction):
             _tap(controller, *DISPATCH_BUTTON)
             dispatched = False
             limited = False
+            personal_only = False
             img = get_image(controller)
             deadline = time.monotonic() + 4.5
             while True:
@@ -351,6 +359,16 @@ class LogisticsAutoDispatch(CustomAction):
                     _tap(controller, *MAP_CLOSE_X)
                     time.sleep(1.2)
                     limited = True
+                    break
+                personal = context.run_recognition(PERSONAL_ONLY_NODE, img)
+                if personal and personal.hit:
+                    PrintT(context, "logistics.dispatch_personal_only")
+                    skipped.add(key)
+                    # 关闭司机选择面板，回到列表继续找其他可派遣订单
+                    _tap(controller, *PICKER_CLOSE_POINT)
+                    time.sleep(0.8)
+                    _wait_stable(controller)
+                    personal_only = True
                     break
                 status = context.run_recognition(DISPATCHED_NODE, img)
                 if status and status.hit:
@@ -363,6 +381,8 @@ class LogisticsAutoDispatch(CustomAction):
 
             if limited:
                 break
+            if personal_only:
+                continue
             if not dispatched:
                 logger.warning(
                     "logistics_auto_dispatch: order did not enter dispatched state"

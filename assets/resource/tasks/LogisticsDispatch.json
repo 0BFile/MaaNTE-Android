@@ -464,6 +464,24 @@
                     "threshold": 0.5,
                     "action": "DoNothing"
                 },
+                "LogisticsDispatchPersonalOnlyToast": {
+                    "desc": "当前订单需亲自派送后才可派遣司机提示 OCR",
+                    "recognition": "OCR",
+                    "roi": [
+                        350,
+                        320,
+                        580,
+                        90
+                    ],
+                    "expected": [
+                        "需亲自派送",
+                        "需親自派送",
+                        "亲自派送后才可派遣司机",
+                        "親自派送後才可派遣司機"
+                    ],
+                    "threshold": 0.5,
+                    "action": "DoNothing"
+                },
                 "LogisticsDispatchMapExit": {
                     "desc": "退出同城派送地图/大地图回大世界",
                     "recognition": "DirectHit",

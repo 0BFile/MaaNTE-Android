@@ -128,6 +128,7 @@
     "logistics.dispatch_limit": "[自动物流派遣] 同时派遣数量已达上限，停止派遣",
     "logistics.dispatch_refresh": "[自动物流派遣] 没有可派遣订单，尝试刷新",
     "logistics.dispatch_finished": "[自动物流派遣] 自动派遣结束（成功 %d 单）",
+    "logistics.dispatch_personal_only": "[自动物流派遣] 当前订单需亲自派送后才可派遣司机，跳过该订单",
     "rhythm.android_adjust_time": "[超强音] 当前时间接近打烊或不在营业时间（03:00-15:00），自动调整时间到 %d:00",
     "rhythm.android_time_already": "[超强音] 当前时间 %02d:%02d 已可游玩",
     "rhythm.android_time_done": "[超强音] 时间调整完成",
