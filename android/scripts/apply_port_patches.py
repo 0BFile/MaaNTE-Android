@@ -69,12 +69,6 @@ ANDROID_DISABLED_TASKS = {
     # uses its own FishNewAndroid task so the touch/OCR overrides never apply
     # when FishNew runs on Win32.
     "Fish.json",
-    # ClaimRewards/Furniture/WithdrawMoney desktop tasks stay desktop-only;
-    # Android runs the dedicated *Android.json tasks whose pipeline_override
-    # carries the touch/OCR flow, so the shared desktop pipelines stay intact.
-    "ClaimRewards.json",
-    "Furniture.json",
-    "WithdrawMoney.json",
     # Not ported / not verified on Android yet: keep them desktop-only so the
     # Android task page marks them unsupported until each has a touch/OCR port.
     "MakeCoffee.json",
@@ -582,18 +576,6 @@ def patch_interface() -> None:
         )
     # Android cannot decode .ico; the PNG lives next to interface.json.
     text = text.replace('"icon": "logo.ico"', '"icon": "logo.png"')
-    # Android-only desktop-task replacements must be imported next to their
-    # desktop counterpart so Android builds expose only the *Android.json task.
-    for name, anchor_task in (
-        ("resource/tasks/ClaimRewardsAndroid.json", "ClaimRewards.json"),
-        ("resource/tasks/FurnitureAndroid.json", "Furniture.json"),
-        ("resource/tasks/WithdrawMoneyAndroid.json", "WithdrawMoney.json"),
-    ):
-        if f'"{name}"' not in text:
-            anchor = f'"resource/tasks/{anchor_task}",'
-            if anchor not in text:
-                raise SystemExit(f"{anchor_task} import anchor not found in {path}")
-            text = text.replace(anchor, anchor + f'\n        "{name}",', 1)
     # Android-only auction tasks must be in the import list, otherwise
     # ProjectLoader never sees their task JSON.
     for name in (

@@ -7,9 +7,11 @@
             "description": "$task_withdraw_money_desc",
             "option": [
                 "Restock",
-                "ChooseProduct"
+                "ChooseProduct",
+                "WithdrawMoneyAndroidCompat"
             ],
             "controller": [
+                "Android",
                 "Win32",
                 "Win32-Front"
             ],
@@ -71,6 +73,129 @@
                 }
             ],
             "default_case": "Yes"
+        },
+        "WithdrawMoneyAndroidCompat": {
+            "type": "switch",
+            "label": "$option_android_compat_label",
+            "description": "$option_android_compat_desc",
+            "controller": [
+                "Android"
+            ],
+            "default_case": "Yes",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "label": "$option_switch_case_yes",
+                    "pipeline_override": {
+                        "WithdrawMoneyEntrance": {
+                            "desc": "领取收益入口（Android: 增加固定坐标长按兜底）",
+                            "next": [
+                                "WithdrawMoneyClickCafe",
+                                "WithdrawMoneyClickCafeFixed",
+                                "[JumpBack]SceneAnyEnterCityTycoonsMenu"
+                            ]
+                        },
+                        "WithdrawMoneyClickCafeFixed": {
+                            "desc": "长按一咖舍（Android 固定坐标兜底）",
+                            "recognition": "And",
+                            "all_of": [
+                                "InCityTycoonMenu"
+                            ],
+                            "action": "LongPress",
+                            "target": [
+                                360,
+                                395,
+                                90,
+                                90
+                            ],
+                            "duration": 100,
+                            "next": [
+                                "WithdrawMoneyWithdraw"
+                            ]
+                        },
+                        "WithdrawMoneyClickCafe": {
+                            "desc": "长按一咖舍（Android: 放宽 ROI；「舍」为风格化招牌 OCR 兜底）",
+                            "recognition": {
+                                "type": "OCR",
+                                "param": {
+                                    "roi": [
+                                        320,
+                                        380,
+                                        280,
+                                        160
+                                    ],
+                                    "expected": [
+                                        "一咖舍",
+                                        "(?i)The\\s*Cafe\\s*by\\s*Origen",
+                                        "壱のコーヒー",
+                                        "咖舍",
+                                        "舍"
+                                    ]
+                                }
+                            }
+                        },
+                        "WithdrawMoneyWithdraw": {
+                            "desc": "提取收益（Android: 自定义动作完成提取后直接退出；桌面确认收益/补货/商品列表路径不受影响）",
+                            "recognition": {
+                                "type": "OCR",
+                                "param": {
+                                    "roi": [
+                                        0,
+                                        380,
+                                        1280,
+                                        340
+                                    ],
+                                    "expected": [
+                                        "提取收益",
+                                        "(?i)Withdraw\\s*Earnings",
+                                        "収益受取",
+                                        "수익 인출"
+                                    ],
+                                    "threshold": 0.8
+                                }
+                            },
+                            "action": "Custom",
+                            "custom_action": "withdraw_money_claim",
+                            "next": [
+                                "WithdrawMoneyExit"
+                            ]
+                        },
+                        "确认收益": {
+                            "recognition": {
+                                "type": "OCR",
+                                "param": {
+                                    "roi": [
+                                        200,
+                                        260,
+                                        880,
+                                        360
+                                    ],
+                                    "expected": [
+                                        "确认记录",
+                                        "確認記錄",
+                                        "(?i)Confirm",
+                                        "記録更新",
+                                        "确认",
+                                        "確認",
+                                        "確定",
+                                        "确定",
+                                        "OK",
+                                        "확인"
+                                    ]
+                                }
+                            },
+                            "post_delay": 1000
+                        },
+                        "WithdrawMoneyExit": {
+                            "post_delay": 1000
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "label": "$option_switch_case_no"
+                }
+            ]
         }
     }
 }

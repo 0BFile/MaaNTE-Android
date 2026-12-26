@@ -132,12 +132,9 @@
         // group:Daily
         "resource/tasks/StartGame.json",
         "resource/tasks/ClaimRewards.json",
-        "resource/tasks/ClaimRewardsAndroid.json",
         // group:CityTycoon
         "resource/tasks/Furniture.json",
-        "resource/tasks/FurnitureAndroid.json",
         "resource/tasks/WithdrawMoney.json",
-        "resource/tasks/WithdrawMoneyAndroid.json",
         "resource/tasks/BidKingGiveUp.json",
         "resource/tasks/BidKingIncome.json",
         "resource/tasks/BidKingHammer.json",

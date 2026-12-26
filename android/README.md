@@ -185,9 +185,9 @@ cd android/host
 | 功能 | 状态 | 说明 |
 |---|---|---|
 | 启动游戏（`StartGame`） | ✅ | 启动游戏并等待进入大世界；更新/大版本重启提示适配待补 |
-| 领取奖励（Android `ClaimRewardsAndroid`；桌面端 `ClaimRewards`） | ✅ | OCR/固定坐标，活动奖励优先点全部领取；Android override 独立在 `ClaimRewardsAndroid.json` |
-| 家具领取（Android `FurnitureAndroid`；桌面端 `Furniture`） | ✅ | 一键领取/赋能总览流程；Android override 独立在 `FurnitureAndroid.json` |
-| 领取一咖舍收益（Android `WithdrawMoneyAndroid`；桌面端 `WithdrawMoney`） | ✅ | 上游 v1.7.1 OCR ROI/延迟修复已合并；Android 长按兜底与 `withdraw_money_claim` 独立在 `WithdrawMoneyAndroid.json` |
+| 领取奖励（`ClaimRewards`） | ✅ | OCR/固定坐标，活动奖励优先点全部领取；Android override 放在 `controller: ["Android"]` 的 `ClaimRewardsAndroidCompat` 选项（默认开启），桌面端不生效 |
+| 家具领取（`Furniture`） | ✅ | 一键领取/赋能总览流程；Android override 放在 `controller: ["Android"]` 的 `FurnitureAndroidCompat` 选项（默认开启），桌面端不生效 |
+| 领取一咖舍收益（`WithdrawMoney`） | ✅ | 上游 v1.7.1 OCR ROI/延迟修复已合并；Android 长按兜底与 `withdraw_money_claim` 放在 `controller: ["Android"]` 的 `WithdrawMoneyAndroidCompat` 选项（默认开启），桌面端不生效 |
 | 即刻落槌系列（`BidKingGiveUp` / `BidKingIncome` / `BidKingHammer`） | ✅ | 摆烂放弃 / 领取收益 / 自动即刻落槌 |
 | 旧「自动拍卖之王」（`BidKing`） | 🗑️ 已移除 | 功能已整合进即刻落槌系列；旧任务配置、Pipeline、模板与界面文案已删除 |
 | 钓鱼任务（新）（Android `FishNewAndroid`；桌面端 `FishNew`） | ✅ | 小地图视觉寻路 + 今日推荐钓点路线 + 交互/抛竿/控条；Android 专属 override 独立在 `FishNewAndroid.json`，不污染桌面端 `FishNew`；2026-12-26 湛望角钓点实机跑通上鱼 |

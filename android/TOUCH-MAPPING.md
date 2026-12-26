@@ -122,10 +122,10 @@ Android 系统返回键不可用（只会弹退出游戏），完全不注入 Ba
 
 自动寻路（`FishNavi`）：大世界 `F5` 都市大亨 → 都市闲趣 → 海上钓客 → 渔获市场 → 点「前往今日推荐钓鱼点」→ OCR 右上标题识别今日推荐钓点（理想馆/水菱湖/鹦鹉螺隧道东/落雨庭/鹦鹉螺隧道西/星渚游艇码头/海角广场/湛望角/向阳岛）→ 启用对应路线节点。每个路线 JSON 里静态写死传送点（如 `Shuilinghu.json` → `teleport_point_id: "migeertower"`、`Yingwuluodong.json` → `"huibishoupaimai"`）与 `FishNavigation.json` 的 `segment_index`，不是运行时按距离推断。路线点由游戏原始坐标经 `raw_coordinate_to_map` 仿射变换换算成 11264×11264 大地图像素；水菱湖钓点终点已从 `(5506,3592)` 修正到 `(5500,3593)`（实测交互提示可见位置约 `(5502,3593)`，原终点差约 4px 导致到点后看不到「钓鱼」提示）。寻路中 `local_route_navigation` 开启 `stop_when_fish_prompt`：距当前目标点 ≤30px 时每 0.5s 用当前帧 OCR「钓鱼」提示（ROI `[726,326,182,127]`），命中即松开前进键并提前结束整段路线（避免已经出现交互项还继续走跑到目标点外）；寻路完成后 `FishNewApproachSpot`（`fish_approach_spot`）先等提示出现，仍没有则按住 W 0.16s 小步补进最多 4 次，最后水平转镜头 12 步找提示；找不到则返回失败上报任务失败。以上 Android override/选项都放在独立任务 `FishNewAndroid`（`assets/resource/tasks/FishNewAndroid.json`）；`Fish.json` 仅保留桌面端 `Fish`/`FishNew`，电脑端不再套用 Android 的坐标/ROI/固定点击覆盖。**实机验证（2026-12-26 湛望角 segment 8）**：App 重启加载新 Python 后，寻路在 `current=(3986,7411)` 距终点 6.1px 时 OCR 命中「钓鱼」，提前停止并进入钓鱼准备，随后抛竿、上鱼、完成一次钓鱼（用时 4 分 26 秒）。注意：热更新 `agent/` Python 文件后必须强制停止并重开 App，旧进程不会加载新代码（之前「只移动不交互」就是旧进程未重开导致）。鹦鹉螺隧道东（惠比寿拍卖行传送）路线中段和终点前（约 `(5545,5994)`、`(5529,6104)`）有障碍/海边遮阳伞，通用卡住脱困会左右斜走绕过（若仍频繁卡住需要重录 segment 3 路线）。
 
-## 4.0 领取一咖舍收益（Android `WithdrawMoneyAndroid`；桌面端 `WithdrawMoney`）
+## 4.0 领取一咖舍收益（`WithdrawMoney`，Android 通过 `WithdrawMoneyAndroidCompat` 选项生效）
 
 - 点「提取收益」后在 3 秒窗口内每 0.5 秒轮询，完整句匹配横幅提示「没有收益可以领取」或「收益结算中，请稍后再试」（OCR ROI `[200,320,880,80]`，在 `withdraw_money_claim` 自定义动作里检测）：打印错误日志（`withdraw.no_income` / `withdraw.settling`）并返回 `success=False`，让任务直接报错失败并跳过任务；窗口内既无提示也无「确认收益」时重试最多 3 次，最终仍未确认则点空白收起界面并返回 `success=False`（`withdraw.confirm_missing` / `withdraw.withdraw_not_found`），不再静默上报成功。
-- Android 专属节点/override（放宽 ROI、固定长按兜底、`withdraw_money_claim`）放在独立任务 `WithdrawMoneyAndroid.json`；共享 `WithdrawMoney` base pipeline 恢复上游桌面流程，`确认收益 → 点击补货 / WithdrawMoneyEnterItemList` 与 `Restock`/`ChooseProduct` 在桌面端重新可达。
+- Android 专属节点/override（放宽 ROI、固定长按兜底、`withdraw_money_claim`）放在 `WithdrawMoney` 任务内 `controller: ["Android"]` 的 `WithdrawMoneyAndroidCompat` 选项默认 case 中；桌面端该 option 不生效，共享 `WithdrawMoney` base pipeline 保持上游桌面流程，`确认收益 → 点击补货 / WithdrawMoneyEnterItemList` 与 `Restock`/`ChooseProduct` 在桌面端仍然可达。
 - 上游电脑端（v1.7.1）的 `WithdrawMoneyWithdraw` 只是 `Click` 后等待 `确认收益` OCR，没有对这两种提示做专门处理；出现提示时不会出现确认按钮，最终只能等到超时/任务失败。
 
 ## 4.1 自动物流派遣（`LogisticsDispatch`，都市闲趣组）
