@@ -8,8 +8,10 @@
             "__ScenePrivateMenuListEnterWorld",
             "__ScenePrivateMiniWorldEnterWorld",
             "__ScenePrivateAnyEnterWorldSuccess",
+            "[JumpBack]SceneStartupRestartRequired",
             "[JumpBack]SceneStartupLogo",
             "[JumpBack]SceneStartupNotice",
+            "[JumpBack]SceneStartupUpdateDownload",
             "[JumpBack]SceneStartupVerify",
             "[JumpBack]SceneLoginAccount",
             "[JumpBack]SceneLoginContinue",
@@ -50,6 +52,7 @@
         "pre_delay": 0,
         "post_delay": 0,
         "next": [
+            "[JumpBack]SceneStartupRestartRequired",
             "SceneLoadingType2",
             "__ScenePrivateNextTrue"
         ]
@@ -119,6 +122,29 @@
         "post_delay": 1000,
         "rate_limit": 0,
         "next": ["SceneStartupVerify", "__ScenePrivateNextTrue"]
+    },
+    "SceneStartupUpdateDownload": {
+        "desc": "更新下载基础资源/资源更新完成提示（OCR 等待，不做退出操作）",
+        "recognition": "OCR",
+        "roi": [0, 640, 1280, 80],
+        "expected": ["正在下载", "下载基础资源", "支持后台更新", "支持後台更新", "资源更新", "正在更新", "正在下載"],
+        "threshold": 0.5,
+        "pre_delay": 0,
+        "post_delay": 1500,
+        "rate_limit": 0,
+        "next": ["SceneStartupUpdateDownload", "__ScenePrivateNextTrue"]
+    },
+    "SceneStartupRestartRequired": {
+        "desc": "更新完成弹窗「需要重启应用」→ 点击重启按钮",
+        "recognition": "OCR",
+        "roi": [300, 260, 680, 140],
+        "expected": ["需要重启应用", "需要重啟應用", "需要重启游戏", "需要重啟遊戲", "(?i)Restart\\s+required", "再起動が必要", "재시작 필요"],
+        "threshold": 0.5,
+        "action": "Click",
+        "target": [635, 482],
+        "pre_delay": 0,
+        "post_delay": 2500,
+        "rate_limit": 0
     },
     "SceneLoginContinue": {
         "desc": "登录页：识别「进入游戏」，Android 点击屏幕正中央",

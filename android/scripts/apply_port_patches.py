@@ -129,6 +129,29 @@ SCENE_OCR_NODES = '''    "SceneStartupLogo": {
         "rate_limit": 0,
         "next": ["SceneStartupVerify", "__ScenePrivateNextTrue"]
     },
+    "SceneStartupUpdateDownload": {
+        "desc": "更新下载基础资源/资源更新完成提示（OCR 等待，不做退出操作）",
+        "recognition": "OCR",
+        "roi": [0, 640, 1280, 80],
+        "expected": ["正在下载", "下载基础资源", "支持后台更新", "支持後台更新", "资源更新", "正在更新", "正在下載"],
+        "threshold": 0.5,
+        "pre_delay": 0,
+        "post_delay": 1500,
+        "rate_limit": 0,
+        "next": ["SceneStartupUpdateDownload", "__ScenePrivateNextTrue"]
+    },
+    "SceneStartupRestartRequired": {
+        "desc": "更新完成弹窗「需要重启应用」→ 点击重启按钮",
+        "recognition": "OCR",
+        "roi": [300, 260, 680, 140],
+        "expected": ["需要重启应用", "需要重啟應用", "需要重启游戏", "需要重啟遊戲", "(?i)Restart\\\\s+required", "再起動が必要", "재시작 필요"],
+        "threshold": 0.5,
+        "action": "Click",
+        "target": [635, 482],
+        "pre_delay": 0,
+        "post_delay": 2500,
+        "rate_limit": 0
+    },
     "SceneLoginContinue": {
         "desc": "登录页：识别「进入游戏」，Android 点击屏幕正中央",
         "recognition": "OCR",
@@ -603,8 +626,10 @@ def patch_scene_ocr() -> None:
             "__ScenePrivateMenuListEnterWorld",
             "__ScenePrivateMiniWorldEnterWorld",
             "__ScenePrivateAnyEnterWorldSuccess",
+            "[JumpBack]SceneStartupRestartRequired",
             "[JumpBack]SceneStartupLogo",
             "[JumpBack]SceneStartupNotice",
+            "[JumpBack]SceneStartupUpdateDownload",
             "[JumpBack]SceneStartupVerify",
             "[JumpBack]SceneLoginAccount",
             "[JumpBack]SceneLoginContinue",
@@ -618,6 +643,96 @@ def patch_scene_ocr() -> None:
         text = text[:block_start] + block + text[block_end:]
 
     write(path, text)
+
+
+def patch_startup_update_prompts() -> None:
+    """Keep the update download / restart-required prompt nodes in patched trees."""
+    path = SCENE_INTERFACE
+    text = read(path)
+    changed = False
+
+    anchor = '    "SceneLoginContinue": {'
+    additions = ""
+    if '"SceneStartupUpdateDownload"' not in text:
+        additions += '''    "SceneStartupUpdateDownload": {
+        "desc": "更新下载基础资源/资源更新完成提示（OCR 等待，不做退出操作）",
+        "recognition": "OCR",
+        "roi": [0, 640, 1280, 80],
+        "expected": ["正在下载", "下载基础资源", "支持后台更新", "支持後台更新", "资源更新", "正在更新", "正在下載"],
+        "threshold": 0.5,
+        "pre_delay": 0,
+        "post_delay": 1500,
+        "rate_limit": 0,
+        "next": ["SceneStartupUpdateDownload", "__ScenePrivateNextTrue"]
+    },
+'''
+    if '"SceneStartupRestartRequired"' not in text:
+        additions += '''    "SceneStartupRestartRequired": {
+        "desc": "更新完成弹窗「需要重启应用」→ 点击重启按钮",
+        "recognition": "OCR",
+        "roi": [300, 260, 680, 140],
+        "expected": ["需要重启应用", "需要重啟應用", "需要重启游戏", "需要重啟遊戲", "(?i)Restart\\\\s+required", "再起動が必要", "재시작 필요"],
+        "threshold": 0.5,
+        "action": "Click",
+        "target": [635, 482],
+        "pre_delay": 0,
+        "post_delay": 2500,
+        "rate_limit": 0
+    },
+'''
+    if additions:
+        if anchor not in text:
+            raise SystemExit(f"SceneLoginContinue anchor not found in {path}")
+        text = text.replace(anchor, additions + anchor, 1)
+        changed = True
+
+    block_start = text.index('"SceneAnyEnterWorld"')
+    block_end = text.index('"SceneLoadingType1"', block_start)
+    block = text[block_start:block_end]
+    if '"[JumpBack]SceneStartupRestartRequired"' not in block:
+        marker = '            "[JumpBack]__SceneCheckOSD",\n'
+        if marker in block:
+            block = block.replace(
+                marker,
+                marker + '            "[JumpBack]SceneStartupRestartRequired",\n',
+                1,
+            )
+            text = text[:block_start] + block + text[block_end:]
+            changed = True
+    block_start = text.index('"SceneAnyEnterWorld"')
+    block_end = text.index('"SceneLoadingType1"', block_start)
+    block = text[block_start:block_end]
+    if '"[JumpBack]SceneStartupUpdateDownload"' not in block:
+        marker = '            "[JumpBack]SceneStartupNotice",\n'
+        if marker in block:
+            block = block.replace(
+                marker,
+                marker + '            "[JumpBack]SceneStartupUpdateDownload",\n',
+                1,
+            )
+            text = text[:block_start] + block + text[block_end:]
+            changed = True
+
+    start = text.find('"SceneLoadingType2": {')
+    if start >= 0:
+        end = text.find('"SceneClickBlankToExit"', start)
+        block = text[start:end]
+        if '"[JumpBack]SceneStartupRestartRequired"' not in block:
+            old_next = '''        "next": [
+            "SceneLoadingType2",
+            "__ScenePrivateNextTrue"
+        ]'''
+            new_next = '''        "next": [
+            "[JumpBack]SceneStartupRestartRequired",
+            "SceneLoadingType2",
+            "__ScenePrivateNextTrue"
+        ]'''
+            if old_next in block:
+                text = text[:start] + block.replace(old_next, new_next, 1) + text[end:]
+                changed = True
+
+    if changed:
+        write(path, text)
 
 
 def patch_reconnect_dialog() -> None:
@@ -1649,6 +1764,7 @@ def main() -> None:
     patch_interface()
     patch_locales()
     patch_scene_ocr()
+    patch_startup_update_prompts()
     patch_reconnect_dialog()
     patch_phone_menu_exit()
     patch_inworld_ocr()

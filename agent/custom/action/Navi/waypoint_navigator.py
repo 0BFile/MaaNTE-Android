@@ -19,8 +19,17 @@ from .map_locator import MapLocator
 logger = get_logger(__name__)
 
 _KEY_W = 87
+_KEY_A = 65
+_KEY_D = 68
+_KEY_S = 83
 _KEY_SPACE = 0x20
 _NETWORK_FRAME_INTERVAL = 1.0 / 60.0
+# 单次 update（截图+定位+朝向）耗时超过该值时，按低性能模式每帧只前进一个短脉冲，
+# 避免感知更新期间 W 一直按住导致低帧率下盲走/冲过路径点或撞墙。
+_SLOW_UPDATE_SECONDS = 0.40
+# 持续卡住多久后执行一次绕障动作（后退 + 侧向斜走），替代单纯后退。
+_STUCK_ESCAPE_SECONDS = 3.0
+_STUCK_ESCAPE_INTERVAL = 3.0
 
 # 单次截图的最长等待时间：截图卡住时也必须回到循环顶部，让寻路超时和
 # 任务停止信号有机会生效，避免整个路径点被一次卡死的截图拖住。
@@ -324,6 +333,7 @@ class WaypointNavigator:
         progress_since = time.monotonic()
         next_unstick_jump = 0.0
         next_backoff = 0.0
+        escape_cycle = 0
         self.turn_pid.reset()
         self.last_stop_reason = None
 
@@ -340,7 +350,9 @@ class WaypointNavigator:
                 return False
 
             started = time.perf_counter()
+            update_started = time.perf_counter()
             result = self.update(deadline)
+            update_cost = time.perf_counter() - update_started
 
             if result is None:
                 stall_anchor = None
@@ -472,7 +484,11 @@ class WaypointNavigator:
 
             if stuck:
                 # 视觉模式卡住：停止转视角，周期性跳跃尝试翻越，持续卡住则后退一步
-                if self.stuck_jump_enabled and now >= next_unstick_jump:
+                if (
+                    self.stuck_jump_enabled
+                    and now >= next_unstick_jump
+                    and abs(angle_delta) <= 30.0
+                ):
                     logger.info(
                         "WaypointNavigator stuck jump: target=%s current=%s "
                         "distance=%.1f angle_delta=%.1f stuck=%.1fs",
@@ -484,19 +500,18 @@ class WaypointNavigator:
                     )
                     self.jump()
                     next_unstick_jump = now + 1.2
-                if stuck_seconds >= 4.0 and now >= next_backoff:
+                if stuck_seconds >= _STUCK_ESCAPE_SECONDS and now >= next_backoff:
                     logger.info(
-                        "WaypointNavigator stuck backoff: target=%s current=%s",
+                        "WaypointNavigator stuck escape: target=%s current=%s "
+                        "angle_delta=%.1f cycle=%d",
                         target,
                         location.point,
+                        angle_delta,
+                        escape_cycle,
                     )
-                    self.release()
-                    try:
-                        self.controller.post_key_down(83).wait()  # S 后退
-                        time.sleep(0.4)
-                    finally:
-                        self.controller.post_key_up(83).wait()
-                    next_backoff = time.monotonic() + 4.0
+                    self._escape_maneuver(escape_cycle, angle_delta)
+                    escape_cycle += 1
+                    next_backoff = time.monotonic() + _STUCK_ESCAPE_INTERVAL
                     progress_anchor = None
                     progress_since = time.monotonic()
 
@@ -504,6 +519,11 @@ class WaypointNavigator:
                 self.release()
                 self.last_stop_reason = "stopped"
                 return False
+
+            if update_cost >= _SLOW_UPDATE_SECONDS:
+                # 低性能：感知更新慢，先松开前进键，下一帧重新按一个脉冲，
+                # 防止截图/定位期间角色一直向前跑而走错路。
+                self.release_forward()
 
             now = time.monotonic()
             if now - last_log_time >= 2.0:
@@ -535,6 +555,47 @@ class WaypointNavigator:
         self.controller.post_key_down(_KEY_W).wait()
         self.w_down = True
         self._last_w_down_at = now
+
+    def release_forward(self) -> None:
+        """只松开前进键，不重置转向 PID（低性能脉冲模式使用）。"""
+        self._last_w_down_at = 0.0
+        if self.w_down:
+            try:
+                self.controller.post_key_up(_KEY_W).wait()
+            finally:
+                self.w_down = False
+
+    def _hold_keys(self, keys: list[int], duration: float) -> None:
+        try:
+            for key in keys:
+                self.controller.post_key_down(key).wait()
+            end = time.monotonic() + duration
+            while time.monotonic() < end:
+                if self.context.tasker.stopping:
+                    break
+                time.sleep(min(0.05, max(0.0, end - time.monotonic())))
+        finally:
+            for key in reversed(keys):
+                try:
+                    self.controller.post_key_up(key).wait()
+                except Exception:  # noqa: BLE001 - 松开按键失败不阻塞脱困
+                    pass
+
+    def _escape_maneuver(self, cycle: int, angle_delta: float) -> None:
+        """卡住后的绕障动作：后退 + 斜向（W+A / W+D）绕过墙角/伞等障碍。
+
+        优先朝目标偏转的一侧斜走，并左右交替；每两次加长后退距离。
+        """
+        self.release()
+        side = _KEY_A if angle_delta < 0 else _KEY_D
+        if cycle % 2 == 1:
+            side = _KEY_D if side == _KEY_A else _KEY_A
+        if cycle % 4 < 2:
+            self._hold_keys([_KEY_S], 0.4)
+            self._hold_keys([_KEY_W, side], 0.55)
+        else:
+            self._hold_keys([_KEY_S], 0.8)
+            self._hold_keys([_KEY_W, side], 0.75)
 
     def release(self) -> None:
         self.turn_pid.reset()
