@@ -400,26 +400,40 @@ def set_time_target(
             settled = True
             break
         time.sleep(0.5)
+    if not settled:
+        logger.warning(
+            "adjust_game_time: time-lapse animation did not settle in time after confirm"
+        )
+        return False
     time.sleep(0.4)
     img = _fresh_image(context)
     now = read_game_time(context, img)
-    if now is not None:
-        logger.info(
-            "adjust_game_time: applied (settled=%s), now=%02d:%02d",
+    if now is None:
+        # 动画刚结束时间数字可能还在刷新，短暂重读一次
+        time.sleep(0.4)
+        img = _fresh_image(context)
+        now = read_game_time(context, img)
+    if now is None:
+        logger.warning(
+            "adjust_game_time: failed to read time after confirm (settled=%s)",
             settled,
+        )
+        return False
+    logger.info(
+        "adjust_game_time: applied (settled=%s), now=%02d:%02d",
+        settled,
+        now[0],
+        now[1],
+    )
+    if now[0] != hour or abs(now[1] - minute) > 5:
+        logger.warning(
+            "adjust_game_time: time after confirm=%02d:%02d target=%02d:%02d",
             now[0],
             now[1],
+            hour,
+            minute,
         )
-        if now[0] != hour or abs(now[1] - minute) > 5:
-            logger.warning(
-                "adjust_game_time: time after confirm=%02d:%02d target=%02d:%02d",
-                now[0],
-                now[1],
-                hour,
-                minute,
-            )
-    elif not settled:
-        logger.warning("adjust_game_time: time-lapse animation did not settle in time")
+        return False
     return True
 
 

@@ -130,6 +130,8 @@
     "logistics.dispatch_finished": "[自动物流派遣] 自动派遣结束（成功 %d 单）",
     "withdraw.no_income": "[领取一咖舍收益] 没有收益可以领取，报错并跳过任务",
     "withdraw.settling": "[领取一咖舍收益] 收益结算中，请稍后再试，报错并跳过任务",
+    "withdraw.withdraw_not_found": "[领取一咖舍收益] 未找到「提取收益」按钮，报错并跳过任务",
+    "withdraw.confirm_missing": "[领取一咖舍收益] 未出现「确认收益」弹窗，收益提取失败，报错并跳过任务",
     "fish.stop_on_prompt": "[钓鱼任务] 已出现「钓鱼」交互提示，提前结束寻路",
     "logistics.dispatch_personal_only": "[自动物流派遣] 当前订单需亲自派送后才可派遣司机，跳过该订单",
     "rhythm.android_adjust_time": "[超强音] 当前时间接近打烊或不在营业时间（03:00-15:00），自动调整时间到 %d:00",

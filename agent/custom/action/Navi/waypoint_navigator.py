@@ -328,6 +328,19 @@ class WaypointNavigator:
     def move_to(
         self, target: tuple[int, int], *, jump_when_stuck: bool = False
     ) -> bool:
+        try:
+            return self._move_to(target, jump_when_stuck=jump_when_stuck)
+        except Exception:
+            # 任何异常退出都要松开按住的按键，避免把 W/空格留在按下状态。
+            try:
+                self.release()
+            except Exception as exc:  # noqa: BLE001 - 保留原始异常
+                logger.warning("WaypointNavigator release on error failed: %s", exc)
+            raise
+
+    def _move_to(
+        self, target: tuple[int, int], *, jump_when_stuck: bool = False
+    ) -> bool:
         target_x, target_y = target
         deadline = (
             time.monotonic() + self.max_duration
@@ -366,6 +379,10 @@ class WaypointNavigator:
 
             if result is None:
                 stall_anchor = None
+                progress_anchor = None
+                # 截图卡住/超时导致本帧无法定位：先松开前进键，
+                # 避免在下一帧感知更新完成前一直按住 W 盲走。
+                self.release_forward()
                 self.sleep_remaining(started)
                 continue
             location, angle = result
@@ -589,9 +606,17 @@ class WaypointNavigator:
         now = time.monotonic()
         if self.w_down and now - self._last_w_down_at < self.key_refresh_interval:
             return
-        self.controller.post_key_down(_KEY_W).wait()
+        # 先记录按下状态再发按键：即使 post_key_down 抛异常，release() 也会补发松开。
         self.w_down = True
         self._last_w_down_at = now
+        try:
+            self.controller.post_key_down(_KEY_W).wait()
+        except Exception:
+            try:
+                self.release_forward()
+            except Exception as exc:  # noqa: BLE001 - 保留原始异常
+                logger.warning("WaypointNavigator release_forward failed: %s", exc)
+            raise
 
     def release_forward(self) -> None:
         """只松开前进键，不重置转向 PID（低性能脉冲模式使用）。"""

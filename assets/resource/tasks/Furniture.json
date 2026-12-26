@@ -6,7 +6,6 @@
             "entry": "FurnitureEntrance",
             "description": "$task_furniture_desc",
             "controller": [
-                "Android",
                 "Win32-Front"
             ],
             "group": [

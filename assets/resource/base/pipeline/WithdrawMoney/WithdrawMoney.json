@@ -3,48 +3,28 @@
         "desc": "领取收益入口",
         "next": [
             "WithdrawMoneyClickCafe",
-            "WithdrawMoneyClickCafeFixed",
             "[JumpBack]SceneAnyEnterCityTycoonsMenu"
         ]
     },
-        "WithdrawMoneyClickCafeFixed": {
-        "desc": "长按一咖舍（Android 固定坐标兜底）",
-        "recognition": "And",
-        "all_of": [
-            "InCityTycoonMenu"
-        ],
-        "action": "LongPress",
-        "target": [
-            360,
-            395,
-            90,
-            90
-        ],
-        "duration": 100,
-        "next": [
-            "WithdrawMoneyWithdraw"
-        ]
-    },
-"WithdrawMoneyClickCafe": {
+    "WithdrawMoneyClickCafe": {
         "recognition": {
             "type": "OCR",
             "param": {
                 "roi": [
-                    320,
-                    380,
-                    280,
-                    160
+                    473,
+                    434,
+                    123,
+                    101
                 ],
                 "expected": [
                     "一咖舍",
                     "(?i)The\\s*Cafe\\s*by\\s*Origen",
                     "壱のコーヒー",
-                    "咖舍",
-                    "舍"
+                    "咖舍"
                 ]
             }
         },
-        "action": "LongPress", //click默认模式失效
+        "action": "LongPress",
         "duration": 100,
         "next": [
             "WithdrawMoneyWithdraw"
@@ -55,10 +35,10 @@
             "type": "OCR",
             "param": {
                 "roi": [
-                    0,
-                    380,
-                    1280,
-                    340
+                    151,
+                    608,
+                    174,
+                    43
                 ],
                 "expected": [
                     "提取收益",
@@ -69,10 +49,9 @@
                 "threshold": 0.8
             }
         },
-        "action": "Custom",
-        "custom_action": "withdraw_money_claim",
+        "action": "Click",
         "next": [
-            "WithdrawMoneyExit"
+            "确认收益"
         ]
     },
     "确认收益": {
@@ -80,10 +59,10 @@
             "type": "OCR",
             "param": {
                 "roi": [
-                    200,
-                    260,
-                    880,
-                    360
+                    540,
+                    589,
+                    198,
+                    44
                 ],
                 "expected": [
                     "确认记录",
@@ -100,7 +79,6 @@
             }
         },
         "action": "Click",
-        "post_delay": 1000,
         "next": [
             "[JumpBack]SceneClickBlankToExit",
             "[JumpBack]WithdrawMoneyEnterItemList",
@@ -381,7 +359,7 @@
     "WithdrawMoneyExit": {
         "desc": "提取收益任务出口",
         "pre_delay": 0,
-        "post_delay": 1000,
+        "post_delay": 0,
         "rate_limit": 0
     }
 }

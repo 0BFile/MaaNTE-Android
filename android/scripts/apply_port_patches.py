@@ -69,6 +69,12 @@ ANDROID_DISABLED_TASKS = {
     # uses its own FishNewAndroid task so the touch/OCR overrides never apply
     # when FishNew runs on Win32.
     "Fish.json",
+    # ClaimRewards/Furniture/WithdrawMoney desktop tasks stay desktop-only;
+    # Android runs the dedicated *Android.json tasks whose pipeline_override
+    # carries the touch/OCR flow, so the shared desktop pipelines stay intact.
+    "ClaimRewards.json",
+    "Furniture.json",
+    "WithdrawMoney.json",
     # Not ported / not verified on Android yet: keep them desktop-only so the
     # Android task page marks them unsupported until each has a touch/OCR port.
     "MakeCoffee.json",
@@ -92,10 +98,6 @@ SCENE_WORLD = ASSETS / "resource" / "base" / "pipeline" / "SceneManager" / "Scen
 SCENE_CITY_TYCOON = (
     ASSETS / "resource" / "base" / "pipeline" / "SceneManager" / "SceneCityTycoon.json"
 )
-FURNITURE_PIPELINE = (
-    ASSETS / "resource" / "base" / "pipeline" / "Furniture" / "Furniture.json"
-)
-
 # OCR-only startup/login interface nodes.  The Android client does not accept
 # keyboard input, and the old fallback (Esc -> top-right tap) spammed the map
 # button while the game was still checking resources or logging in.  These
@@ -193,6 +195,52 @@ SCENE_OCR_NODES = '''    "SceneStartupLogo": {
             "[JumpBack]SceneLoginContinue"
         ]
     }'''
+
+# Single source for Scene startup/login wiring: node definitions live in
+# SCENE_OCR_NODES; these constants describe how they are wired into Scene.json.
+SCENE_ANY_ENTER_WORLD_NEXT = [
+    "[JumpBack]__SceneCheckOSD",
+    "__ScenePrivateMenuListEnterWorld",
+    "__ScenePrivateMiniWorldEnterWorld",
+    "__ScenePrivateAnyEnterWorldSuccess",
+    "[JumpBack]SceneStartupRestartRequired",
+    "[JumpBack]SceneStartupLogo",
+    "[JumpBack]SceneStartupNotice",
+    "[JumpBack]SceneStartupUpdateDownload",
+    "[JumpBack]SceneStartupVerify",
+    "[JumpBack]SceneLoginAccount",
+    "[JumpBack]SceneLoginContinue",
+    "[JumpBack]__ScenePrivateLogin",
+    "[JumpBack]SceneLoadingType1",
+    "[JumpBack]SceneLoadingType2",
+    "[JumpBack]SceneClickCloseButton",
+    "[JumpBack]__ScenePrivateAnyExit",
+]
+SCENE_STARTUP_PROMPT_NODES = (
+    "SceneStartupUpdateDownload",
+    "SceneStartupRestartRequired",
+)
+SCENE_STARTUP_PROMPT_WORLD_ANCHORS = (
+    ("SceneStartupRestartRequired", "[JumpBack]__SceneCheckOSD"),
+    ("SceneStartupUpdateDownload", "[JumpBack]SceneStartupNotice"),
+)
+SCENE_LOADING_TYPE2_NEXT = [
+    "[JumpBack]SceneStartupRestartRequired",
+    "SceneLoadingType2",
+    "__ScenePrivateNextTrue",
+]
+
+
+def scene_startup_node_block(name: str) -> str:
+    """Return the standalone node block for ``name`` from SCENE_OCR_NODES."""
+    start = SCENE_OCR_NODES.index(f'    "{name}": {{')
+    end = SCENE_OCR_NODES.index("\n    }", start) + len("\n    }")
+    return SCENE_OCR_NODES[start:end]
+
+
+def format_scene_next(entries: list[str]) -> str:
+    body = ",\n".join(f'            "{entry}"' for entry in entries)
+    return f'"next": [\n{body}\n        ]'
 
 
 def read(path: Path) -> str:
@@ -534,6 +582,18 @@ def patch_interface() -> None:
         )
     # Android cannot decode .ico; the PNG lives next to interface.json.
     text = text.replace('"icon": "logo.ico"', '"icon": "logo.png"')
+    # Android-only desktop-task replacements must be imported next to their
+    # desktop counterpart so Android builds expose only the *Android.json task.
+    for name, anchor_task in (
+        ("resource/tasks/ClaimRewardsAndroid.json", "ClaimRewards.json"),
+        ("resource/tasks/FurnitureAndroid.json", "Furniture.json"),
+        ("resource/tasks/WithdrawMoneyAndroid.json", "WithdrawMoney.json"),
+    ):
+        if f'"{name}"' not in text:
+            anchor = f'"resource/tasks/{anchor_task}",'
+            if anchor not in text:
+                raise SystemExit(f"{anchor_task} import anchor not found in {path}")
+            text = text.replace(anchor, anchor + f'\n        "{name}",', 1)
     # Android-only auction tasks must be in the import list, otherwise
     # ProjectLoader never sees their task JSON.
     for name in (
@@ -626,24 +686,7 @@ def patch_scene_ocr() -> None:
         )
         if not match:
             raise SystemExit(f"SceneAnyEnterWorld next list not found in {path}")
-        new_next = '''"next": [
-            "[JumpBack]__SceneCheckOSD",
-            "__ScenePrivateMenuListEnterWorld",
-            "__ScenePrivateMiniWorldEnterWorld",
-            "__ScenePrivateAnyEnterWorldSuccess",
-            "[JumpBack]SceneStartupRestartRequired",
-            "[JumpBack]SceneStartupLogo",
-            "[JumpBack]SceneStartupNotice",
-            "[JumpBack]SceneStartupUpdateDownload",
-            "[JumpBack]SceneStartupVerify",
-            "[JumpBack]SceneLoginAccount",
-            "[JumpBack]SceneLoginContinue",
-            "[JumpBack]__ScenePrivateLogin",
-            "[JumpBack]SceneLoadingType1",
-            "[JumpBack]SceneLoadingType2",
-            "[JumpBack]SceneClickCloseButton",
-            "[JumpBack]__ScenePrivateAnyExit"
-        ]'''
+        new_next = format_scene_next(SCENE_ANY_ENTER_WORLD_NEXT)
         block = block[: match.start()] + new_next + block[match.end():]
         text = text[:block_start] + block + text[block_end:]
 
@@ -658,80 +701,40 @@ def patch_startup_update_prompts() -> None:
 
     anchor = '    "SceneLoginContinue": {'
     additions = ""
-    if '"SceneStartupUpdateDownload"' not in text:
-        additions += '''    "SceneStartupUpdateDownload": {
-        "desc": "更新下载基础资源/资源更新完成提示（OCR 等待，不做退出操作）",
-        "recognition": "OCR",
-        "roi": [0, 640, 1280, 80],
-        "expected": ["正在下载", "下载基础资源", "支持后台更新", "支持後台更新", "资源更新", "正在更新", "正在下載"],
-        "threshold": 0.5,
-        "pre_delay": 0,
-        "post_delay": 1500,
-        "rate_limit": 0,
-        "next": ["SceneStartupUpdateDownload", "__ScenePrivateNextTrue"]
-    },
-'''
-    if '"SceneStartupRestartRequired"' not in text:
-        additions += '''    "SceneStartupRestartRequired": {
-        "desc": "更新完成弹窗「需要重启应用」→ 点击重启按钮",
-        "recognition": "OCR",
-        "roi": [300, 260, 680, 140],
-        "expected": ["需要重启应用", "需要重啟應用", "需要重启游戏", "需要重啟遊戲", "(?i)Restart\\\\s+required", "再起動が必要", "재시작 필요"],
-        "threshold": 0.5,
-        "action": "Click",
-        "target": [635, 482],
-        "pre_delay": 0,
-        "post_delay": 2500,
-        "rate_limit": 0
-    },
-'''
+    for node_name in SCENE_STARTUP_PROMPT_NODES:
+        if f'"{node_name}"' not in text:
+            additions += scene_startup_node_block(node_name) + ",\n"
     if additions:
         if anchor not in text:
             raise SystemExit(f"SceneLoginContinue anchor not found in {path}")
         text = text.replace(anchor, additions + anchor, 1)
         changed = True
 
-    block_start = text.index('"SceneAnyEnterWorld"')
-    block_end = text.index('"SceneLoadingType1"', block_start)
-    block = text[block_start:block_end]
-    if '"[JumpBack]SceneStartupRestartRequired"' not in block:
-        marker = '            "[JumpBack]__SceneCheckOSD",\n'
-        if marker in block:
-            block = block.replace(
-                marker,
-                marker + '            "[JumpBack]SceneStartupRestartRequired",\n',
-                1,
-            )
-            text = text[:block_start] + block + text[block_end:]
-            changed = True
-    block_start = text.index('"SceneAnyEnterWorld"')
-    block_end = text.index('"SceneLoadingType1"', block_start)
-    block = text[block_start:block_end]
-    if '"[JumpBack]SceneStartupUpdateDownload"' not in block:
-        marker = '            "[JumpBack]SceneStartupNotice",\n'
-        if marker in block:
-            block = block.replace(
-                marker,
-                marker + '            "[JumpBack]SceneStartupUpdateDownload",\n',
-                1,
-            )
-            text = text[:block_start] + block + text[block_end:]
-            changed = True
+    for node_name, previous_entry in SCENE_STARTUP_PROMPT_WORLD_ANCHORS:
+        block_start = text.index('"SceneAnyEnterWorld"')
+        block_end = text.index('"SceneLoadingType1"', block_start)
+        block = text[block_start:block_end]
+        entry = f"[JumpBack]{node_name}"
+        if f'"{entry}"' not in block:
+            marker = f'            "{previous_entry}",\n'
+            if marker in block:
+                block = block.replace(
+                    marker,
+                    marker + f'            "{entry}",\n',
+                    1,
+                )
+                text = text[:block_start] + block + text[block_end:]
+                changed = True
 
     start = text.find('"SceneLoadingType2": {')
     if start >= 0:
         end = text.find('"SceneClickBlankToExit"', start)
         block = text[start:end]
         if '"[JumpBack]SceneStartupRestartRequired"' not in block:
-            old_next = '''        "next": [
-            "SceneLoadingType2",
-            "__ScenePrivateNextTrue"
-        ]'''
-            new_next = '''        "next": [
-            "[JumpBack]SceneStartupRestartRequired",
-            "SceneLoadingType2",
-            "__ScenePrivateNextTrue"
-        ]'''
+            old_next = "        " + format_scene_next(
+                ["SceneLoadingType2", "__ScenePrivateNextTrue"]
+            )
+            new_next = "        " + format_scene_next(SCENE_LOADING_TYPE2_NEXT)
             if old_next in block:
                 text = text[:start] + block.replace(old_next, new_next, 1) + text[end:]
                 changed = True
@@ -1229,119 +1232,6 @@ def patch_scene_menu_status_ocr() -> None:
     write(path, text)
 
 
-def patch_withdraw_money_android() -> None:
-    """Long-press 一咖舍 at the Android city-map position.
-
-    The desktop ROI starts at x=473; on the phone the 「一咖舍」 button sits
-    around (405, 445), so the OCR never saw it and WithdrawMoney spun on the
-    city menu.  Keep OCR first and add a fixed-coordinate long-press fallback
-    for the stylised label.
-    """
-    path = (
-        ASSETS
-        / "resource"
-        / "base"
-        / "pipeline"
-        / "WithdrawMoney"
-        / "WithdrawMoney.json"
-    )
-    text = read(path)
-    changed = False
-    start = text.index('"WithdrawMoneyClickCafe": {')
-    end = text.index('"WithdrawMoneyWithdraw": {', start)
-    block = text[start:end]
-    old_roi = '''                "roi": [
-                    473,
-                    434,
-                    123,
-                    101
-                ],'''
-    new_roi = '''                "roi": [
-                    320,
-                    380,
-                    180,
-                    140
-                ],'''
-    if old_roi in block:
-        block = block.replace(old_roi, new_roi, 1)
-        text = text[:start] + block + text[end:]
-        changed = True
-
-    start = text.index('"WithdrawMoneyEntrance": {')
-    end = text.index('"WithdrawMoneyClickCafe": {', start)
-    entrance = text[start:end]
-    if '"WithdrawMoneyClickCafeFixed"' not in entrance:
-        old_next = '            "WithdrawMoneyClickCafe",\n'
-        new_next = (
-            '            "WithdrawMoneyClickCafe",\n'
-            '            "WithdrawMoneyClickCafeFixed",\n'
-        )
-        if old_next not in entrance:
-            raise SystemExit(f"WithdrawMoneyEntrance anchor not found in {path}")
-        entrance = entrance.replace(old_next, new_next, 1)
-        fixed = '''    "WithdrawMoneyClickCafeFixed": {
-        "desc": "长按一咖舍（Android 固定坐标兜底）",
-        "recognition": "And",
-        "all_of": [
-            "InCityTycoonMenu"
-        ],
-        "action": "LongPress",
-        "target": [
-            360,
-            395,
-            90,
-            90
-        ],
-        "duration": 100,
-        "next": [
-            "WithdrawMoneyWithdraw"
-        ]
-    },
-'''
-        text = text[:start] + entrance + fixed + text[end:]
-        changed = True
-
-    start = text.index('"WithdrawMoneyWithdraw": {')
-    end = text.index('"确认收益": {', start)
-    block = text[start:end]
-    if '"withdraw_money_claim"' not in block:
-        block = block.replace(
-            '                "roi": [\n                    151,\n                    608,\n                    174,\n                    43\n                ],',
-            '                "roi": [\n                    0,\n                    380,\n                    1280,\n                    340\n                ],',
-            1,
-        )
-        block = block.replace(
-            '        "action": "Click",\n        "next": [\n            "确认收益"\n        ]',
-            '        "action": "Custom",\n        "custom_action": "withdraw_money_claim",\n        "next": [\n            "WithdrawMoneyExit"\n        ]',
-            1,
-        )
-        text = text[:start] + block + text[end:]
-        changed = True
-
-    start = text.index('"确认收益": {')
-    end = text.index('"WithdrawMoneyEnterItemList": {', start)
-    block = text[start:end]
-    old_confirm_roi = '                "roi": [\n                    540,\n                    589,\n                    198,\n                    44\n                ],'
-    if old_confirm_roi in block:
-        block = block.replace(
-            old_confirm_roi,
-            '                "roi": [\n                    200,\n                    260,\n                    880,\n                    360\n                ],',
-            1,
-        )
-        text = text[:start] + block + text[end:]
-        changed = True
-
-    start = text.index('"WithdrawMoneyExit": {')
-    end = text.index('}\n', start)
-    block = text[start:end]
-    if '"post_delay": 1000' not in block:
-        block = block.replace('"post_delay": 0,', '"post_delay": 1000,', 1)
-        text = text[:start] + block + text[end:]
-        changed = True
-
-    if changed:
-        write(path, text)
-
 
 def patch_close_button() -> None:
     """Remove the generic CloseButton step from the scene-enter flow.
@@ -1354,7 +1244,7 @@ def patch_close_button() -> None:
     for path in (SCENE_INTERFACE, SCENE_WORLD):
         text = read(path)
         new = re.sub(
-            r'(?m)^\s*"\[JumpBack\]SceneClickCloseButton",\s*\n?',
+            r'(?m)^[ \t]*"\[JumpBack\]SceneClickCloseButton",[ \t]*\n?',
             "",
             text,
         )
@@ -1383,215 +1273,6 @@ def patch_close_button_action() -> None:
     text = text[:start] + block + text[end:]
     write(path, text)
 
-
-def patch_furniture_android() -> None:
-    """Adapt the furniture flow to the Android 都市大亨 / 房产 layout.
-
-    The Android 房产 button sits at about (375, 266); the desktop ROI stopped
-    just below the text, so the task never clicked it and kept re-entering the
-    city menu.  The property screen's header icon also differs from the
-    desktop template, so recognise the header text as a fallback.
-    """
-    path = FURNITURE_PIPELINE
-    text = read(path)
-    changed = False
-    entrance_start = text.index('"FurnitureEntrance": {')
-    entrance_end = text.index('"FurnitureClickHouseProperty": {', entrance_start)
-    entrance = text[entrance_start:entrance_end]
-    if '"FurnitureClickHousePropertyFixed"' not in entrance:
-        old_next = '            "FurnitureClickHouseProperty",\n'
-        new_next = (
-            '            "FurnitureClickHouseProperty",\n'
-            '            "FurnitureClickHousePropertyFixed",\n'
-        )
-        if old_next not in entrance:
-            raise SystemExit(f"FurnitureEntrance next anchor not found in {path}")
-        entrance = entrance.replace(old_next, new_next, 1)
-        fixed_node = '''    "FurnitureClickHousePropertyFixed": {
-        "desc": "点击房产（Android 固定坐标兜底）",
-        "recognition": "And",
-        "all_of": [
-            "InCityTycoonMenu"
-        ],
-        "action": "Click",
-        "target": [
-            340,
-            225,
-            70,
-            70
-        ],
-        "pre_wait_freezes": 200,
-        "next": [
-            "FurnitureChooseApartments"
-        ]
-    },
-'''
-        text = (
-            text[:entrance_start]
-            + entrance
-            + fixed_node
-            + text[entrance_end:]
-        )
-        changed = True
-
-    start = text.index('"FurnitureClickHouseProperty"')
-    end = text.index('"FurnitureChooseApartments": {', start)
-    block = text[start:end]
-    old_roi = '''        "roi": [
-            274,
-            272,
-            117,
-            71
-        ],'''
-    new_roi = '''        "roi": [
-            280,
-            210,
-            200,
-            110
-        ],'''
-    if old_roi in block:
-        block = block.replace(old_roi, new_roi, 1)
-        text = text[:start] + block + text[end:]
-        changed = True
-
-    start = text.index('"FurnitureChooseApartments": {')
-    end = text.index('"FurnitureChooseWienerApartments": {', start)
-    block = text[start:end]
-    if '"FurnitureChooseApartmentsOCR"' not in block:
-        old_rec = '''        "recognition": "TemplateMatch",
-        "roi": [
-            4,
-            7,
-            71,
-            70
-        ],
-        "template": [
-            "Furniture/FurnitureHousePropertyIcon.png"
-        ],'''
-        new_rec = '''        "recognition": {
-            "type": "Or",
-            "param": {
-                "any_of": [
-                    "FurnitureChooseApartmentsTemplate",
-                    "FurnitureChooseApartmentsOCR"
-                ]
-            }
-        },'''
-        if old_rec not in block:
-            raise SystemExit(f"FurnitureChooseApartments anchor not found in {path}")
-        block = block.replace(old_rec, new_rec, 1)
-        anchor_line = '        "anchor": "FurnitureApartmentsNext",'
-        if anchor_line in block and '"pre_delay"' not in block:
-            block = block.replace(
-                anchor_line,
-                anchor_line + '\n        "pre_delay": 600,',
-                1,
-            )
-        block = block.rstrip() + "\n"
-        subnodes = '''    "FurnitureChooseApartmentsTemplate": {
-        "desc": "桌面端房产图标模板",
-        "recognition": "TemplateMatch",
-        "roi": [
-            4,
-            7,
-            71,
-            70
-        ],
-        "template": [
-            "Furniture/FurnitureHousePropertyIcon.png"
-        ],
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 0
-    },
-    "FurnitureChooseApartmentsOCR": {
-        "desc": "房产界面标题 OCR（Android）",
-        "recognition": "OCR",
-        "roi": [
-            40,
-            15,
-            200,
-            60
-        ],
-        "expected": [
-            "房产"
-        ],
-        "threshold": 0.8,
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 0
-    },
-'''
-        text = text[:start] + block + subnodes + "    " + text[end:]
-        changed = True
-
-    # The mobile client has a 一键领取 button at the bottom-right; the desktop
-    # pipeline's scrollbar-strip click does nothing on Android.
-    start = text.index('"FurnitureClickFurniture": {')
-    end = text.index('"FurnitureOverview": {', start)
-    block = text[start:end]
-    if '"pre_delay"' not in block:
-        block = block.replace(
-            '        "recognition": "TemplateMatch",',
-            '        "pre_delay": 2000,\n        "recognition": "TemplateMatch",',
-            1,
-        )
-        text = text[:start] + block + text[end:]
-        changed = True
-
-    start = text.index('"FurnitureOverview": {')
-    end = text.index('"FurnitureOverviewSwipe": {', start)
-    block = text[start:end]
-    old_overview_roi = '            1117,\n            103,\n            127,\n            49'
-    if old_overview_roi in block:
-        block = block.replace(
-            old_overview_roi,
-            '            1080,\n            90,\n            200,\n            70',
-            1,
-        )
-        text = text[:start] + block + text[end:]
-        changed = True
-    # Keep FurnitureOverview's original 1s delay; the 3s wait belongs to the
-    # 赋能总览 -> 一键领取 transition below.
-
-    start = text.index('"FurnitureOverviewSwipe": {')
-    end = text.index('"FurnitureOverviewPinkBackground": {', start)
-    block = text[start:end]
-    if '"一键领取"' not in block or '"recognition": "OCR"' not in block:
-        new_block = '''"FurnitureOverviewSwipe": {
-        "desc": "OCR 点击「一键领取」（Android）",
-        "recognition": "OCR",
-        "roi": [
-            960,
-            635,
-            230,
-            75
-        ],
-        "expected": [
-            "一键领取",
-            "一鍵領取",
-            "一括受取",
-            "일괄\\\\s*수령",
-            "(?i)Claim\\\\s*All"
-        ],
-        "threshold": 0.7,
-        "action": "Click",
-        "pre_delay": 3000,
-        "post_delay": 1500,
-        "next": [
-            "FurnitureClaimAction"
-        ]
-    },
-    '''
-        text = text[:start] + new_block + text[end:]
-        changed = True
-    elif '"pre_delay": 300,' in block:
-        block = block.replace('"pre_delay": 300,', '"pre_delay": 3000,', 1)
-        text = text[:start] + block + text[end:]
-        changed = True
-
-    if changed:
-        write(path, text)
 
 
 PIPELINE_FILES = sorted(
@@ -1776,11 +1457,9 @@ def main() -> None:
     patch_city_tycoon_status_ocr()
     patch_exploration_guide_status_ocr()
     patch_scene_menu_status_ocr()
-    patch_withdraw_money_android()
     patch_close_button()
     patch_close_button_action()
     patch_scene_blank_to_exit()
-    patch_furniture_android()
     patch_scroll_actions()
     patch_pinkpaw_story_skip()
     patch_pinkpaw_interact_click()

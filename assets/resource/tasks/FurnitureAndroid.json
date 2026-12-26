@@ -1,0 +1,319 @@
+{
+    "task": [
+        {
+            "name": "FurnitureAndroid",
+            "label": "$task_furniture_android_label",
+            "entry": "FurnitureEntrance",
+            "description": "$task_furniture_android_desc",
+            "controller": [
+                "Android"
+            ],
+            "group": [
+                "Daily",
+                "CityTycoon"
+            ],
+            "option": [
+                "FurnitureAndroidChooseWienerApartments",
+                "FurnitureAndroidChooseEdenApartments",
+                "FurnitureAndroidChooseSkyviewHalls",
+                "FurnitureAndroidChooseGoldenCapital",
+                "FurnitureAndroidChooseTianJun",
+                "FurnitureAndroidChooseFenglinVilla"
+            ],
+            "pipeline_override": {
+                "FurnitureEntrance": {
+                    "desc": "家具收取任务入口（Android: 增加固定坐标点击房产兜底）",
+                    "next": [
+                        "FurnitureClickHouseProperty",
+                        "FurnitureClickHousePropertyFixed",
+                        "[JumpBack]SceneAnyEnterCityTycoonsMenu"
+                    ]
+                },
+                "FurnitureClickHousePropertyFixed": {
+                    "desc": "点击房产（Android 固定坐标兜底）",
+                    "recognition": "And",
+                    "all_of": [
+                        "InCityTycoonMenu"
+                    ],
+                    "action": "Click",
+                    "target": [
+                        340,
+                        225,
+                        70,
+                        70
+                    ],
+                    "pre_wait_freezes": 200,
+                    "next": [
+                        "FurnitureChooseApartments"
+                    ]
+                },
+                "FurnitureClickHouseProperty": {
+                    "desc": "点击房产界面（Android: 放宽 ROI 覆盖完整文案）",
+                    "recognition": "OCR",
+                    "roi": [
+                        280,
+                        210,
+                        200,
+                        110
+                    ],
+                    "expected": [
+                        "房产",
+                        "房產",
+                        "(?i)Property",
+                        "不動産",
+                        "부동산"
+                    ],
+                    "pre_wait_freezes": 200,
+                    "action": "Click",
+                    "next": [
+                        "FurnitureChooseApartments"
+                    ]
+                },
+                "FurnitureChooseApartments": {
+                    "desc": "依次选择房产（Android: 图标模板或标题 OCR 兜底）",
+                    "anchor": "FurnitureApartmentsNext",
+                    "pre_delay": 600,
+                    "recognition": {
+                        "type": "Or",
+                        "param": {
+                            "any_of": [
+                                "FurnitureChooseApartmentsTemplate",
+                                "FurnitureChooseApartmentsOCR"
+                            ]
+                        }
+                    },
+                    "next": [
+                        "FurnitureChooseWienerApartments",
+                        "FurnitureChooseEdenApartments",
+                        "FurnitureChooseSkyviewHalls",
+                        "FurnitureChooseGoldenCapital",
+                        "FurnitureChooseTianJun",
+                        "FurnitureChooseFenglinVilla",
+                        "FurnitureExit"
+                    ]
+                },
+                "FurnitureChooseApartmentsTemplate": {
+                    "desc": "桌面端房产图标模板",
+                    "recognition": "TemplateMatch",
+                    "roi": [
+                        4,
+                        7,
+                        71,
+                        70
+                    ],
+                    "template": [
+                        "Furniture/FurnitureHousePropertyIcon.png"
+                    ],
+                    "pre_delay": 0,
+                    "post_delay": 0,
+                    "rate_limit": 0
+                },
+                "FurnitureChooseApartmentsOCR": {
+                    "desc": "房产界面标题 OCR（Android）",
+                    "recognition": "OCR",
+                    "roi": [
+                        40,
+                        15,
+                        200,
+                        60
+                    ],
+                    "expected": [
+                        "房产"
+                    ],
+                    "threshold": 0.8,
+                    "pre_delay": 0,
+                    "post_delay": 0,
+                    "rate_limit": 0
+                },
+                "FurnitureClickFurniture": {
+                    "pre_delay": 2000
+                },
+                "FurnitureOverview": {
+                    "roi": [
+                        1080,
+                        90,
+                        200,
+                        70
+                    ]
+                },
+                "FurnitureOverviewSwipe": {
+                    "desc": "OCR 点击「一键领取」（Android）",
+                    "recognition": "OCR",
+                    "roi": [
+                        960,
+                        635,
+                        230,
+                        75
+                    ],
+                    "expected": [
+                        "一键领取",
+                        "一鍵領取",
+                        "一括受取",
+                        "일괄\\s*수령",
+                        "(?i)Claim\\s*All"
+                    ],
+                    "threshold": 0.7,
+                    "action": "Click",
+                    "target": true,
+                    "pre_delay": 3000,
+                    "post_delay": 1500,
+                    "next": [
+                        "FurnitureClaimAction"
+                    ]
+                }
+            }
+        }
+    ],
+    "option": {
+        "FurnitureAndroidChooseWienerApartments": {
+            "type": "switch",
+            "label": "$task_furniture_option_wiener",
+            "default_case": "Yes",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "label": "$option_switch_case_yes",
+                    "pipeline_override": {
+                        "FurnitureChooseWienerApartments": {
+                            "enabled": true
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "label": "$option_switch_case_no",
+                    "pipeline_override": {
+                        "FurnitureChooseWienerApartments": {
+                            "enabled": false
+                        }
+                    }
+                }
+            ]
+        },
+        "FurnitureAndroidChooseEdenApartments": {
+            "type": "switch",
+            "label": "$task_furniture_option_eden",
+            "default_case": "Yes",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "label": "$option_switch_case_yes",
+                    "pipeline_override": {
+                        "FurnitureChooseEdenApartments": {
+                            "enabled": true
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "label": "$option_switch_case_no",
+                    "pipeline_override": {
+                        "FurnitureChooseEdenApartments": {
+                            "enabled": false
+                        }
+                    }
+                }
+            ]
+        },
+        "FurnitureAndroidChooseSkyviewHalls": {
+            "type": "switch",
+            "label": "$task_furniture_option_skyview",
+            "default_case": "Yes",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "label": "$option_switch_case_yes",
+                    "pipeline_override": {
+                        "FurnitureChooseSkyviewHalls": {
+                            "enabled": true
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "label": "$option_switch_case_no",
+                    "pipeline_override": {
+                        "FurnitureChooseSkyviewHalls": {
+                            "enabled": false
+                        }
+                    }
+                }
+            ]
+        },
+        "FurnitureAndroidChooseGoldenCapital": {
+            "type": "switch",
+            "label": "$task_furniture_option_golden_capital",
+            "default_case": "Yes",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "label": "$option_switch_case_yes",
+                    "pipeline_override": {
+                        "FurnitureChooseGoldenCapital": {
+                            "enabled": true
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "label": "$option_switch_case_no",
+                    "pipeline_override": {
+                        "FurnitureChooseGoldenCapital": {
+                            "enabled": false
+                        }
+                    }
+                }
+            ]
+        },
+        "FurnitureAndroidChooseTianJun": {
+            "type": "switch",
+            "label": "天骏公阁",
+            "default_case": "Yes",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "label": "$option_switch_case_yes",
+                    "pipeline_override": {
+                        "FurnitureChooseTianJun": {
+                            "enabled": true
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "label": "$option_switch_case_no",
+                    "pipeline_override": {
+                        "FurnitureChooseTianJun": {
+                            "enabled": false
+                        }
+                    }
+                }
+            ]
+        },
+        "FurnitureAndroidChooseFenglinVilla": {
+            "type": "switch",
+            "label": "$task_furniture_option_fenglin",
+            "default_case": "Yes",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "label": "$option_switch_case_yes",
+                    "pipeline_override": {
+                        "FurnitureChooseFenglinVilla": {
+                            "enabled": true
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "label": "$option_switch_case_no",
+                    "pipeline_override": {
+                        "FurnitureChooseFenglinVilla": {
+                            "enabled": false
+                        }
+                    }
+                }
+            ]
+        }
+    }
+}

@@ -359,6 +359,7 @@ class RhythmPrepareAndroid(CustomAction):
         # 1) 自动调整游戏时间到 LiveHouse 可游玩时段（03:00-15:00）
         if not ensure_playable_time(context):
             PrintT(context, "rhythm.android_time_failed")
+            return CustomAction.RunResult(success=False)
 
         # 2) 只检查当前视角一次：能看到交互入口就直接进；看不到就传送+寻路，不原地转圈
         if _try_enter_prompt(context):

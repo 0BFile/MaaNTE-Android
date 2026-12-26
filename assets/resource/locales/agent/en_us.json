@@ -132,6 +132,8 @@
     "logistics.dispatch_finished": "[Auto logistics] Dispatch finished (%d succeeded)",
     "withdraw.no_income": "[WithdrawMoney] No earnings to claim; reporting error and skipping task",
     "withdraw.settling": "[WithdrawMoney] Earnings are still settling; reporting error and skipping task",
+    "withdraw.withdraw_not_found": "[WithdrawMoney] Withdraw Earnings button not found; reporting error and skipping task",
+    "withdraw.confirm_missing": "[WithdrawMoney] Confirm earnings dialog did not appear; claiming failed, reporting error and skipping task",
     "fish.stop_on_prompt": "[Fishing] Fishing prompt is visible; stopping navigation early",
     "logistics.dispatch_personal_only": "[Auto logistics] This order must be delivered personally before dispatching a driver; skipping it",
     "rhythm.android_adjust_time": "[Rhythm] Current time is outside the safe playable window (closing at 15:00), adjusting time to %d:00",

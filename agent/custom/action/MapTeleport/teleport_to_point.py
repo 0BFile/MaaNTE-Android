@@ -111,15 +111,15 @@ def load_teleport_point(
 
 def _notify(context: Context | None, message: str) -> None:
     if context is None:
-        print(message)
+        logger.warning("%s", message)
         return
 
     try:
         from utils.maafocus import Print
 
         Print(context, message)
-    except Exception:
-        logger.info("%s", message)
+    except Exception as exc:
+        logger.warning("MapTeleport notify failed: %s; message=%s", exc, message)
 
 
 def _is_stopping(context: Context | None) -> bool:
@@ -828,6 +828,244 @@ def _android_tap(context: Context, x: float, y: float) -> bool:
     return _click_rect_action(context, [int(round(x)) - 1, int(round(y)) - 1, 2, 2])
 
 
+@dataclass(frozen=True)
+class _AndroidListRow:
+    row_id: int
+    center_y: float
+    height: float
+
+
+def _row_match_tolerance(height: float) -> float:
+    """同一行在滚动前后的纵向误差容忍度，按图标高度缩放而不是固定像素。"""
+    return max(2.0, 0.5 * float(height))
+
+
+def _estimate_row_shift(
+    previous_rows: list[_AndroidListRow],
+    current_rows: list[tuple[float, float]],
+) -> float | None:
+    """没有帧间位移时，用行位置差估算列表内容整体上移的像素数。
+
+    向下滚动后旧行只会从顶部离开并整体上移，新行只会从底部进入；因此
+    旧行对应上一帧某个后缀、当前帧某个前缀，且每对中心差应一致。返回
+    所有匹配行共同的上移量，找不到可信对应关系时返回 None。
+    """
+    if not previous_rows or not current_rows:
+        return None
+    ordered = sorted(current_rows, key=lambda item: item[0])
+    best_matches = 0
+    best_shift: float | None = None
+    for start in range(len(previous_rows)):
+        diffs: list[float] = []
+        max_len = min(len(previous_rows) - start, len(ordered))
+        for length in range(1, max_len + 1):
+            previous = previous_rows[start + length - 1]
+            current_y, current_h = ordered[length - 1]
+            tolerance = _row_match_tolerance(min(previous.height, current_h))
+            diff = previous.center_y - current_y
+            diffs.append(diff)
+            if diff < -tolerance or max(diffs) - min(diffs) > 2.0 * tolerance:
+                break
+            if length > best_matches:
+                best_matches = length
+                best_shift = sum(diffs) / len(diffs)
+    return best_shift
+
+
+def _update_tracked_rows(
+    previous_rows: list[_AndroidListRow],
+    current_rows: list[tuple[float, float]],
+    *,
+    next_row_id: int,
+    shift: float | None = None,
+) -> tuple[list[_AndroidListRow], int]:
+    """把当前帧识别到的行中心映射到稳定的逻辑行 id。
+
+    shift 是相对上一帧内容整体上移的像素数。匹配上一帧对应行时复用原
+    row_id，未匹配到的当前行按从上到下的顺序分配新 id（列表新增项）。
+    """
+    ordered = sorted(current_rows, key=lambda item: item[0])
+    if shift is None and previous_rows and ordered:
+        shift = _estimate_row_shift(previous_rows, ordered)
+    if shift is None:
+        shift = 0.0
+
+    used_previous: set[int] = set()
+    assigned_ids: dict[int, int] = {}
+    if previous_rows and ordered:
+        predicted = [
+            (index, row.center_y - shift, row.height)
+            for index, row in enumerate(previous_rows)
+        ]
+        for current_index, (current_y, current_h) in enumerate(ordered):
+            best_index: int | None = None
+            best_distance: float | None = None
+            for previous_index, predicted_y, previous_h in predicted:
+                if previous_index in used_previous:
+                    continue
+                tolerance = _row_match_tolerance(
+                    min(current_h, previous_h)
+                )
+                distance = abs(predicted_y - current_y)
+                if distance <= tolerance and (
+                    best_distance is None or distance < best_distance
+                ):
+                    best_index = previous_index
+                    best_distance = distance
+            if best_index is not None:
+                used_previous.add(best_index)
+                assigned_ids[current_index] = previous_rows[best_index].row_id
+
+    visible_rows: list[_AndroidListRow] = []
+    for current_index, (current_y, current_h) in enumerate(ordered):
+        row_id = assigned_ids.get(current_index)
+        if row_id is None:
+            row_id = next_row_id
+            next_row_id += 1
+        visible_rows.append(
+            _AndroidListRow(
+                row_id=row_id,
+                center_y=float(current_y),
+                height=float(current_h),
+            )
+        )
+    return visible_rows, next_row_id
+
+
+def _frame_roi_gray(frame: Any, roi: list[int]) -> Any | None:
+    if not isinstance(frame, np.ndarray) or frame.size == 0:
+        return None
+    if frame.ndim not in (2, 3):
+        return None
+    x, y, w, h = roi
+    frame_h, frame_w = frame.shape[:2]
+    x1 = max(0, int(x))
+    y1 = max(0, int(y))
+    x2 = min(frame_w, int(x + w))
+    y2 = min(frame_h, int(y + h))
+    if x2 - x1 < 8 or y2 - y1 < 8:
+        return None
+    region = frame[y1:y2, x1:x2]
+    if region.ndim == 3:
+        if region.shape[2] == 4:
+            return cv2.cvtColor(region, cv2.COLOR_BGRA2GRAY)
+        if region.shape[2] == 3:
+            return cv2.cvtColor(region, cv2.COLOR_BGR2GRAY)
+        return None
+    return region
+
+
+def _estimate_frame_scroll(
+    previous_frame: Any,
+    current_frame: Any,
+    roi: list[int],
+    *,
+    min_score: float = 0.6,
+) -> float | None:
+    """估算两次稳定帧之间列表内容整体上移的像素数。
+
+    取上一帧列表 ROI 的底部条带作为模板，在当前帧中匹配其新位置；内容
+    整体上移时模板会出现在更靠上的位置，差值就是滚动位移。该方式与 UI
+    文案/语言无关，模板无法可靠匹配时返回 None 交回几何估算。
+    """
+    previous = _frame_roi_gray(previous_frame, roi)
+    current = _frame_roi_gray(current_frame, roi)
+    if previous is None or current is None or previous.shape != current.shape:
+        return None
+    height = previous.shape[0]
+    band = max(8, height // 4)
+    if height <= band:
+        return None
+    template = previous[height - band : height, :]
+    if float(np.std(template)) < 1.0:
+        return None
+    result = cv2.matchTemplate(current, template, cv2.TM_CCOEFF_NORMED)
+    result = np.nan_to_num(result, nan=-1.0, posinf=-1.0, neginf=-1.0)
+    _, max_val, _, max_loc = cv2.minMaxLoc(result)
+    if not np.isfinite(max_val) or max_val < min_score:
+        return None
+    template_top = height - band
+    match_y = int(max_loc[1])
+    if match_y > template_top:
+        return None
+    return float(template_top - match_y)
+
+
+def _click_android_teleport_icon(
+    context: Context,
+    icon_template: Any,
+    target_index: int,
+    *,
+    target_id: str = "",
+) -> bool:
+    """在 Android 子列表中定位第 target_index 个目标传送图标并点击。"""
+    target_row_id = target_index - 1
+    tracked_rows: list[_AndroidListRow] = []
+    next_row_id = 0
+    previous_frame: Any = None
+    for scroll_attempt in range(4):
+        frame = _wait_screen_still(context, max_wait=2.5)
+        matches = _find_template_matches(
+            frame, _ANDROID_SUB_LIST_ROI, icon_template,
+            threshold=0.8, max_results=12,
+        )
+        current_rows = [
+            (y + h / 2.0, float(h))
+            for _x, y, _w, h, _score in matches
+        ]
+        shift = None
+        if previous_frame is not None and frame is not None:
+            shift = _estimate_frame_scroll(
+                previous_frame, frame, _ANDROID_SUB_LIST_ROI
+            )
+        tracked_rows, next_row_id = _update_tracked_rows(
+            tracked_rows,
+            current_rows,
+            next_row_id=next_row_id,
+            shift=shift,
+        )
+        target_row = next(
+            (row for row in tracked_rows if row.row_id == target_row_id),
+            None,
+        )
+        if target_row is not None:
+            _android_tap(context, 1000, target_row.center_y)
+            time.sleep(0.9)
+            logger.info(
+                "MapTeleport android teleport icon clicked: target=%s index=%s "
+                "pos=(1000,%.1f) rows=%s shift=%s",
+                target_id,
+                target_index,
+                target_row.center_y,
+                next_row_id,
+                shift,
+            )
+            return True
+
+        logger.debug(
+            "MapTeleport android teleport row scan: attempt=%s rows=%s "
+            "shift=%s target_index=%s",
+            scroll_attempt + 1,
+            next_row_id,
+            shift,
+            target_index,
+        )
+        if scroll_attempt == 3:
+            break
+        previous_frame = frame
+        # 列表不够长：向下滚动露出更多子项
+        context.tasker.controller.post_swipe(1040, 560, 1040, 400, 300).wait()
+        time.sleep(0.5)
+
+    logger.error(
+        "MapTeleport android teleport icon not found: target=%s index=%s rows=%s",
+        target_id,
+        target_index,
+        next_row_id,
+    )
+    return False
+
+
 def _run_android_map_teleport_flow(
     context: Context,
     teleport_point: TeleportPoint,
@@ -910,32 +1148,12 @@ def _run_android_map_teleport_flow(
 
     icon_template = _load_template(teleport_point.icon_path)
     target_index = max(1, int(teleport_point.icon_index))
-    seen_rows: list[float] = []
-    for scroll_attempt in range(4):
-        frame = _wait_screen_still(context, max_wait=2.5)
-        matches = _find_template_matches(
-            frame, _ANDROID_SUB_LIST_ROI, icon_template,
-            threshold=0.8, max_results=12,
-        )
-        for x, y, w, h, _score in matches:
-            cy = y + h / 2.0
-            if scroll_attempt > 0 and any(abs(cy - prev) < 30 for prev in seen_rows):
-                continue
-            seen_rows.append(cy)
-            if len(seen_rows) == target_index:
-                _android_tap(context, 1000, cy)
-                time.sleep(0.9)
-                scroll_attempt = 99
-                break
-        else:
-            if len(seen_rows) >= target_index:
-                break
-            # 列表不够长：向下滚动露出更多子项
-            context.tasker.controller.post_swipe(1040, 560, 1040, 400, 300).wait()
-            time.sleep(0.5)
-            continue
-        break
-    if len(seen_rows) < target_index:
+    if not _click_android_teleport_icon(
+        context,
+        icon_template,
+        target_index,
+        target_id=teleport_point.id,
+    ):
         _notify(context, "地图传送失败：未找到第 %s 个传送图标" % target_index)
         return False
 
@@ -1146,7 +1364,8 @@ if AgentServer is not None and CustomAction is not None:
                 )
                 action_delay = float(params.get("action_delay", DEFAULT_ACTION_DELAY))
             except Exception as exc:
-                print("MapTeleportToPoint param invalid: %s" % exc)
+                logger.error("MapTeleportToPoint param invalid: %s", exc)
+                _notify(context, "地图传送失败：参数无效（%s）" % exc)
                 return CustomAction.RunResult(success=False)
 
             try:
@@ -1160,6 +1379,7 @@ if AgentServer is not None and CustomAction is not None:
                     action_delay=action_delay,
                 )
             except Exception as exc:
-                print("MapTeleportToPoint failed: %s" % exc)
+                logger.exception("MapTeleportToPoint failed: %s", exc)
+                _notify(context, "地图传送失败：%s" % exc)
                 return CustomAction.RunResult(success=False)
             return CustomAction.RunResult(success=success)

@@ -1,4 +1,5 @@
 import json
+import sys
 import time
 
 from maa.agent.agent_server import AgentServer
@@ -79,7 +80,7 @@ class FurnitureChooseProperty(CustomAction):
     ) -> CustomAction.RunResult:
         target = _parse_target(getattr(argv, "custom_action_param", None))
         if not target:
-            logger.warning(f"furniture_choose_property missing target:{argv}")
+            logger.warning("furniture_choose_property missing target: %s", argv)
             return CustomAction.RunResult(success=False)
 
         controller = context.tasker.controller
@@ -98,7 +99,9 @@ class FurnitureChooseProperty(CustomAction):
             if result and result.hit and result.box is not None:
                 rect = _box_to_rect(result.box)
                 logger.debug(
-                    f"furniture_choose_property target found: {target} rect={rect}"
+                    "furniture_choose_property target found: %s rect=%s",
+                    target,
+                    rect,
                 )
                 _click_rect(controller, rect)
                 return CustomAction.RunResult(success=True)
@@ -107,11 +110,35 @@ class FurnitureChooseProperty(CustomAction):
                 break
 
             logger.debug(
-                f"furniture_choose_property target not found, scroll next: {target} step={scroll_index+1}"
+                "furniture_choose_property target not found, scroll next: %s step=%d",
+                target,
+                scroll_index + 1,
             )
             _swipe(controller, _NEXT_SWIPE_BEGIN, _NEXT_SWIPE_END)
 
-        logger.warning(f"furniture_choose_property target not found: {target}")
-        # 手机上部分房产可能未解锁/不在列表里；跳过它，继续收下一套，
-        # 不要让整条家具任务因为最后一套找不到而失败。
-        return CustomAction.RunResult(success=True)
+        logger.warning("furniture_choose_property target not found: %s", target)
+        if sys.platform == "android":
+            # 手机端部分房产未解锁/不在房产列表中，而家具任务默认勾选全部 6 套。
+            # 仅当当前仍停留在房产列表界面时才按「该房产不在列表」跳过，
+            # 避免把界面异常或滑动失败当成未解锁房产静默吞掉。
+            try:
+                list_state = context.run_recognition(
+                    "FurnitureChooseApartments", _screencap(controller)
+                )
+            except Exception as exc:
+                logger.warning(
+                    "furniture_choose_property: property list check failed: %s", exc
+                )
+                list_state = None
+            if list_state and list_state.hit:
+                logger.warning(
+                    "furniture_choose_property: Android skip absent property %s "
+                    "(may be locked or not listed); keep furniture loop running",
+                    target,
+                )
+                return CustomAction.RunResult(success=True)
+            logger.warning(
+                "furniture_choose_property: Android property list screen not detected; "
+                "treating as failure"
+            )
+        return CustomAction.RunResult(success=False)
