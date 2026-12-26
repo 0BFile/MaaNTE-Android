@@ -46,6 +46,8 @@ class RouteRunner:
         self._lock = threading.Lock()
         # 仅在末段（最后 3 个路径点）卡住时允许跳跃脱困（用于上台阶等矮障碍）。
         self.stuck_jump_at_end = False
+        # 接近目标点时用于判断交互提示已出现的谓词（如钓鱼「钓鱼」提示）。
+        self.stop_predicate: Callable[[Any], bool] | None = None
 
     def configure(
         self,
@@ -87,6 +89,7 @@ class RouteRunner:
 
     def start(self) -> None:
         if self.navigator is not None:
+            self.navigator.stop_predicate = self.stop_predicate
             return
         self.navigator = WaypointNavigator(
             self.context,
@@ -99,6 +102,7 @@ class RouteRunner:
             should_cancel=self._should_cancel,
             max_duration=self.max_duration,
         )
+        self.navigator.stop_predicate = self.stop_predicate
 
     def run_until_stopped(
         self,
@@ -166,6 +170,14 @@ class RouteRunner:
                 with self._lock:
                     self._moving_target = None
             if arrived:
+                if self.navigator.last_stop_reason == "target_reached":
+                    # 接近目标时交互提示已出现（例如钓鱼点），提前结束本段路线。
+                    with self.route.lock:
+                        self.route.active = False
+                        self.route.status = "arrived"
+                    if stop_when_route_done:
+                        return "arrived"
+                    continue
                 self.route.advance()
                 continue
 

@@ -584,7 +584,8 @@
                         "angle_backend": "auto",
                         "position_backend": "map",
                         "debug": false,
-                        "periodic_jump": true
+                        "periodic_jump": true,
+                        "stop_when_fish_prompt": true
                     },
                     "next": [
                         "FishNewStart",
@@ -614,7 +615,8 @@
                         "angle_backend": "auto",
                         "position_backend": "map",
                         "debug": false,
-                        "periodic_jump": true
+                        "periodic_jump": true,
+                        "stop_when_fish_prompt": true
                     },
                     "next": [
                         "FishNewStart",
@@ -644,7 +646,8 @@
                         "angle_backend": "auto",
                         "position_backend": "map",
                         "debug": false,
-                        "periodic_jump": true
+                        "periodic_jump": true,
+                        "stop_when_fish_prompt": true
                     },
                     "next": [
                         "FishNewStart",
@@ -674,7 +677,8 @@
                         "angle_backend": "auto",
                         "position_backend": "map",
                         "debug": false,
-                        "periodic_jump": true
+                        "periodic_jump": true,
+                        "stop_when_fish_prompt": true
                     },
                     "next": [
                         "FishNewStart",
@@ -704,7 +708,8 @@
                         "angle_backend": "auto",
                         "position_backend": "map",
                         "debug": false,
-                        "periodic_jump": true
+                        "periodic_jump": true,
+                        "stop_when_fish_prompt": true
                     },
                     "next": [
                         "FishNewStart",
@@ -734,7 +739,8 @@
                         "angle_backend": "auto",
                         "position_backend": "map",
                         "debug": false,
-                        "periodic_jump": true
+                        "periodic_jump": true,
+                        "stop_when_fish_prompt": true
                     },
                     "next": [
                         "FishNewStart",
@@ -764,7 +770,8 @@
                         "angle_backend": "auto",
                         "position_backend": "map",
                         "debug": false,
-                        "periodic_jump": true
+                        "periodic_jump": true,
+                        "stop_when_fish_prompt": true
                     },
                     "next": [
                         "FishNewStart",
@@ -794,7 +801,8 @@
                         "angle_backend": "auto",
                         "position_backend": "map",
                         "debug": false,
-                        "periodic_jump": true
+                        "periodic_jump": true,
+                        "stop_when_fish_prompt": true
                     },
                     "next": [
                         "FishNewStart",
@@ -824,7 +832,8 @@
                         "angle_backend": "auto",
                         "position_backend": "map",
                         "debug": false,
-                        "periodic_jump": true
+                        "periodic_jump": true,
+                        "stop_when_fish_prompt": true
                     },
                     "next": [
                         "FishNewStart",

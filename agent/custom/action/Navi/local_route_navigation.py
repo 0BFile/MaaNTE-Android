@@ -9,6 +9,9 @@ from typing import TYPE_CHECKING, Any
 
 from maa.agent.agent_server import AgentServer
 from maa.custom_action import CustomAction
+from maa.pipeline import JOCR, JRecognitionType
+
+from utils.maafocus import PrintT
 
 if TYPE_CHECKING:
     from maa.context import Context
@@ -380,6 +383,9 @@ class LocalRouteNavigationAction(CustomAction):
             debug = bool(params.get("debug", False))
             max_duration = parse_optional_duration(params.get("max_duration"))
             periodic_jump = parse_optional_bool(params.get("periodic_jump"))
+            stop_when_fish_prompt = parse_optional_bool(
+                params.get("stop_when_fish_prompt")
+            )
 
         except (TypeError, ValueError) as exc:
             logger.error("LocalRouteNavigation param invalid: %s", exc)
@@ -397,6 +403,30 @@ class LocalRouteNavigationAction(CustomAction):
                     max_duration=max_duration,
                     periodic_jump=periodic_jump,
                 )
+                if stop_when_fish_prompt:
+
+                    def _fish_prompt_visible(frame: Any) -> bool:
+                        try:
+                            detail = context.run_recognition_direct(
+                                JRecognitionType.OCR,
+                                JOCR(
+                                    roi=(726, 326, 182, 127),
+                                    expected=["钓鱼", "釣魚", "Fishing", "釣り"],
+                                    threshold=0.3,
+                                ),
+                                frame,
+                            )
+                        except Exception as exc:  # noqa: BLE001
+                            logger.debug("fish prompt OCR failed: %s", exc)
+                            return False
+                        if detail and detail.hit:
+                            PrintT(context, "fish.stop_on_prompt")
+                            return True
+                        return False
+
+                    navigator.runner.stop_predicate = _fish_prompt_visible
+                else:
+                    navigator.runner.stop_predicate = None
                 success = navigator.run_route(
                     route_name=route_name,
                     segment_index=segment_index,

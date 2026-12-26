@@ -178,6 +178,14 @@ class WaypointNavigator:
         self.jump_enabled = False
         self._next_jump_at: float | None = None
 
+        # 接近目标点时用当前帧判断交互提示是否已出现（如「钓鱼」），出现则提前停止寻路，
+        # 避免已经可以交互还继续往前走导致跑过头。
+        self.stop_predicate: Callable[[Any], bool] | None = None
+        self.stop_check_radius = 30.0
+        self.stop_check_interval = 0.5
+        self._last_stop_check_at = 0.0
+        self.last_frame: Any = None
+
         # move_to() 结束原因：arrived / timeout / cancelled / stopped。
         # RouteRunner 依据它区分「寻路超时」与「路线被停止、清空或替换」。
         self.last_stop_reason: str | None = None
@@ -297,6 +305,7 @@ class WaypointNavigator:
                 if self.debug:
                     pump_debug_windows()
                 return None
+            self.last_frame = frame
             assert self.predictor is not None
             location = self.position_provider.locate(self.locator, frame)
             angle = self.predictor.predict(frame)
@@ -334,6 +343,7 @@ class WaypointNavigator:
         next_unstick_jump = 0.0
         next_backoff = 0.0
         escape_cycle = 0
+        self._last_stop_check_at = 0.0
         self.turn_pid.reset()
         self.last_stop_reason = None
 
@@ -375,6 +385,33 @@ class WaypointNavigator:
             dx = target_x - current_x
             dy = target_y - current_y
             distance = math.hypot(dx, dy)
+
+            if self.stop_predicate is not None and distance <= self.stop_check_radius:
+                check_now = time.monotonic()
+                if check_now - self._last_stop_check_at >= self.stop_check_interval:
+                    self._last_stop_check_at = check_now
+                    frame = self.last_frame
+                    if frame is not None:
+                        # 检测交互提示期间先停下，避免识别耗时里继续盲走跑过头
+                        self.release_forward()
+                        try:
+                            matched = bool(self.stop_predicate(frame))
+                        except Exception as exc:  # noqa: BLE001 - 检查失败继续寻路
+                            logger.debug(
+                                "WaypointNavigator stop predicate failed: %s", exc
+                            )
+                            matched = False
+                        if matched:
+                            logger.info(
+                                "WaypointNavigator stop predicate hit: target=%s "
+                                "current=%s distance=%.1f",
+                                target,
+                                location.point,
+                                distance,
+                            )
+                            self.release()
+                            self.last_stop_reason = "target_reached"
+                            return True
 
             if deadline is not None and time.monotonic() >= deadline:
                 logger.info(

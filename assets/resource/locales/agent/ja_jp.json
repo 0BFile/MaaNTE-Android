@@ -132,6 +132,7 @@
     "logistics.dispatch_finished": "[物流派遣自動化] 自動派遣終了（成功 %d 件）",
     "withdraw.no_income": "[一咖舎収益受取] 受け取れる収益がありません。エラーを報告してタスクをスキップします",
     "withdraw.settling": "[一咖舎収益受取] 収益を精算中です。後でもう一度お試しください（エラーを報告してタスクをスキップ）",
+    "fish.stop_on_prompt": "[釣り] 「釣り」操作表示が出現したため、経路探索を早めに終了します",
     "logistics.dispatch_personal_only": "[物流派遣自動化] この注文は自分で配送しないとドライバーを派遣できません。スキップします",
     "rhythm.android_adjust_time": "[超強音] 閉店間際または営業時間外のため、%d:00 に時間を調整します",
     "rhythm.android_time_already": "[超強音] 現在時刻 %02d:%02d はプレイ可能です",
