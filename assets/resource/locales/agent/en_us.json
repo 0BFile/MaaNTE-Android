@@ -130,6 +130,8 @@
     "logistics.dispatch_limit": "[Auto logistics] Simultaneous dispatch limit reached, stopping",
     "logistics.dispatch_refresh": "[Auto logistics] No dispatchable orders, trying refresh",
     "logistics.dispatch_finished": "[Auto logistics] Dispatch finished (%d succeeded)",
+    "withdraw.no_income": "[WithdrawMoney] No earnings to claim; reporting error and skipping task",
+    "withdraw.settling": "[WithdrawMoney] Earnings are still settling; reporting error and skipping task",
     "logistics.dispatch_personal_only": "[Auto logistics] This order must be delivered personally before dispatching a driver; skipping it",
     "rhythm.android_adjust_time": "[Rhythm] Current time is outside the safe playable window (closing at 15:00), adjusting time to %d:00",
     "rhythm.android_time_already": "[Rhythm] Current time %02d:%02d is already playable",

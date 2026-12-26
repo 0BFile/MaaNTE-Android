@@ -3,8 +3,29 @@ import time
 from maa.agent.agent_server import AgentServer
 from maa.custom_action import CustomAction
 from maa.context import Context
+from maa.pipeline import JOCR, JRecognitionType
 
 from utils.logger import logger
+from utils.maafocus import PrintT
+
+TOAST_ROI = [200, 320, 880, 80]
+NO_INCOME_TEXTS = ["没有收益可以领取", "沒有收益可以領取", "没有收益可以領取"]
+SETTLING_TEXTS = ["收益结算中", "收益結算中", "请稍后再试", "請稍後再試"]
+
+
+def _has_toast(context: Context, image, expected: list[str]) -> bool:
+    if image is None or getattr(image, "size", 0) == 0:
+        return False
+    try:
+        detail = context.run_recognition_direct(
+            JRecognitionType.OCR,
+            JOCR(roi=TOAST_ROI, expected=expected, threshold=0.5),
+            image,
+        )
+    except Exception as exc:
+        logger.debug("withdraw_money_claim: toast OCR failed: %s", exc)
+        return False
+    return bool(detail and detail.hit)
 
 
 def _screencap(controller):
@@ -39,12 +60,11 @@ class WithdrawMoneyClaim(CustomAction):
     """
 
     def run(self, context: Context, _argv) -> CustomAction.RunResult:
-        controller = context.tasker.controller
-
         for attempt in range(3):
             if context.tasker.stopping:
                 return CustomAction.RunResult(success=False)
 
+            controller = context.tasker.controller
             withdraw = context.run_recognition(
                 "WithdrawMoneyWithdraw", _screencap(controller)
             )
@@ -55,14 +75,21 @@ class WithdrawMoneyClaim(CustomAction):
             _click_box(controller, withdraw.box)
             time.sleep(1.0)
 
-            confirm = context.run_recognition(
-                "确认收益", _screencap(controller)
-            )
+            controller = context.tasker.controller
+            image = _screencap(controller)
+            if _has_toast(context, image, NO_INCOME_TEXTS):
+                PrintT(context, "withdraw.no_income")
+                return CustomAction.RunResult(success=False)
+            if _has_toast(context, image, SETTLING_TEXTS):
+                PrintT(context, "withdraw.settling")
+                return CustomAction.RunResult(success=False)
+
+            confirm = context.run_recognition("确认收益", image)
             if confirm and confirm.hit and confirm.box:
                 _click_box(controller, confirm.box)
                 time.sleep(1.0)
                 # 奖励弹窗：点空白处关闭，再停 1 秒
-                _tap(controller, 300, 360)
+                _tap(context.tasker.controller, 300, 360)
                 time.sleep(1.0)
                 return CustomAction.RunResult(success=True)
 
@@ -72,6 +99,6 @@ class WithdrawMoneyClaim(CustomAction):
             time.sleep(1.0)
 
         # 没有「确定」或没有收益：点空白收起界面，交给下一个任务。
-        _tap(controller, 300, 360)
+        _tap(context.tasker.controller, 300, 360)
         time.sleep(1.0)
         return CustomAction.RunResult(success=True)

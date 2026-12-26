@@ -130,6 +130,8 @@
     "logistics.dispatch_limit": "[물류 파견 자동화] 동시 파견 한도 도달, 중지",
     "logistics.dispatch_refresh": "[물류 파견 자동화] 파견 가능한 주문 없음, 새로고침 시도",
     "logistics.dispatch_finished": "[물류 파견 자동화] 자동 파견 종료(성공 %d건)",
+    "withdraw.no_income": "[카페 수익 수령] 받을 수익이 없습니다. 오류를 보고하고 작업을 건너뜁니다",
+    "withdraw.settling": "[카페 수익 수령] 수익 정산 중입니다. 나중에 다시 시도하세요(오류 보고 후 작업 건너뜀)",
     "logistics.dispatch_personal_only": "[물류 파견 자동화] 이 주문은 직접 배송해야만 기사를 파견할 수 있습니다. 건너뜁니다",
     "rhythm.android_adjust_time": "[초강음] 폐점 임박 또는 영업시간 외여서 %d:00으로 시간을 조정합니다",
     "rhythm.android_time_already": "[초강음] 현재 시간 %02d:%02d은 플레이 가능합니다",
