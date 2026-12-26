@@ -65,6 +65,10 @@ ANDROID_DISABLED_TASKS = {
     # function is covered by BidKingGiveUp/Hammer/Income. Keep the file name
     # here so an upstream sync that reintroduces it stays desktop-only.
     "BidKing.json",
+    # Fish.json (legacy Fish + desktop FishNew) stays desktop-only; Android
+    # uses its own FishNewAndroid task so the touch/OCR overrides never apply
+    # when FishNew runs on Win32.
+    "Fish.json",
     # Not ported / not verified on Android yet: keep them desktop-only so the
     # Android task page marks them unsupported until each has a touch/OCR port.
     "MakeCoffee.json",
@@ -544,6 +548,7 @@ def patch_interface() -> None:
             text = text.replace(anchor, anchor + f'\n        "{name}",', 1)
     # Android-only City Hobbies tasks (都市闲趣).
     for name in (
+        "resource/tasks/FishNewAndroid.json",
         "resource/tasks/LogisticsDispatch.json",
         "resource/tasks/BagelSpamAndroid.json",
     ):
@@ -1693,7 +1698,7 @@ def patch_scroll_actions() -> None:
             write(path, text)
 
 
-ANDROID_TASKS_WITHOUT_CONTROLLER = {"Fish.json", "Rhythm.json"}
+ANDROID_TASKS_WITHOUT_CONTROLLER = {"Rhythm.json"}
 
 
 def add_controller_to_tasks(path: Path, text: str, controllers: str) -> str:

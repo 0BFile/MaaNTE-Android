@@ -140,6 +140,7 @@
         "resource/tasks/BidKingHammer.json",
         // group:HethereauHobbies
         "resource/tasks/Fish.json",
+        "resource/tasks/FishNewAndroid.json",
         "resource/tasks/LogisticsDispatch.json",
         "resource/tasks/BagelSpamAndroid.json",
         "resource/tasks/PinkPawHeist.json",

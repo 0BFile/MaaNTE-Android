@@ -190,7 +190,7 @@ cd android/host
 | 领取一咖舍收益（`WithdrawMoney`） | ✅ | 上游 v1.7.1 OCR ROI/延迟修复已合并，Android 保留长按兜底与 `withdraw_money_claim` |
 | 即刻落槌系列（`BidKingGiveUp` / `BidKingIncome` / `BidKingHammer`） | ✅ | 摆烂放弃 / 领取收益 / 自动即刻落槌 |
 | 旧「自动拍卖之王」（`BidKing`） | 🗑️ 已移除 | 功能已整合进即刻落槌系列；旧任务配置、Pipeline、模板与界面文案已删除 |
-| 钓鱼任务（新）（`FishNew`） | ✅ | 小地图视觉寻路 + 星渚码头钓点 + 连续抛竿/控条 |
+| 钓鱼任务（新）（Android `FishNewAndroid`；桌面端 `FishNew`） | ✅ | 小地图视觉寻路 + 星渚码头钓点 + 连续抛竿/控条；Android 专属 override 独立在 `FishNewAndroid.json`，不污染桌面端 `FishNew` |
 | 自动物流派遣（`LogisticsDispatch`） | ✅ | 都市闲趣 → 同城派送 → 全部结算 + 按星数优先自动派司机 + 无任务尝试刷新 + 上限退出；刷新实际点击分支待每日重置回归 |
 | 贝果灌水（`BagelSpamAndroid`） | ✅ | 拍照/保存/发布 + InputText；上游 `BagelSpam` 桌面任务仍仅 `Win32-Front` |
 | 按键测试（`KeyTest`） | ✅ | Android 按键映射自检 |
@@ -198,7 +198,7 @@ cd android/host
 | 移动/交互/返回等按键 | ✅ | 移动/交互为触摸；返回点右上角关闭按钮，启动/登录阶段由 OCR 等待 |
 | 启动/登录/账号选择 | ✅ | 纯 OCR 节点，不依赖模板比对；账号弹窗只点「登录」 |
 | 超强音（`Rhythm`） | ✅ | 四轨 D/F/J/K 触摸映射 + 自动选曲 / 自动连打；自动调整游戏时间（手机 → 时间系统，沿表盘圆环弧线拖动滑块、等昼夜快进动画结束后确认）；传送到喷泉电话亭后沿实走路线（电话亭广场 → 楼梯 → LiveHouse 门口窄门 → 大厅 → 鼓台）寻路进入；结束点 X 回大世界 |
-| 钓鱼任务（旧 `Fish`） | ❌ | 仅保留桌面端；Android 任务页显示「不支持该任务」，只开放 `FishNew` |
+| 钓鱼任务（旧 `Fish`） | ❌ | 仅保留桌面端；Android 任务页显示「不支持该任务」，只开放 `FishNewAndroid` |
 | 未移植 / 不移植任务 | ❌ | 任务页灰显并标注「不支持该任务」：自动做咖啡 / 平民版 / 安魂曲、自动排球系列、泯除方块、抚摸、魔女占卜、自动捡钱包、自动命中幸运星、自动演奏、粉爪大劫案、喷泉打卡、音频闪避、在线地图导航、AutoFScroll、数据集采集、实时辅助、角色都市特技记录 |
 | 更新检查 | ⚠️ | PI 的 MirrorChyan rid 是桌面包，Android 包会提示“resource not found”，不影响任务 |
 
