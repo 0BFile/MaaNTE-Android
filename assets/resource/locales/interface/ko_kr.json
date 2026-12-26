@@ -30,8 +30,6 @@
     "preset.RealtimeAssist.description": "실시간 지원 기능, 당신의 탐험 도우미!",
     "option_switch_case_yes": "활성화",
     "option_switch_case_no": "비활성화",
-    "option_android_compat_label": "Android 터치/OCR 적응",
-    "option_android_compat_desc": "Android 컨트롤러에서만 적용되는 터치/OCR 파이프라인 오버라이드(기본 켜짐).",
     "task_withdraw_money_label": "이카페 수익 수령",
     "task_withdraw_money_desc": "이카페 수익 자동 수령, 풍향계에 따른 상품 자동 교체 지원",
     "task_withdraw_money_option_restock": "자동 보충",

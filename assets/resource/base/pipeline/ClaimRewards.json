@@ -1,4 +1,23 @@
 {
+    "ClaimRewardsPlatformEntry": {
+        "desc": "领取奖励任务入口（Android 自动注入平台适配 pipeline 覆盖；桌面端直接放行）",
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "apply_platform_pipeline_overrides",
+                "custom_action_param": {
+                    "profile": "claim_rewards"
+                }
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "ClaimRewardsEntrance"
+        ]
+    },
+
     "ClaimRewardsEntrance": {
         "desc": "领取日常奖励入口",
         "next": [

@@ -30,8 +30,6 @@
     "preset.RealtimeAssist.description": "リアルタイム支援機能、あなたの探索アシスタント！",
     "option_switch_case_yes": "有効",
     "option_switch_case_no": "無効",
-    "option_android_compat_label": "Android タッチ/OCR 適応",
-    "option_android_compat_desc": "Android コントローラーでのみ有効なタッチ/OCR フロー上書き（既定で有効）。",
     "task_furniture_label": "家具受け取り",
     "task_furniture_desc": "3つの既知の家具（ハムスターボール、綿綿、壊れた木箱）を順番に認識して受け取ります。新しく設置された家具の受け取りは保証しません。",
     "task_withdraw_money_label": "「壱のコーヒー」の収益を受け取る",

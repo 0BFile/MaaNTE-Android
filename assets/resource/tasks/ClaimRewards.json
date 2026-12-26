@@ -3,7 +3,7 @@
         {
             "name": "ClaimRewards",
             "label": "$task_claim_rewards_label",
-            "entry": "ClaimRewardsEntrance",
+            "entry": "ClaimRewardsPlatformEntry",
             "description": "$task_claim_rewards_desc",
             "controller": [
                 "Android",
@@ -15,8 +15,7 @@
             ],
             "option": [
                 "ClaimRewardsActivity",
-                "ClaimRewardsBattlePass",
-                "ClaimRewardsAndroidCompat"
+                "ClaimRewardsBattlePass"
             ]
         }
     ],
@@ -70,173 +69,6 @@
                 }
             ],
             "default_case": "Yes"
-        },
-        "ClaimRewardsAndroidCompat": {
-            "type": "switch",
-            "label": "$option_android_compat_label",
-            "description": "$option_android_compat_desc",
-            "controller": [
-                "Android"
-            ],
-            "default_case": "Yes",
-            "cases": [
-                {
-                    "name": "Yes",
-                    "label": "$option_switch_case_yes",
-                    "pipeline_override": {
-                        "ClaimRewardsActivitySwitchToPage2": {
-                            "desc": "Android: 探索指南左侧第二项=活跃度奖励，固定点切换；随后循环领取任务奖励与活跃度礼盒",
-                            "recognition": "OCR",
-                            "roi": [
-                                0,
-                                0,
-                                300,
-                                80
-                            ],
-                            "expected": [
-                                "探索指南"
-                            ],
-                            "threshold": 0.6,
-                            "action": "Click",
-                            "target": [
-                                96,
-                                222
-                            ],
-                            "post_delay": 1000,
-                            "next": [
-                                "[JumpBack]ClaimRewardsActivityClaimTasks",
-                                "[JumpBack]ClaimRewardsActivityGiftBox",
-                                "[JumpBack]ClaimRewardsActivityRewardPopupClose",
-                                "[JumpBack]ClaimRewardsConfirmPopup",
-                                "ClaimRewardsBattlePass"
-                            ],
-                            "pre_wait_freezes": {
-                                "time": 300,
-                                "timeout": 3000
-                            }
-                        },
-                        "ClaimRewardsActivityClaimTasks": {
-                            "desc": "Android: 活跃度奖励页，OCR 识别卡片上的「领取」并点击（点一次会自动领取其余可领任务）",
-                            "recognition": "OCR",
-                            "roi": [
-                                174,
-                                203,
-                                988,
-                                404
-                            ],
-                            "expected": [
-                                "领取",
-                                "領取"
-                            ],
-                            "threshold": 0.6,
-                            "action": "Click",
-                            "post_delay": 1000
-                        },
-                        "ClaimRewardsActivityGiftBox": {
-                            "desc": "Android: 活跃度奖励页，匹配未领取礼盒(蓝)点击一次领取全部已达成的活跃度奖励",
-                            "recognition": "TemplateMatch",
-                            "template": [
-                                "ClaimRewards/ActivityGiftBox.png"
-                            ],
-                            "roi": [
-                                420,
-                                130,
-                                720,
-                                70
-                            ],
-                            "threshold": 0.85,
-                            "action": "Click",
-                            "post_delay": 1000
-                        },
-                        "ClaimRewardsBattlePassBackToPage1": {
-                            "desc": "Android: 环期任务页 OCR 标题，点左侧第一项回历练奖赏",
-                            "recognition": "OCR",
-                            "roi": [
-                                0,
-                                0,
-                                300,
-                                80
-                            ],
-                            "expected": [
-                                "环期任务",
-                                "環期任務"
-                            ],
-                            "threshold": 0.6,
-                            "action": "Click",
-                            "target": [
-                                97,
-                                167
-                            ],
-                            "post_delay": 1000,
-                            "next": [
-                                "[JumpBack]ClaimRewardsBattlePassRewards",
-                                "[JumpBack]ClaimRewardsConfirmPopup",
-                                "ClaimRewardsExit"
-                            ]
-                        },
-                        "ClaimRewardsBattlePassSwitchToPage2": {
-                            "desc": "Android: 切到环期赏令第二页，保留原模板识别，弹窗出现时先确认",
-                            "recognition": "TemplateMatch",
-                            "template": [
-                                "Common/Scene/BattlePass/Page2.png",
-                                "Common/Scene/BattlePass/Page2WithRedDot.png"
-                            ],
-                            "action": "Click",
-                            "post_wait_freezes": 500,
-                            "next": [
-                                "[JumpBack]ClaimRewardsBattlePassExp",
-                                "[JumpBack]ClaimRewardsConfirmPopup",
-                                "ClaimRewardsBattlePassBackToPage1"
-                            ]
-                        },
-                        "ClaimRewardsConfirmPopup": {
-                            "desc": "Android: 关闭获得奖励弹窗（点确认）",
-                            "recognition": "OCR",
-                            "roi": [
-                                380,
-                                480,
-                                530,
-                                100
-                            ],
-                            "expected": [
-                                "确认",
-                                "確認",
-                                "確定"
-                            ],
-                            "threshold": 0.7,
-                            "action": "Click",
-                            "post_delay": 800
-                        },
-                        "ClaimRewardsActivityRewardPopupClose": {
-                            "desc": "Android: 活跃度礼盒获得物品弹窗，点空白区域关闭",
-                            "recognition": "OCR",
-                            "roi": [
-                                240,
-                                280,
-                                800,
-                                380
-                            ],
-                            "expected": [
-                                "获得物品",
-                                "点击空白区域关闭",
-                                "點擊空白區域關閉",
-                                "点击空白处关闭"
-                            ],
-                            "threshold": 0.5,
-                            "action": "Click",
-                            "target": [
-                                640,
-                                620
-                            ],
-                            "post_delay": 700
-                        }
-                    }
-                },
-                {
-                    "name": "No",
-                    "label": "$option_switch_case_no"
-                }
-            ]
         }
     }
 }

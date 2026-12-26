@@ -30,8 +30,6 @@
     "preset.RealtimeAssist.description": "Real-time assistance feature, your exploration helper!",
     "option_switch_case_yes": "On",
     "option_switch_case_no": "Off",
-    "option_android_compat_label": "Android touch/OCR adaptation",
-    "option_android_compat_desc": "Touch/OCR pipeline overrides applied only on the Android controller (default on).",
     "task_withdraw_money_label": "Collect earnings the cofe by origen",
     "task_withdraw_money_desc": "Auto collect cafe earnings, supports auto switching products based on weather vane",
     "task_withdraw_money_option_restock": "auto restock",

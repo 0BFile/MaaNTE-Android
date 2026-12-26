@@ -30,8 +30,6 @@
     "preset.RealtimeAssist.description": "實時輔助功能，你的開荒跑圖助手！",
     "option_switch_case_yes": "啟用",
     "option_switch_case_no": "禁用",
-    "option_android_compat_label": "Android 觸控/OCR 適配",
-    "option_android_compat_desc": "僅 Android 控制器生效的觸控/OCR 流程覆蓋；預設開啟。",
     "task_furniture_label": "家具領取",
     "task_furniture_desc": "依次識別並領取三個已知的家具（倉鼠球、棉棉、破損的木箱）。注：不保證能領取新放置的家具。",
     "task_withdraw_money_label": "領取一咖舍收益",

@@ -30,8 +30,6 @@
     "preset.RealtimeAssist.description": "实时辅助功能，你的开荒跑图助手！",
     "option_switch_case_yes": "启用",
     "option_switch_case_no": "禁用",
-    "option_android_compat_label": "Android 触控/OCR 适配",
-    "option_android_compat_desc": "仅 Android 控制器生效的触控/OCR 流程覆盖；默认开启。",
     "task_withdraw_money_label": "领取一咖舍收益",
     "task_withdraw_money_desc": "自动领取一咖舍收益，支持根据风向标自动替换商品",
     "task_withdraw_money_option_restock": "自动补货",
