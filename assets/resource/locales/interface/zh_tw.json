@@ -41,6 +41,7 @@
     "task_claim_rewards_option_battle_pass": "領取環期賞令獎勵",
     "task_fish_label": "釣魚任務（舊）",
     "task_fish_new_label": "釣魚任務（新）",
+    "task_fish_android_label": "釣魚任務（安卓）",
     "task_fish_new_desc": "重構的釣魚功能。理論上目前能無限釣魚。<br><span style='color:red'>仍無法直接處理被月卡打斷的跨夜釣魚，可以嘗試設置定時任務來繼續釣魚，實際效果無法保證。</span><br>釣魚功能僅自動買魚餌和自動賣魚搶佔滑鼠。<br>自動買魚餌為識別到魚餌不足時購買或切換為萬能魚餌（魚餌識別閾值與本任務無關），賣魚也是在魚鱗幣不足時嘗試賣",
     "task_fish_option_infinite": "無限循環",
     "task_fish_option_infinite_desc": "啟用後釣魚任務將無限循環，直到手動停止。",

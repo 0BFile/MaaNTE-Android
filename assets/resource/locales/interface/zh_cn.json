@@ -39,6 +39,7 @@
     "task_claim_rewards_desc": "自动领取活跃度/环期赏令的奖励。",
     "task_fish_label": "钓鱼任务",
     "task_fish_new_label": "钓鱼任务（新）",
+    "task_fish_android_label": "钓鱼任务（安卓）",
     "task_fish_new_option_auto_navi": "自动寻路到钓鱼点",
     "task_fish_new_option_auto_navi_desc": "开启后自动寻路到钓鱼点，再开始钓鱼，需要控制器为<span style='color:red'>桌面端-前台</span>",
     "task_fish_new_option_navi_locations": "选择钓鱼点",

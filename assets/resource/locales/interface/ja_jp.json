@@ -41,6 +41,7 @@
     "task_claim_rewards_option_battle_pass": "ハンター褒章報酬を受け取る。",
     "task_fish_label": "釣り任務（旧）",
     "task_fish_new_label": "釣り任務（新）",
+    "task_fish_android_label": "釣り任務（Android）",
     "task_fish_new_desc": "釣り機能の再設計。理論上は現在、無制限に釣りが可能です。<br><span style='color:red'>月額登録が中断した深夜の釣りについては、依然として直接対応できません。タイマー設定を利用して釣りを継続することは可能ですが、実際の効果は保証できません。</span><br>釣り機能は、餌をの自動購入と釣れた魚の自動売却のみがマウス操作を占有します。<br>「自動で餌を購入」は、餌が不足していると検知した際に購入するか、万能餌に切り替える機能です（餌の検知閾値はこのタスクとは関係ありません）。また、「魚を売る」機能も、魚鱗コインが不足している場合に売却を試みます。",
     "task_fish_option_infinite": "無限循環",
     "task_fish_option_infinite_desc": "有効にすると、釣りタスクは手動で停止されるまで無限に循環します。",

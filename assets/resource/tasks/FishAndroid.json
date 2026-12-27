@@ -2,7 +2,7 @@
     "task": [
         {
             "name": "FishAndroid",
-            "label": "$task_fish_new_label",
+            "label": "$task_fish_android_label",
             "entry": "FishNewEntrance",
             "description": "$task_fish_new_desc",
             "controller": [
