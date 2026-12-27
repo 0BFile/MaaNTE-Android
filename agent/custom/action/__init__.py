@@ -82,7 +82,6 @@ __all__ = [
     "ClickOverride",
     "CloseButtonClick",
     "AndroidScroll",
-    "KeyTest",
     "SceneClickBlankToExit",
     "PhoneMenuExit",
     "EnableNode",

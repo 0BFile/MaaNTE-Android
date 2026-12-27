@@ -171,8 +171,6 @@
         "resource/tasks/SyncCharacterAbilityCityAbility.json",
         // group:others
         "resource/tasks/Touch.json",
-        // group:others
-        "resource/tasks/KeyTest.json",
         // preset
         "resource/tasks/preset/AFK.json",
         // "resource/tasks/preset/FullDaily.json",

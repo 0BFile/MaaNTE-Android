@@ -5,11 +5,9 @@
 * ``android_scroll``: mouse wheel -> vertical swipe (down/move/up).
 * ``phone_menu_exit``: mobile phone panel has no X -> tap outside it.
 * ``scene_click_blank_to_exit``: "点击空白区域关闭" -> tap blank instead of Esc.
-* ``key_test``: diagnostic only; every ClickKey still goes through TouchKeyMap.
 """
 
 import sys
-import time
 
 from .utils import click_rect, load_params
 
@@ -116,58 +114,6 @@ class AndroidScroll(CustomAction):
                 scroll(0, dy).wait()
             else:
                 logger.warning("AndroidScroll: controller has no post_scroll")
-        return CustomAction.RunResult(success=True)
-
-
-@AgentServer.custom_action("key_test")
-class KeyTest(CustomAction):
-    """Open each world-menu shortcut, then close it with the default fallback.
-
-    This is a diagnostic task for the Android touch map: every key opens its
-    interface, waits briefly, and clicks the upper-right X (the same point as
-    the Esc fallback).  It intentionally does not try to recognise each screen;
-    the task's final next-step returns to the world through SceneAnyEnterWorld.
-    """
-
-    KEYS = [
-        ("F1 exploration", 112),
-        ("F2 battle pass", 113),
-        ("F3 market", 114),
-        ("F4 events", 115),
-        ("F5 city tycoon", 116),
-        ("B bag", 66),
-        ("C characters", 67),
-        ("J quests", 74),
-        ("M map", 77),
-        ("T quick item", 84),
-        ("Enter chat", 13),
-        ("Esc phone menu", 27),
-    ]
-
-    def run(self, context: Context, argv: CustomAction.RunArg) -> CustomAction.RunResult:
-        controller = context.tasker.controller
-        logger.info("KeyTest: %d keys", len(self.KEYS))
-        for label, key in self.KEYS:
-            if context.tasker.stopping:
-                logger.info("KeyTest: stopped before %s", label)
-                return CustomAction.RunResult(success=False)
-            logger.info("KeyTest: open %s (vk=%d)", label, key)
-            controller.post_key_down(key).wait()
-            time.sleep(0.06)
-            controller.post_key_up(key).wait()
-            # Page-open animations need time; closing too early made the key test
-            # look like a failure and could bounce between screens.
-            time.sleep(3.0)
-            # Let SceneAnyEnterWorld recognise and close this screen (X menus,
-            # phone menu, loading, etc.).  Do not blindly click the X first:
-            # when the screen is already the world, that point is the phone
-            # menu button and would re-open the menu every time.
-            try:
-                context.run_task("SceneAnyEnterWorld")
-            except Exception as exc:  # noqa: BLE001 - diagnostic task
-                logger.warning("KeyTest: recover failed for %s: %s", label, exc)
-            logger.info("KeyTest: closed %s", label)
-        logger.info("KeyTest: done")
         return CustomAction.RunResult(success=True)
 
 

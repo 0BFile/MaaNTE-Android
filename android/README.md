@@ -90,10 +90,6 @@ Android 客户端不响应注入的键盘事件，因此宿主里的 `KeyCodeMap
 
 `InWorld` 改为 `InWorldDesktop` / `InWorldPing` / `InWorldUidPing` / `InWorldHp` 的 Or；v6 实测启动任务 **1分27秒完成**。
 
-### 按键测试任务
-
-`KeyTest`（仅 Android）会依次按下 `F1/F2/F3/F4/F5/B/C/J/M/T/Enter/Esc`，等待 3 秒让页面打开动画完成，再交给 `SceneAnyEnterWorld` 识别并关闭当前界面（X 菜单走 `CloseButton`，手机菜单点左半屏），用于核对触摸映射。不要在按键后盲目点右上角：界面已经关闭时那个点会重新打开手机菜单。上游任务实际用到的按键，建议直接运行对应任务验证。
-
 音游动作开始时会向宿主发送两个内部标记键（250/251）切换到四轨触摸模式，结束时恢复世界模式；这两个键不会进入游戏。
 
 ### 启动/登录：OCR 优先
@@ -193,7 +189,6 @@ cd android/host
 | 钓鱼任务（新）（Android `FishNewAndroid`；桌面端 `FishNew`） | ✅ | 小地图视觉寻路 + 今日推荐钓点路线 + 交互/抛竿/控条；Android 专属 override 独立在 `FishNewAndroid.json`，不污染桌面端 `FishNew`；2026-12-26 湛望角钓点实机跑通上鱼 |
 | 自动物流派遣（`LogisticsDispatch`） | ✅ | 都市闲趣 → 同城派送 → 全部结算 + 按星数优先自动派司机 + 无任务尝试刷新 + 上限退出；刷新实际点击分支待每日重置回归 |
 | 贝果灌水（`BagelSpamAndroid`） | ✅ | 拍照/保存/发布 + InputText；上游 `BagelSpam` 桌面任务仍仅 `Win32-Front` |
-| 按键测试（`KeyTest`） | ✅ | Android 按键映射自检 |
 | 虚拟副屏 / 后台模式 | ✅ | MaaFwApp VirtualDisplay，1280×720@240dpi |
 | 移动/交互/返回等按键 | ✅ | 移动/交互为触摸；返回点右上角关闭按钮，启动/登录阶段由 OCR 等待 |
 | 启动/登录/账号选择 | ✅ | 纯 OCR 节点，不依赖模板比对；账号弹窗只点「登录」 |

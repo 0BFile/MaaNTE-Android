@@ -225,6 +225,5 @@ Windows 在钓鱼准备界面也不能用键盘，全部是鼠标点击，Androi
 ## 本次 V12 已搬
 
 - `Scroll` → `android_scroll`：`target` 位置做垂直 swipe，`dy>0` 手指下滑（向上滚），`dy<0` 手指上滑
-- `KeyTest`：按键后等待 3 秒页面动画，再 `SceneAnyEnterWorld`；不再盲点右上角
 - 启动阶段：首帧后 20 秒抑制 Esc fallback
 - 全屏菜单关闭：`CloseButton` 模板 + Android 圆内右上 `(1208,33)` 点击

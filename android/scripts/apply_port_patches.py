@@ -604,18 +604,13 @@ def patch_interface() -> None:
 
 def patch_locales() -> None:
     labels = {
-        "zh_cn": ("安卓", "启动游戏", "启动《异环》并等待进入游戏",
-                  "按键测试", "依次打开各界面并退出，用于验证 Android 按键映射", "测试"),
-        "zh_tw": ("安卓", "啟動遊戲", "啟動《異環》並等待進入遊戲",
-                  "按鍵測試", "依序開啟各介面並退出，用於驗證 Android 按鍵映射", "測試"),
-        "en_us": ("Android", "Start game", "Launch Neverness to Everness and wait for it to load",
-                  "Key test", "Open each menu and close it to verify the Android key mapping", "Test"),
-        "ja_jp": ("Android", "ゲーム起動", "『Neverness to Everness』を起動して読み込みを待つ",
-                  "キーテスト", "各メニューを開いて閉じ、Android のキー割り当てを確認します", "テスト"),
-        "ko_kr": ("Android", "게임 시작", "Neverness to Everness를 실행하고 로딩을 기다립니다",
-                  "키 테스트", "각 메뉴를 열고 닫아 Android 키 매핑을 확인합니다", "테스트"),
+        "zh_cn": ("安卓", "启动游戏", "启动《异环》并等待进入游戏"),
+        "zh_tw": ("安卓", "啟動遊戲", "啟動《異環》並等待進入遊戲"),
+        "en_us": ("Android", "Start game", "Launch Neverness to Everness and wait for it to load"),
+        "ja_jp": ("Android", "ゲーム起動", "『Neverness to Everness』を起動して読み込みを待つ"),
+        "ko_kr": ("Android", "게임 시작", "Neverness to Everness를 실행하고 로딩을 기다립니다"),
     }
-    for lang, (label, task_label, task_desc, key_label, key_desc, group_label) in labels.items():
+    for lang, (label, task_label, task_desc) in labels.items():
         path = LOCALES / f"{lang}.json"
         text = read(path)
         if '"controller_android_label"' not in text:
@@ -629,14 +624,6 @@ def patch_locales() -> None:
                 "{\n",
                 f'{{\n    "task_start_game_label": "{task_label}",\n'
                 f'    "task_start_game_desc": "{task_desc}",\n',
-                1,
-            )
-        if '"task_key_test_label"' not in text:
-            text = text.replace(
-                "{\n",
-                f'{{\n    "task_key_test_label": "{key_label}",\n'
-                f'    "task_key_test_desc": "{key_desc}",\n'
-                f'    "group.Test.label": "{group_label}",\n',
                 1,
             )
         write(path, text)
