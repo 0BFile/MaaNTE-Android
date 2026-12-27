@@ -41,7 +41,7 @@
 
     <!-- Runner toggle -->
     <string name="runner_start">Start tasks</string>
-    <string name="runner_foreground_blocked">Foreground mode is active; switch to background mode first</string>
+    <string name="runner_foreground_blocked">Foreground mode starts tasks from the control panel: switch to the target app, then tap the floating ball or press the volume keys (control layer opened)</string>
     <string name="runner_foreground_schedule_blocked">Foreground mode does not auto-start scheduled runs; switch to background mode to run them automatically</string>
     <string name="runner_background_unsupported">Background mode is unavailable below Android 10. Try another device or update the system.</string>
     <string name="runner_stop">Stop</string>

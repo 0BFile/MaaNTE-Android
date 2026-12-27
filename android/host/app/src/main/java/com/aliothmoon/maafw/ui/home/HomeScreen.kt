@@ -43,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.aliothmoon.maafw.BuildConfig
@@ -151,7 +152,8 @@ private fun OverviewCard(
 ) {
     // 分辨率展示用设备真实屏幕尺寸（Misc.getScreenSize），与前后台 / 虚拟屏偏好无关
     val context = LocalContext.current
-    val screen = remember(context) { screenSize(context) }
+    val configuration = LocalConfiguration.current
+    val screen = remember(context, configuration) { screenSize(context) }
     MaaCard(title = stringResource(R.string.home_overview)) {
         MaaInfoRow(
             stringResource(R.string.home_display_resolution),

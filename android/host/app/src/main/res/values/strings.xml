@@ -41,7 +41,7 @@
 
     <!-- 运行开关 -->
     <string name="runner_start">开始任务</string>
-    <string name="runner_foreground_blocked">当前是前台模式，请先切换到后台模式</string>
+    <string name="runner_foreground_blocked">前台模式请切到目标应用后，点悬浮球/按音量键打开控制面板启动任务（控制层已打开）</string>
     <string name="runner_foreground_schedule_blocked">前台模式不会自动启动定时任务；如需到点自动执行，请切换到后台模式</string>
     <string name="runner_background_unsupported">Android 10 以下无法使用后台模式，尝试更换设备或者升级系统</string>
     <string name="runner_stop">停止</string>

@@ -630,7 +630,9 @@ class SessionViewModel(
             is SessionIntent.SetTouchPreviewEnabled ->
                 appSettings.setTouchPreviewEnabled(intent.enabled)
 
-            SessionIntent.ShowOverlay -> openControlOverlay()
+            SessionIntent.ShowOverlay -> {
+                openControlOverlay()
+            }
             SessionIntent.ApplyForegroundResolution -> applyForegroundResolution()
             SessionIntent.ResetForegroundResolution -> resetForegroundResolution()
             SessionIntent.ShowScreenSaver -> emitEffect(SessionEffect.ShowScreenSaver)
@@ -845,16 +847,17 @@ class SessionViewModel(
      * 校验放在这里而不是 `OverlayController`：那一层只管挂窗口，判不出「该不该挂」；
      * 而且拦下之后要给的是可操作的提示（去改分辨率），那是 UI 层的事
      */
-    private suspend fun openControlOverlay() {
+    private suspend fun openControlOverlay(): Boolean {
         if (permissionGateway.serviceState.value != PrivilegedServiceState.Connected) {
             emitEffect(SessionEffect.ShowMessage(uiTextOf(R.string.foreground_service_required)))
-            return
+            return false
         }
         if (!displaySize.isAspectSupported()) {
             emitEffect(SessionEffect.ShowMessage(uiTextOf(R.string.foreground_resolution_required)))
-            return
+            return false
         }
         emitEffect(SessionEffect.ShowOverlay)
+        return true
     }
 
     private suspend fun applyForegroundResolution() {
@@ -897,7 +900,11 @@ class SessionViewModel(
      */
     private suspend fun start(surface: TaskSurface, acknowledged: Set<ConfirmToken>, startFromInstanceId: String?) {
         if (surface == TaskSurface.InApp && appSettings.runMode.value == RunMode.FOREGROUND) {
-            emitEffect(SessionEffect.ShowMessage(uiTextOf(R.string.runner_foreground_blocked)))
+            // 前台模式必须在目标应用界面通过悬浮控制层启动；这里顺手把控制层打开，
+            // 并明确提示如何启动，而不是让用户以为只能切回后台模式。
+            if (openControlOverlay()) {
+                emitEffect(SessionEffect.ShowMessage(uiTextOf(R.string.runner_foreground_blocked)))
+            }
             return
         }
         // 悬浮窗里弹不了确认框：提醒类照跑，由运行日志兜底
