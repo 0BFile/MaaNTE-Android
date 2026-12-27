@@ -871,7 +871,7 @@ def patch_inworld_ocr() -> None:
     "InWorldPing": {
         "desc": "大世界左下角延迟（Android OCR）",
         "recognition": "OCR",
-        "roi": [105, 675, 170, 45],
+        "roi": [0, 675, 275, 45],
         "expected": ["ms", "MS", "毫秒"],
         "threshold": 0.3,
         "pre_delay": 0,

@@ -28,7 +28,7 @@
                     "max_hit": 1
                 },
                 "FishNaviMapExit": {
-                    "desc": "Android: 地图界面（右下异象委托）点右上 X 关闭回大世界",
+                    "desc": "Android: 地图界面（右下异象委托）确认后关闭地图",
                     "recognition": "OCR",
                     "roi": [
                         1115,
@@ -41,11 +41,28 @@
                         "異象委託"
                     ],
                     "threshold": 0.5,
+                    "action": "DoNothing",
+                    "next": [
+                        "FishNaviMapCloseButton"
+                    ]
+                },
+                "FishNaviMapCloseButton": {
+                    "desc": "Android: 点右上角 X 关闭地图（模板匹配，兼容前台/后台布局差异）",
+                    "recognition": {
+                        "type": "TemplateMatch",
+                        "param": {
+                            "roi": [
+                                1150,
+                                0,
+                                130,
+                                100
+                            ],
+                            "template": [
+                                "Common/Button/CloseButtonType1.png"
+                            ]
+                        }
+                    },
                     "action": "Click",
-                    "target": [
-                        1203,
-                        49
-                    ],
                     "post_delay": 1000,
                     "next": [
                         "FishNaviPickLocation"
@@ -213,26 +230,22 @@
                     ]
                 },
                 "FishNaviCloseSpotPanel": {
-                    "desc": "Android: 关闭钓点详情面板",
-                    "recognition": "OCR",
-                    "roi": [
-                        1000,
-                        55,
-                        250,
-                        65
-                    ],
-                    "expected": [
-                        "钓点",
-                        "釣點",
-                        "海上钓客",
-                        "海上釣客"
-                    ],
-                    "threshold": 0.5,
+                    "desc": "Android: 关闭钓点详情面板（模板匹配右上角 X，兼容前台/后台布局差异）",
+                    "recognition": {
+                        "type": "TemplateMatch",
+                        "param": {
+                            "roi": [
+                                1150,
+                                0,
+                                130,
+                                100
+                            ],
+                            "template": [
+                                "Common/Button/CloseButtonType1.png"
+                            ]
+                        }
+                    },
                     "action": "Click",
-                    "target": [
-                        1200,
-                        43
-                    ],
                     "post_delay": 700,
                     "next": [
                         "FishNaviMapExit",

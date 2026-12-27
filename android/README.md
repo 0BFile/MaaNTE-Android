@@ -84,7 +84,7 @@ Android 客户端不响应注入的键盘事件，因此宿主里的 `KeyCodeMap
 
 桌面版 `InWorld` 用右上角/任务图标模板，但 Android HUD 与 PC 模板差异较大（实测 NCC 0.15/0.33），会让启动任务超时。Android 增加纯 OCR 判定：
 
-- `InWorldPing`：左下角延迟文本，ROI `[105,675,170,45]`，识别 `ms`
+- `InWorldPing`：左下角延迟文本，ROI `[0,675,275,45]`（覆盖整段 UID+延迟，兼容前台/后台布局偏移），识别 `ms`
 - `InWorldUidPing`：`UID` 和延迟文本同时命中，排除只有 UID 的菜单界面
 - `InWorldHp`：血条数字正则，ROI `[580,675,220,45]`
 
