@@ -1,7 +1,7 @@
 {
     "task": [
         {
-            "name": "FishNewAndroid",
+            "name": "FishAndroid",
             "label": "$task_fish_new_label",
             "entry": "FishNewEntrance",
             "description": "$task_fish_new_desc",
@@ -12,9 +12,9 @@
                 "HethereauHobbies"
             ],
             "option": [
-                "FishNewAndroidAutoNavi",
-                "FishNewAndroidSellAuto",
-                "FishNewAndroidBuyBaitAuto"
+                "FishAndroidAutoNavi",
+                "FishAndroidSellAuto",
+                "FishAndroidBuyBaitAuto"
             ],
             "pipeline_override": {
                 "FishNaviEntrance": {
@@ -930,7 +930,7 @@
         }
     ],
     "option": {
-        "FishNewAndroidAutoNavi": {
+        "FishAndroidAutoNavi": {
             "type": "switch",
             "label": "$task_fish_new_option_auto_navi",
             "description": "$task_fish_new_option_auto_navi_desc",
@@ -945,7 +945,7 @@
                         }
                     },
                     "option": [
-                        "FishNewAndroidTodayRecommend"
+                        "FishAndroidTodayRecommend"
                     ]
                 },
                 {
@@ -959,7 +959,7 @@
                 }
             ]
         },
-        "FishNewAndroidTodayRecommend": {
+        "FishAndroidTodayRecommend": {
             "type": "switch",
             "label": "$task_fish_new_option_today_recommend",
             "description": "$task_fish_new_option_today_recommend_desc",
@@ -983,12 +983,12 @@
                         }
                     },
                     "option": [
-                        "FishNewAndroidNaviLocations"
+                        "FishAndroidNaviLocations"
                     ]
                 }
             ]
         },
-        "FishNewAndroidNaviLocations": {
+        "FishAndroidNaviLocations": {
             "type": "select",
             "label": "$task_fish_new_option_navi_locations",
             "description": "$task_fish_new_option_navi_locations_desc",
@@ -1077,7 +1077,7 @@
                 }
             ]
         },
-        "FishNewAndroidSellAuto": {
+        "FishAndroidSellAuto": {
             "type": "switch",
             "label": "$task_fish_option_auto_sell",
             "description": "$task_fish_option_auto_sell_desc",
@@ -1114,7 +1114,7 @@
                 }
             ]
         },
-        "FishNewAndroidBuyBaitAuto": {
+        "FishAndroidBuyBaitAuto": {
             "type": "switch",
             "label": "$task_fish_option_auto_buy_bait",
             "description": "$task_fish_option_auto_buy_bait_desc",
@@ -1137,7 +1137,7 @@
                         }
                     },
                     "option": [
-                        "FishNewAndroidBaitThreshold"
+                        "FishAndroidBaitThreshold"
                     ]
                 },
                 {
@@ -1160,7 +1160,7 @@
                 }
             ]
         },
-        "FishNewAndroidBaitThreshold": {
+        "FishAndroidBaitThreshold": {
             "type": "select",
             "label": "$task_fish_option_bait_threshold",
             "description": "$task_fish_option_bait_threshold_desc",

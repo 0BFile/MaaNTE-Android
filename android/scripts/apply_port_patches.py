@@ -66,7 +66,7 @@ ANDROID_DISABLED_TASKS = {
     # here so an upstream sync that reintroduces it stays desktop-only.
     "BidKing.json",
     # Fish.json (legacy Fish + desktop FishNew) stays desktop-only; Android
-    # uses its own FishNewAndroid task so the touch/OCR overrides never apply
+    # uses its own FishAndroid task so the touch/OCR overrides never apply
     # when FishNew runs on Win32.
     "Fish.json",
     # Not ported / not verified on Android yet: keep them desktop-only so the
@@ -590,7 +590,7 @@ def patch_interface() -> None:
             text = text.replace(anchor, anchor + f'\n        "{name}",', 1)
     # Android-only City Hobbies tasks (都市闲趣).
     for name in (
-        "resource/tasks/FishNewAndroid.json",
+        "resource/tasks/FishAndroid.json",
         "resource/tasks/LogisticsDispatch.json",
         "resource/tasks/BagelSpamAndroid.json",
     ):

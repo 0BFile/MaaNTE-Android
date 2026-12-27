@@ -97,7 +97,7 @@ Android 系统返回键不可用（只会弹退出游戏），完全不注入 Ba
 | 撤离二次确认 | 「确认撤离」`(770,502)`、「暂不撤离」`(500,502)` |
 | 撤离后收益界面 | 等待约 10 秒自动退出，不按键（Windows 也是 3s+7s 等待） |
 
-## 4. 钓鱼循环（Android `FishNewAndroid`；桌面端保留上游 `FishNew`，旧 `Fish` 已标记 Android 不可用）
+## 4. 钓鱼循环（Android `FishAndroid`；桌面端保留上游 `FishNew`，旧 `Fish` 已标记 Android 不可用）
 
 ```text
 交互 → 菜单1（钓鱼准备） → 菜单2（四按钮） → 一阶段 → 二阶段 → 上鱼 → 菜单2
@@ -120,7 +120,7 @@ Android 系统返回键不可用（只会弹退出游戏），完全不注入 Ba
 
 钓鱼模式由 `AutoFish` 发送标记 252（一阶段）/254（二阶段）/253（世界）；`TouchKeyMap` 负责 F/A/D/E/R 的触控替代。
 
-自动寻路（`FishNavi`）：大世界 `F5` 都市大亨 → 都市闲趣 → 海上钓客 → 渔获市场 → 点「前往今日推荐钓鱼点」→ OCR 右上标题识别今日推荐钓点（理想馆/水菱湖/鹦鹉螺隧道东/落雨庭/鹦鹉螺隧道西/星渚游艇码头/海角广场/湛望角/向阳岛）→ 启用对应路线节点。每个路线 JSON 里静态写死传送点（如 `Shuilinghu.json` → `teleport_point_id: "migeertower"`、`Yingwuluodong.json` → `"huibishoupaimai"`）与 `FishNavigation.json` 的 `segment_index`，不是运行时按距离推断。路线点由游戏原始坐标经 `raw_coordinate_to_map` 仿射变换换算成 11264×11264 大地图像素；水菱湖钓点终点已从 `(5506,3592)` 修正到 `(5500,3593)`（实测交互提示可见位置约 `(5502,3593)`，原终点差约 4px 导致到点后看不到「钓鱼」提示）。寻路中 `local_route_navigation` 开启 `stop_when_fish_prompt`：距当前目标点 ≤30px 时每 0.5s 用当前帧 OCR「钓鱼」提示（ROI `[726,326,182,127]`），命中即松开前进键并提前结束整段路线（避免已经出现交互项还继续走跑到目标点外）；寻路完成后 `FishNewApproachSpot`（`fish_approach_spot`）先等提示出现，仍没有则按住 W 0.16s 小步补进最多 4 次，最后水平转镜头 12 步找提示；找不到则返回失败上报任务失败。以上 Android override/选项都放在独立任务 `FishNewAndroid`（`assets/resource/tasks/FishNewAndroid.json`）；`Fish.json` 仅保留桌面端 `Fish`/`FishNew`，电脑端不再套用 Android 的坐标/ROI/固定点击覆盖。**实机验证（2026-12-26 湛望角 segment 8）**：App 重启加载新 Python 后，寻路在 `current=(3986,7411)` 距终点 6.1px 时 OCR 命中「钓鱼」，提前停止并进入钓鱼准备，随后抛竿、上鱼、完成一次钓鱼（用时 4 分 26 秒）。注意：热更新 `agent/` Python 文件后必须强制停止并重开 App，旧进程不会加载新代码（之前「只移动不交互」就是旧进程未重开导致）。鹦鹉螺隧道东（惠比寿拍卖行传送）路线中段和终点前（约 `(5545,5994)`、`(5529,6104)`）有障碍/海边遮阳伞，通用卡住脱困会左右斜走绕过（若仍频繁卡住需要重录 segment 3 路线）。
+自动寻路（`FishNavi`）：大世界 `F5` 都市大亨 → 都市闲趣 → 海上钓客 → 渔获市场 → 点「前往今日推荐钓鱼点」→ OCR 右上标题识别今日推荐钓点（理想馆/水菱湖/鹦鹉螺隧道东/落雨庭/鹦鹉螺隧道西/星渚游艇码头/海角广场/湛望角/向阳岛）→ 启用对应路线节点。每个路线 JSON 里静态写死传送点（如 `Shuilinghu.json` → `teleport_point_id: "migeertower"`、`Yingwuluodong.json` → `"huibishoupaimai"`）与 `FishNavigation.json` 的 `segment_index`，不是运行时按距离推断。路线点由游戏原始坐标经 `raw_coordinate_to_map` 仿射变换换算成 11264×11264 大地图像素；水菱湖钓点终点已从 `(5506,3592)` 修正到 `(5500,3593)`（实测交互提示可见位置约 `(5502,3593)`，原终点差约 4px 导致到点后看不到「钓鱼」提示）。寻路中 `local_route_navigation` 开启 `stop_when_fish_prompt`：距当前目标点 ≤30px 时每 0.5s 用当前帧 OCR「钓鱼」提示（ROI `[726,326,182,127]`），命中即松开前进键并提前结束整段路线（避免已经出现交互项还继续走跑到目标点外）；寻路完成后 `FishNewApproachSpot`（`fish_approach_spot`）先等提示出现，仍没有则按住 W 0.16s 小步补进最多 4 次，最后水平转镜头 12 步找提示；找不到则返回失败上报任务失败。以上 Android override/选项都放在独立任务 `FishAndroid`（`assets/resource/tasks/FishAndroid.json`）；`Fish.json` 仅保留桌面端 `Fish`/`FishNew`，电脑端不再套用 Android 的坐标/ROI/固定点击覆盖。**实机验证（2026-12-26 湛望角 segment 8）**：App 重启加载新 Python 后，寻路在 `current=(3986,7411)` 距终点 6.1px 时 OCR 命中「钓鱼」，提前停止并进入钓鱼准备，随后抛竿、上鱼、完成一次钓鱼（用时 4 分 26 秒）。注意：热更新 `agent/` Python 文件后必须强制停止并重开 App，旧进程不会加载新代码（之前「只移动不交互」就是旧进程未重开导致）。鹦鹉螺隧道东（惠比寿拍卖行传送）路线中段和终点前（约 `(5545,5994)`、`(5529,6104)`）有障碍/海边遮阳伞，通用卡住脱困会左右斜走绕过（若仍频繁卡住需要重录 segment 3 路线）。
 
 ## 4.0 领取一咖舍收益（`WithdrawMoney`，Android 任务入口自动注入平台覆盖）
 
