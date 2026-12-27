@@ -147,7 +147,7 @@
         "rate_limit": 0
     },
     "SceneLoginContinue": {
-        "desc": "登录页：识别「进入游戏」，Android 点击屏幕正中央",
+        "desc": "登录页：识别「进入游戏」，Android 点击按钮中心",
         "recognition": "OCR",
         "roi": [400, 550, 480, 140],
         "expected": ["进入游戏", "進入遊戲", "Start", "GAME", "Game", "ゲーム開始", "게임 시작"],
@@ -155,7 +155,7 @@
         "action": "Custom",
         "custom_action": "click_override",
         "custom_action_param": {
-            "android_target": [600, 320, 80, 80]
+            "android_target": [600, 605, 80, 30]
         },
         "pre_delay": 0,
         "post_delay": 1000,

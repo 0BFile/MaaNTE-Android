@@ -101,10 +101,10 @@ Android 启动阶段（HOTTA Logo、健康游戏忠告、资源校验、登录�
 | HOTTA STUDIO Logo | `[380,200,560,240]` | 等待，不操作 |
 | 健康游戏忠告 | `[300,180,680,320]` | 等待，不操作 |
 | 资源校验/更新中 | `[1000,630,270,80]` | 等待，不操作 |
-| 登录页「进入游戏」 | `[400,550,480,140]` | 点击屏幕正中央 `(640,360)` |
+| 登录页「进入游戏」 | `[400,550,480,140]` | 点击按钮文本框中心 `(640,620)` |
 | 账号选择「登录」 | `[425,381,429,46]` | 点击 `(640,404)`；ROI 故意避开「其他登录方式」 |
 
-登录页的点击通过 `click_override` 的 `android_target` 参数实现：桌面端仍然点 OCR 文字，Android 端点屏幕中心。账号选择节点只框住“登录”按钮，不会匹配到“其他登录方式”里的“登录”二字。
+登录页的点击通过 `click_override` 的 `android_target` 参数实现：桌面端仍然点 OCR 文字，Android 端点「进入游戏」按钮中心 `(640,620)`。账号选择节点只框住“登录”按钮，不会匹配到“其他登录方式”里的“登录”二字。
 
 已确认 Android 系统返回键会弹出「是否退出游戏？」对话框，因此 `Esc` 不再注入 `KEYCODE_BACK`，也不注入任何键盘事件。
 
@@ -205,7 +205,7 @@ cd android/host
 - `android/host/.../TouchKeyMap.java`：Windows VK → 触摸/摇杆映射，供 `ClickKey`、`KeyDown`、`KeyUp` 使用；不注入任何键盘事件。
 - `android/host/.../InputControlUtils.java`：`keyDown`/`keyUp` 改为调用 `TouchKeyMap`，删除了系统 Back 注入。
 - `assets/resource/base/pipeline/Interface/Scene/Scene.json`：新增启动/登录/账号选择的 OCR 公开节点，并排在旧模板识别和 Esc 兜底之前。
-- `agent/custom/action/Common/click.py`：`click_override` 支持 `android_target`，登录页在 Android 上点屏幕正中央，桌面端仍点 OCR 文字。
+- `agent/custom/action/Common/click.py`：`click_override` 支持 `android_target`，登录页在 Android 上点「进入游戏」按钮中心，桌面端仍点 OCR 文字。
 - `assets/interface.json`：新增 `Adb` 类型的 `Android` 控制器。
 - `assets/resource/tasks/*.json`：给可在 Android 运行的任务追加 `Android` 控制器；钢琴/Tetris/排球/桌面 `BagelSpam` 等只保留桌面控制器，Android 贝果使用独立 `BagelSpamAndroid.json`（触摸+OCR+InputText）。
 - `assets/resource/tasks/StartGame.json` + `base/pipeline/Common/StartGame.json`：启动游戏任务。

@@ -31,7 +31,9 @@ SETTLING_TEXTS = [
 MAX_ATTEMPTS = 3
 # 点击「提取收益」后轮询确认弹窗/toast 的窗口，避免低帧率或动画慢时单帧漏检。
 POLL_INTERVAL_SEC = 0.5
-POLL_TIMEOUT_SEC = 3.0
+POLL_TIMEOUT_SEC = 8.0
+# 重试前如果「提取收益」按钮已被延迟弹出的确认弹窗遮住，再短轮询一次确认结果。
+DELAYED_CONFIRM_TIMEOUT_SEC = 3.0
 
 
 def _has_toast(context: Context, image, expected: list[str]) -> bool:
@@ -108,8 +110,8 @@ class WithdrawMoneyClaim(CustomAction):
     - 最终仍未确认（包括找不到「提取收益」按钮）：点空白收起界面并返回失败。
     """
 
-    def _wait_for_result(self, context: Context):
-        deadline = time.monotonic() + POLL_TIMEOUT_SEC
+    def _wait_for_result(self, context: Context, timeout: float = POLL_TIMEOUT_SEC):
+        deadline = time.monotonic() + timeout
         while True:
             if context.tasker.stopping:
                 return CustomAction.RunResult(success=False)
@@ -151,6 +153,14 @@ class WithdrawMoneyClaim(CustomAction):
             image = _safe_screencap(context)
             withdraw = _recognize(context, "WithdrawMoneyWithdraw", image)
             if not (withdraw and withdraw.hit and withdraw.box is not None):
+                if attempt > 0:
+                    # 低性能下「营收报告」弹窗可能在上一轮超时后才出现，
+                    # 此时按钮已被弹窗遮住；补查一次确认弹窗/toast。
+                    result = self._wait_for_result(
+                        context, timeout=DELAYED_CONFIRM_TIMEOUT_SEC
+                    )
+                    if result is not None:
+                        return result
                 logger.warning(
                     "withdraw_money_claim: 提取收益 not found (attempt %d)",
                     attempt + 1,
