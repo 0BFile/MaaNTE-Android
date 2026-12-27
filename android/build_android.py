@@ -2,23 +2,26 @@
 # -*- coding: utf-8 -*-
 """Build the MaaNTE Android APK.
 
-The Android host is a trimmed, vendored copy of MaaFwApp
-(https://github.com/Aliothmoon/MaaFwApp, AGPL-3.0).  This script wires the
-MaaNTE project into it:
+The Android host is MaaFwApp (https://github.com/Aliothmoon/MaaFwApp,
+AGPL-3.0) pinned to a fixed commit and fetched into ``android/host`` at build
+time, then patched with the small MaaNTE delta in ``android/host-patches/``.
+This script wires the MaaNTE project into it:
 
-  1. apply the small source patches in ``scripts/apply_port_patches.py``
-  2. stage ``assets/`` + ``agent/`` into the PI root the host consumes
-  3. deploy the MaaFramework Android native libraries
-  4. build a CPython + MaaFramework agent runtime and install the Android
+  1. fetch the pinned MaaFwApp host and apply ``host-patches/*.patch``
+  2. apply the small source patches in ``scripts/apply_port_patches.py``
+  3. stage ``assets/`` + ``agent/`` into the PI root the host consumes
+  4. deploy the MaaFramework Android native libraries
+  5. build a CPython + MaaFramework agent runtime and install the Android
      wheels for OpenCV / onnxruntime / Pillow
-  5. run the Gradle build and copy the APK to ``~/product``
+  6. run the Gradle build and copy the APK to ``~/product``
 
 Typical use (Windows, from the repository root)::
 
     python android/build_android.py
 
 Everything expensive is cached under ``android/.cache``; rerunning after a
-source-only change reuses the native libraries, Python runtime and models.
+source-only change reuses the host checkout, native libraries, Python runtime
+and models.
 """
 
 from __future__ import annotations
@@ -29,6 +32,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tarfile
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -42,6 +46,14 @@ AGENT_DIST = ANDROID / "agent-dist"
 
 MAAFW_VERSION = "v5.16.1"
 AGENT_CORE_TAG = "3.13.15-maafw5.16.1"
+MAAFWAPP_COMMIT = "1736e50deef562dc7bc0addf7c232a64897b55ac"
+MAAFWAPP_ARCHIVE_URL = (
+    "https://github.com/Aliothmoon/MaaFwApp/archive/"
+    f"{MAAFWAPP_COMMIT}.tar.gz"
+)
+HOST_PATCH = ANDROID / "host-patches" / "maafwapp-1736e50dee.patch"
+DEFAULT_VERSION_CODE = "40"
+DEFAULT_VERSION_NAME = "0.1.39-android"
 DEFAULT_PROXY = os.environ.get("GH_PROXY", "https://ghfast.top/")
 
 MAAFW_URL = (
@@ -136,6 +148,61 @@ def sdk_dir() -> Path:
     return Path.home() / "AppData" / "Local" / "Android" / "Sdk"
 
 
+def fetch_host() -> None:
+    marker = HOST / f".maafwapp-{MAAFWAPP_COMMIT[:10]}.patched"
+    if marker.is_file() and (HOST / "gradlew").is_file():
+        log("MaaFwApp host already prepared")
+        return
+    if HOST.exists():
+        # A developer may already have a prepared host checkout (with the
+        # TouchKeyMap patch applied) and expect it to be reused.
+        touch_key_map = (
+            HOST / "app" / "src" / "main" / "java" / "com" / "aliothmoon"
+            / "maafw" / "bridge" / "TouchKeyMap.java"
+        )
+        if touch_key_map.is_file():
+            marker.write_text(MAAFWAPP_COMMIT + "\n", encoding="utf-8")
+            log("reusing existing patched MaaFwApp host")
+            return
+        log("removing incomplete android/host before refetching MaaFwApp")
+        shutil.rmtree(HOST)
+
+    archive = CACHE / f"MaaFwApp-{MAAFWAPP_COMMIT[:10]}.tar.gz"
+    download(MAAFWAPP_ARCHIVE_URL, archive)
+    log("extracting MaaFwApp host")
+    with tarfile.open(archive, "r:gz") as tf:
+        try:
+            tf.extractall(CACHE, filter="data")
+        except TypeError:  # Python < 3.12 has no filter argument
+            tf.extractall(CACHE)
+    extracted = CACHE / f"MaaFwApp-{MAAFWAPP_COMMIT}"
+    if not extracted.is_dir():
+        raise SystemExit(f"MaaFwApp archive did not unpack to {extracted}")
+    shutil.move(str(extracted), HOST)
+    if not HOST_PATCH.is_file():
+        raise SystemExit(f"host patch not found: {HOST_PATCH}")
+    log("applying MaaFwApp host patch")
+    # git apply resolves paths relative to the repository root; --directory
+    # targets the host subdirectory even when the build runs inside a checkout
+    # of the MaaNTE repository.
+    run(
+        [
+            "git",
+            "-c",
+            "core.autocrlf=false",
+            "-c",
+            "core.safecrlf=false",
+            "apply",
+            "--whitespace=nowarn",
+            "--directory=android/host",
+            "-p1",
+            str(HOST_PATCH),
+        ],
+        cwd=ROOT,
+    )
+    marker.write_text(MAAFWAPP_COMMIT + "\n", encoding="utf-8")
+
+
 def prepare_project() -> None:
     log("applying Android port patches")
     run([sys.executable, str(ANDROID / "scripts" / "apply_port_patches.py")], cwd=ROOT)
@@ -196,7 +263,7 @@ def build_agent() -> None:
     log("building Android CPython agent runtime")
     cmd = [
         sys.executable,
-        str(ANDROID / "scripts" / "build_agent_bundle.py"),
+        str(HOST / "scripts" / "build_agent_bundle.py"),
         "--out",
         str(AGENT_DIST),
         "--abi",
@@ -235,7 +302,7 @@ def prepare_agent_libs() -> None:
         shutil.copy2(source, shim / name)
 
 
-def configure_host() -> None:
+def configure_host(version_code: str, version_name: str) -> None:
     sdk = sdk_dir()
     if not (sdk / "platforms" / "android-36").is_dir():
         raise SystemExit(
@@ -257,8 +324,8 @@ def configure_host() -> None:
                 "build.releaseAbi=arm64-v8a",
                 "build.debugAbi=arm64-v8a",
                 "build.ndkVersion=28.2.13676358",
-                "build.versionCode=40",
-                "build.versionName=0.1.39-android",
+                f"build.versionCode={version_code}",
+                f"build.versionName={version_name}",
                 "",
             ]
         ),
@@ -288,9 +355,20 @@ def main() -> None:
     parser.add_argument("--skip-agent", action="store_true", help="reuse android/agent-dist")
     parser.add_argument("--skip-download", action="store_true", help="reuse android/.cache")
     parser.add_argument("--skip-prepare", action="store_true", help="reuse android/pi")
+    parser.add_argument(
+        "--version-code",
+        default=os.environ.get("MAAFW_BUILD_VERSION_CODE", DEFAULT_VERSION_CODE),
+        help="Android versionCode (default: env MAAFW_BUILD_VERSION_CODE or %(default)s)",
+    )
+    parser.add_argument(
+        "--version-name",
+        default=os.environ.get("MAAFW_BUILD_VERSION_NAME", DEFAULT_VERSION_NAME),
+        help="Android versionName (default: env MAAFW_BUILD_VERSION_NAME or %(default)s)",
+    )
     args = parser.parse_args()
 
     CACHE.mkdir(parents=True, exist_ok=True)
+    fetch_host()
     if not args.skip_prepare:
         prepare_project()
     deploy_maa_framework()
@@ -301,7 +379,7 @@ def main() -> None:
     prepare_agent_libs()
     if not (AGENT_DIST / "arm64-v8a" / "bundle" / "bin" / "python3").is_file():
         raise SystemExit(f"agent runtime missing: {AGENT_DIST / 'arm64-v8a' / 'bundle' / 'bin' / 'python3'}")
-    configure_host()
+    configure_host(args.version_code, args.version_name)
     apk = build_apk()
 
     out_dir = Path(args.output_dir).expanduser().resolve()

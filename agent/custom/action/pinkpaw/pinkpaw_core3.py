@@ -4,7 +4,10 @@ import ctypes
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from ctypes import wintypes
+try:
+    from ctypes import wintypes
+except (ImportError, ValueError):  # wintypes is Windows-only; Android uses touch input
+    wintypes = None
 
 from maa.agent.agent_server import AgentServer
 from maa.custom_action import CustomAction

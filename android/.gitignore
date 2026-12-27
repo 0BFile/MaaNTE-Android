@@ -5,6 +5,9 @@ agent-dist/
 pi/
 *.log
 
+# MaaFwApp host fetched at build time (build_android.py)
+/host/
+
 # vendored host build state
 host/local.properties
 host/.gradle/

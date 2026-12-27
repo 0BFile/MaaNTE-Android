@@ -23,7 +23,7 @@
 └─────────────────────────────────────────────┘
 ```
 
-- 宿主来自 [MaaFwApp](https://github.com/Aliothmoon/MaaFwApp)，已裁剪掉 benchmark/testapp 等与运行无关的模块。
+- 宿主来自 [MaaFwApp](https://github.com/Aliothmoon/MaaFwApp)：`build_android.py` 按固定 commit `1736e50dee` 拉取到 `android/host/`（构建产物、不入库），再应用 `android/host-patches/maafwapp-1736e50dee.patch` 中的少量 MaaNTE 改动（TouchKeyMap、包名、前台提示等）。
 - Python 运行时来自 [MaaAgentCoreAndroid](https://github.com/Aliothmoon/MaaAgentCoreAndroid)（CPython 3.13.15 + `maafw` 5.16.1）。
 - MaaFramework 固定为 **v5.16.1**，与 MaaNTE 的 `requirements.txt` 和 Python binding 对齐。
 - Android 控件由 MaaFwApp 的 `MaaAndroidNativeControlUnit` 实现：截图、触控、按键都通过 Shizuku（或 Root）注入，不依赖外部 `adb` 进程。
@@ -130,6 +130,7 @@ python android/build_android.py
 
 首次构建会自动下载并缓存：
 
+- MaaFwApp 宿主源码（固定 commit `1736e50dee`，并应用 `android/host-patches/` 补丁）
 - MaaFramework Android aarch64 v5.16.1
 - CPython agent core（arm64-v8a）
 - OCR / 分类 / 导航模型
@@ -153,7 +154,7 @@ python android/build_android.py --skip-prepare    # 复用 android/pi
 python android/build_android.py --output-dir D:\out
 ```
 
-只重新打包 APK（模型、Python runtime、native libs 都已就绪时）：
+只重新打包 APK（首次 `build_android.py` 已生成 `android/host/`，模型、Python runtime、native libs 都已就绪时）：
 
 ```powershell
 cd android/host
@@ -201,9 +202,7 @@ cd android/host
 
 ## 源码改动说明
 
-- `android/host/`：裁剪后的 MaaFwApp；`build-logic` 中应用包名改为 `org.maante`，并加入 `floatingx-compose` 依赖。
-- `android/host/.../TouchKeyMap.java`：Windows VK → 触摸/摇杆映射，供 `ClickKey`、`KeyDown`、`KeyUp` 使用；不注入任何键盘事件。
-- `android/host/.../InputControlUtils.java`：`keyDown`/`keyUp` 改为调用 `TouchKeyMap`，删除了系统 Back 注入。
+- `android/host-patches/maafwapp-1736e50dee.patch`：MaaFwApp 固定 commit `1736e50dee` 上的 MaaNTE 改动补丁，由 `build_android.py` 在拉取宿主后自动应用：`build-logic` 包名 `org.maante`、`floatingx-compose` 依赖与 Gradle/AGP 配置；`bridge/TouchKeyMap.java`（Windows VK → 触摸/摇杆映射，供 `ClickKey`、`KeyDown`、`KeyUp` 使用，不注入键盘事件）；`bridge/InputControlUtils.java`（`keyDown`/`keyUp` 改为调用 `TouchKeyMap`，删除了系统 Back 注入）；`DriverClass.java`/`SessionViewModel.kt`/`HomeScreen.kt`/文案及 `scripts/build_agent_bundle.py`（agent-core tag/镜像）的小改动。
 - `assets/resource/base/pipeline/Interface/Scene/Scene.json`：新增启动/登录/账号选择的 OCR 公开节点，并排在旧模板识别和 Esc 兜底之前。
 - `agent/custom/action/Common/click.py`：`click_override` 支持 `android_target`，登录页在 Android 上点「进入游戏」按钮中心，桌面端仍点 OCR 文字。
 - `assets/interface.json`：新增 `Adb` 类型的 `Android` 控制器。
@@ -221,9 +220,9 @@ cd android/host
 - `assets/resource/base/image/Common/Button/TimeSystemApp.png`：手机菜单「时间系统」图标模板。
 - `agent/custom/action/auto_piano/*`：Windows API 延迟加载；Android 当前不开放自动钢琴。
 - `agent/custom/action/SoundTrigger/SoundListener.py`：桌面音频依赖变为可选。
-- `agent/custom/action/__init__.py`：各动作模块独立导入，单个桌面专属依赖不会拖垮全部动作。
+- `agent/custom/action/__init__.py`：保持上游静态导入，仅新增 Android 分支新增动作模块的 import；桌面专属依赖在 `SoundTrigger/SoundListener.py`、`auto_piano/maa_keyboard.py`、`pinkpaw/pinkpaw_core3.py` 内做可选导入/守卫。
 
-所有可重复应用的改动都集中在 `android/scripts/apply_port_patches.py`，上游同步后重新执行即可。
+所有可重复应用的改动都集中在 `android/scripts/apply_port_patches.py`（以及宿主补丁 `android/host-patches/`），上游同步后重新执行即可。
 
 ## 许可
 
@@ -231,4 +230,4 @@ cd android/host
 - MaaFwApp / MaaAgentCoreAndroid：AGPL-3.0
 - MaaFramework：LGPL-3.0
 
-本目录保留 MaaFwApp 的 `LICENSE` 与上游说明；分发 APK 时请同时遵守上述许可证。
+构建时拉取的 MaaFwApp 保留其 `LICENSE` 与上游说明；分发 APK 时请同时遵守上述许可证。

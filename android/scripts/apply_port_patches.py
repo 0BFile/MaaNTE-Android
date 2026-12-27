@@ -242,6 +242,10 @@ def read(path: Path) -> str:
 
 
 def write(path: Path, text: str) -> None:
+    # Skip unchanged files so re-running the patch script is a no-op and
+    # does not rewrite CRLF files (e.g. PickWallet.json) into LF diffs.
+    if read(path) == text:
+        return
     path.write_text(text, encoding="utf-8", newline="\n")
 
 
@@ -468,93 +472,20 @@ except Exception:
     write(path, text)
 
 
-def discover_action_modules() -> list[str]:
-    """Return every action module that registers a CustomAction/Recognition.
-
-    Upstream mostly uses ``from .x import *``, but a few modules use an explicit
-    import (for example ``from .BidKing.place_bid import PlaceBid``).  The old
-    wildcard-only scan silently dropped those modules on Android.  Scanning the
-    decorators keeps the loader correct for both styles and for fork-only files.
-    """
-    action_root = AGENT / "custom" / "action"
-    modules: set[str] = set()
-    for path in action_root.rglob("*.py"):
-        if path.name == "__init__.py":
-            continue
-        text = read(path)
-        if (
-            "@AgentServer.custom_action" not in text
-            and "@AgentServer.custom_recognition" not in text
-        ):
-            continue
-        module = ".".join(path.relative_to(action_root).with_suffix("").parts)
-        modules.add(module)
-    return sorted(modules)
-
-
-def patch_action_init() -> None:
-    path = AGENT / "custom" / "action" / "__init__.py"
+def patch_pinkpaw_core3() -> None:
+    """Keep pinkpaw_core3 importable on Android (ctypes.wintypes is Windows-only)."""
+    path = AGENT / "custom" / "action" / "pinkpaw" / "pinkpaw_core3.py"
     text = read(path)
-    marker = "\n__all__ = ["
-    if marker not in text:
-        raise SystemExit(f"__all__ marker missing in {path}")
-    imports, rest = text.split(marker, 1)
-    if "importlib" not in imports:
-        modules = re.findall(r"^from \.([\w.]+) import .+$", imports, flags=re.MULTILINE)
-        for module in discover_action_modules():
-            if module not in modules:
-                modules.append(module)
-        if not modules:
-            raise SystemExit(f"no action imports found in {path}")
-        block = '''import importlib
-
-from utils.logger import logger
-
-# Import each action module independently: a desktop-only dependency must not
-# take down every other custom action on Android.
-_MODULES = [
-'''
-        block += "".join(f'    "{module}",\n' for module in modules)
-        # Upstream's explicit (non-wildcard) imports are not covered by the
-        # regex above; keep them so BidKing's custom action is registered.
-        for _extra in (
-            "BidKing.place_bid",
-            "BidKing.collect_income",
-            "BidKing.scroll_hobbies",
-        ):
-            if f'"{_extra}"' not in block:
-                block += f'    "{_extra}",\n'
-        block += ''']
-
-for _module_name in _MODULES:
-    try:
-        _module = importlib.import_module(f".{_module_name}", __name__)
-    except Exception as _exc:  # noqa: BLE001 - report and keep the remaining actions alive
-        logger.warning("跳过无法加载的自定义动作模块 %s: %s", _module_name, _exc)
-        continue
-    for _name in dir(_module):
-        if not _name.startswith("_"):
-            globals()[_name] = getattr(_module, _name)
-'''
-        text = block + marker + rest
-    else:
-        # Already patched: keep the list in sync with newly added modules.
-        match = re.search(r"(_MODULES = \[\n)(.*?)(\n\])", text, flags=re.DOTALL)
-        if match:
-            existing = set(re.findall(r'"([\w.]+)"', match.group(2)))
-            additions = [
-                module for module in discover_action_modules() if module not in existing
-            ]
-            if additions:
-                body = match.group(2)
-                if not body.endswith("\n"):
-                    body += "\n"
-                body += "".join(f'    "{module}",\n' for module in additions)
-                text = text[: match.start(2)] + body + text[match.start(3) + 1 :]
-    # Keep __all__ honest when a module was skipped.
-    filter_line = "\n__all__ = [name for name in __all__ if name in globals()]\n"
-    if filter_line.strip() not in text:
-        text = text.rstrip() + filter_line
+    text = replace_once(
+        text,
+        "from ctypes import wintypes\n",
+        """try:
+    from ctypes import wintypes
+except (ImportError, ValueError):  # wintypes is Windows-only; Android uses touch input
+    wintypes = None
+""",
+        path,
+    )
     write(path, text)
 
 
@@ -1415,7 +1346,7 @@ def main() -> None:
     patch_mouse_move_android()
     patch_piano_player()
     patch_sound_listener()
-    patch_action_init()
+    patch_pinkpaw_core3()
     patch_interface()
     patch_locales()
     patch_scene_ocr()

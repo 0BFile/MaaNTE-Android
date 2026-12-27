@@ -1,76 +1,58 @@
-import importlib
-
-from utils.logger import logger
-
-# Import each action module independently: a desktop-only dependency must not
-# take down every other custom action on Android.
-_MODULES = [
-    "AutoFish.auto_fish",
-    "AutoFish.auto_buy_fish_bait",
-    "AutoFish.auto_sell_fish",
-    "AutoCoffee.auto_make_coffee",
-    "AutoCoffee.auto_make_coffee_lite",
-    "AutoCoffee.auto_make_tomato_juice",
-    "rhythm.feats.play",
-    "rhythm.feats.repeat_decision",
-    "rhythm.feats.select_song",
-    "Common.click",
-    "Common.enable_node",
-    "Common.platform_overrides",
-    "Common.resize_game_window",
-    "realtime_task",
-    "Navi",
-    "MapTeleport",
-    "pinkpaw.pinkpaw_core1",
-    "pinkpaw.pinkpaw_core2",
-    "pinkpaw.pinkpaw_core3",
-    "pinkpaw.pinkpaw_entrance_recovery",
-    "pinkpaw.pinkpaw_reward_logger",
-    "auto_tetris",
-    "AutoFish.auto_fish_withoutCV",
-    "AutoFish.auto_choose_fish_store_general_bait",
-    "SoundTrigger.SoundDodgeAction",
-    "auto_f_scroll",
-    "Movement.mouse_move",
-    "Movement.character_move",
-    "Common.alt_click",
-    "AutoFish.enter_fishprepare",
-    "Furniture.furniture_claim",
-    "Furniture.furniture_choose_property",
-    "auto_piano.action",
-    "withdraw_money_choose_item",
-    "withdraw_money_claim",
-    "BidKing.place_bid",
-    "BidKing.collect_income",
-    "BidKing.scroll_hobbies",
-    "SyncCharacterAbilityCityAbility",
-    "DatasetCollection.autonomous_driving_dataset_recorder",
-    "BagelSpam",
-    "auto_volleyball",
-    "auto_volleyball_weekly",
-    "auto_volleyball_play",
-    "lucky_star_round",
-    "PickWalletRunAll",
-    "BagelSpam.bagel_spam_llm",
-    "BagelSpam.bagel_spam_text",
-    "MapTeleport.check_teleport_required",
-    "MapTeleport.teleport_to_point",
-    "Navi.local_route_navigation",
-    "Navi.online_map_navigation_action",
-    "LogisticsDispatch.auto_dispatch",
-    "Common.game_time",
-    "rhythm.feats.android_prepare",
-]
-
-for _module_name in _MODULES:
-    try:
-        _module = importlib.import_module(f".{_module_name}", __name__)
-    except Exception as _exc:  # noqa: BLE001 - report and keep the remaining actions alive
-        logger.warning("跳过无法加载的自定义动作模块 %s: %s", _module_name, _exc)
-        continue
-    for _name in dir(_module):
-        if not _name.startswith("_"):
-            globals()[_name] = getattr(_module, _name)
+from .AutoFish.auto_fish import *
+from .AutoFish.auto_buy_fish_bait import *
+from .AutoFish.auto_sell_fish import *
+from .AutoCoffee.auto_make_coffee import *
+from .AutoCoffee.auto_make_coffee_lite import *
+from .AutoCoffee.auto_make_tomato_juice import *
+from .rhythm.feats.play import *
+from .rhythm.feats.repeat_decision import *
+from .rhythm.feats.select_song import *
+from .Common.click import *
+from .Common.enable_node import *
+from .Common.resize_game_window import *
+from .realtime_task import *
+from .Navi import *
+from .MapTeleport import *
+from .pinkpaw.pinkpaw_core1 import *
+from .pinkpaw.pinkpaw_core2 import *
+from .pinkpaw.pinkpaw_core3 import *
+from .pinkpaw.pinkpaw_entrance_recovery import *
+from .pinkpaw.pinkpaw_reward_logger import *
+from .auto_tetris import *
+from .AutoFish.auto_fish_withoutCV import *
+from .AutoFish.auto_choose_fish_store_general_bait import *
+from .SoundTrigger.SoundDodgeAction import *
+from .auto_f_scroll import *
+from .Movement.mouse_move import *
+from .Movement.character_move import *
+from .Common.alt_click import *
+from .AutoFish.enter_fishprepare import *
+from .Furniture.furniture_claim import *
+from .Furniture.furniture_choose_property import *
+from .auto_piano.action import *
+from .withdraw_money_choose_item import *
+from .SyncCharacterAbilityCityAbility import *
+from .DatasetCollection.autonomous_driving_dataset_recorder import *
+from .BagelSpam import *
+from .auto_volleyball import *
+from .auto_volleyball_weekly import *
+from .auto_volleyball_play import *
+from .lucky_star_round import *
+from .PickWalletRunAll import *
+from .Common.platform_overrides import *
+from .withdraw_money_claim import *
+from .BidKing.place_bid import *
+from .BidKing.collect_income import *
+from .BidKing.scroll_hobbies import *
+from .BagelSpam.bagel_spam_llm import *
+from .BagelSpam.bagel_spam_text import *
+from .MapTeleport.check_teleport_required import *
+from .MapTeleport.teleport_to_point import *
+from .Navi.local_route_navigation import *
+from .Navi.online_map_navigation_action import *
+from .LogisticsDispatch.auto_dispatch import *
+from .Common.game_time import *
+from .rhythm.feats.android_prepare import *
 
 __all__ = [
     "AutoMakeCoffee",
@@ -162,4 +144,3 @@ __all__ = [
     "RhythmExitAndroid",
     "RhythmFailAndroid",
 ]
-__all__ = [name for name in __all__ if name in globals()]
