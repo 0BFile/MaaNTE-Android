@@ -50,6 +50,27 @@ PHONE_OUTSIDE = (300, 360)
 # 表盘圆心/默认半径（实测 1280x720：圆心 y=340，滑块轨道半径约 161.5px）
 DIAL_CENTER = (639, 340)
 DIAL_DEFAULT_RADIUS = 161.5
+# 确认后等待时间快进动画结束、中央时间数字稳定的最长采样时间与采样间隔
+CONFIRM_STABLE_TIMEOUT = 14.0
+CONFIRM_READ_INTERVAL = 0.5
+# 关闭时间系统/手机菜单：低帧率下点击生效慢，放宽步数并连续两次确认已回大世界
+CLOSE_MAX_STEPS = 10
+CLOSE_CLEAN_CONFIRM = 2
+CLOSE_SETTLE_DELAY = 1.6
+# 任务追踪会锁定游戏内时间：拖动滑块时提示「当前任务时间已锁定，如需变更，请先取消任务追踪」
+LOCK_TOAST_ROI = [200, 320, 880, 90]
+LOCK_TOAST_EXPECTED = [
+    "当前任务时间已锁定",
+    "當前任務時間已鎖定",
+    "任务时间已锁定",
+    "任務時間已鎖定",
+]
+# 世界 HUD 左上角任务按钮（打开任务面板取消追踪）与面板右上角关闭 X
+QUEST_ICON = (45, 155)
+QUEST_CLOSE_X = (1200, 47)
+# 任务面板右下角的「取消追踪 / 任务追踪」按钮
+QUEST_UNTRACK_ROI = [940, 620, 320, 90]
+QUEST_UNTRACK_EXPECTED = ["取消追踪", "取消追蹤", "停止追踪", "停止追蹤"]
 PLAYABLE_START_HOUR = 3
 # 游戏内时间流速约 1 游戏小时/分钟，寻路到鼓台约需 2 分钟；开始时间晚于 11:00 时
 # 到达时可能已过 15:00 打烊，因此安全窗口取 03:00-11:00，默认调到 08:00
@@ -241,10 +262,17 @@ def ensure_time_screen(context: Context) -> bool:
     return False
 
 
-def close_time_system(context: Context) -> None:
-    for step in range(5):
+def close_time_system(context: Context) -> bool:
+    """关闭时间系统/手机菜单直到确认回到大世界。
+
+    低帧率下点击关闭可能要过几帧才生效，固定 5 步会在刚点完手机菜单外时
+    循环耗尽而误报「未关干净」；这里放宽步数，并要求连续两次检测都不在
+    时间系统/手机菜单才判定关闭完成。
+    """
+    clean_checks = 0
+    for step in range(CLOSE_MAX_STEPS):
         if context.tasker.stopping:
-            return
+            return False
         img = _fresh_image(context)
         on_time = is_time_screen(context, img)
         on_phone = False if on_time else is_phone_menu(context, img)
@@ -255,16 +283,68 @@ def close_time_system(context: Context) -> None:
             on_phone,
         )
         if on_time:
+            clean_checks = 0
             _tap(context, *TIME_CLOSE_X)
-            time.sleep(1.6)
+            time.sleep(CLOSE_SETTLE_DELAY)
             continue
         if on_phone:
+            clean_checks = 0
             _tap(context, *PHONE_OUTSIDE)
-            time.sleep(1.6)
+            time.sleep(CLOSE_SETTLE_DELAY)
             continue
-        # 既不是时间系统也不是手机菜单：已回到大世界
-        return
+        # 既不是时间系统也不是手机菜单：已回到大世界；连续确认两次避免过渡帧误判
+        clean_checks += 1
+        if clean_checks >= CLOSE_CLEAN_CONFIRM:
+            return True
+        time.sleep(0.4)
     logger.warning("adjust_game_time: failed to close time system cleanly")
+    return False
+
+
+def is_time_locked(context: Context, img) -> bool:
+    """时间系统是否提示「当前任务时间已锁定」（有任务在追踪时无法拨动时间盘）。"""
+    return (
+        _ocr_detail(
+            context,
+            img,
+            LOCK_TOAST_ROI,
+            expected=LOCK_TOAST_EXPECTED,
+            threshold=0.4,
+        )
+        is not None
+    )
+
+
+def cancel_quest_tracking(context: Context) -> bool:
+    """取消任务追踪：任务追踪会锁定游戏内时间，需要先在任务面板点「取消追踪」。"""
+    img = _fresh_image(context)
+    if is_time_screen(context, img) or is_phone_menu(context, img):
+        close_time_system(context)
+    _tap(context, *QUEST_ICON)
+    time.sleep(1.3)
+    img = _fresh_image(context)
+    detail = _ocr_detail(
+        context,
+        img,
+        QUEST_UNTRACK_ROI,
+        expected=QUEST_UNTRACK_EXPECTED,
+        threshold=0.4,
+    )
+    if detail is None:
+        logger.warning("adjust_game_time: quest untrack button not found")
+        _tap(context, *QUEST_CLOSE_X)
+        time.sleep(0.8)
+        return False
+    box = _box_xywh(getattr(detail, "box", None))
+    if box is not None:
+        click_rect(_fresh_controller(context), box, 0.005)
+    else:
+        _tap(context, 1097, 663)
+    time.sleep(1.2)
+    _tap(context, *QUEST_CLOSE_X)
+    time.sleep(1.0)
+    logger.info("adjust_game_time: quest tracking cancelled")
+    return True
 
 
 def _drag_knob_arc(
@@ -322,7 +402,9 @@ def set_time_target(
 
     confirm = None
     img = None
-    for attempt in range(2):
+    attempts = 3
+    attempt = 0
+    while attempt < attempts:
         img = _fresh_image(context)
         knob = find_time_knob(img)
         if knob is None:
@@ -365,11 +447,25 @@ def set_time_target(
         )
         if confirm is not None:
             break
+        # 拖不动且出现「当前任务时间已锁定」提示：任务追踪会锁时间，先取消追踪再重开时间系统
+        if is_time_locked(context, img):
+            logger.info(
+                "adjust_game_time: time dial locked by quest tracking, cancelling tracking"
+            )
+            cancel_quest_tracking(context)
+            if not ensure_time_screen(context):
+                logger.warning(
+                    "adjust_game_time: failed to reopen time system after untracking"
+                )
+                return False
+            attempt += 1
+            continue
         # 可能已经在目标时间（拖动同一位置不会出现确认按钮）
         now = read_game_time(context, img)
         if now is not None and now[0] == hour and abs(now[1] - minute) <= 3:
             logger.info("adjust_game_time: already at target time %02d:%02d", hour, minute)
             return True
+        attempt += 1
 
     if confirm is None:
         now = read_game_time(context, img) if img is not None else None
@@ -405,14 +501,32 @@ def set_time_target(
             "adjust_game_time: time-lapse animation did not settle in time after confirm"
         )
         return False
-    time.sleep(0.4)
-    img = _fresh_image(context)
-    now = read_game_time(context, img)
-    if now is None:
-        # 动画刚结束时间数字可能还在刷新，短暂重读一次
-        time.sleep(0.4)
+    # 标题栏恢复后中央时间数字可能仍在快进动画里滚动：单次 OCR 会把中间值
+    # 当成最终时间（例如目标 08:00 却读到 17:35）。持续采样，直到连续两次
+    # 读到目标容差内的时间（或超时后按最后一次读数判定失败）。
+    stable_deadline = time.monotonic() + CONFIRM_STABLE_TIMEOUT
+    now = None
+    target_hits = 0
+    readings: list[str] = []
+    while time.monotonic() < stable_deadline:
+        if context.tasker.stopping:
+            return False
         img = _fresh_image(context)
-        now = read_game_time(context, img)
+        current = read_game_time(context, img)
+        if current is not None:
+            label = "%02d:%02d" % current
+            if not readings or readings[-1] != label:
+                readings.append(label)
+        if current is not None and current[0] == hour and abs(current[1] - minute) <= 5:
+            now = current
+            target_hits += 1
+            if target_hits >= 2:
+                break
+        else:
+            target_hits = 0
+            if current is not None:
+                now = current
+        time.sleep(CONFIRM_READ_INTERVAL)
     if now is None:
         logger.warning(
             "adjust_game_time: failed to read time after confirm (settled=%s)",
@@ -420,10 +534,11 @@ def set_time_target(
         )
         return False
     logger.info(
-        "adjust_game_time: applied (settled=%s), now=%02d:%02d",
+        "adjust_game_time: applied (settled=%s), now=%02d:%02d readings=%s",
         settled,
         now[0],
         now[1],
+        ",".join(readings),
     )
     if now[0] != hour or abs(now[1] - minute) > 5:
         logger.warning(

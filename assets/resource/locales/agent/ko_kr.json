@@ -23,7 +23,7 @@
     "autofish.confirm_sell_detected": "판매 확인 감지. 클릭 중...",
     "autofish.no_fish_sell_close": "판매할 생선이 없습니다. 어시장을 닫습니다.",
     "autofish.sell_success": "생선 판매 성공.",
-    "autofish.approach_nudge": "[낚시] 경로 종점에서 낚시 안내가 없어 앞으로 조금씩 이동(%d회)",
+    "autofish.approach_nudge": "[낚시] 경로 종점에서 낚시 안내가 없어 주변을 조금씩 탐색(%d번째)",
     "autofish.approach_found": "[낚시] 낚시 상호작용 안내 확인",
     "autofish.approach_scan": "[낚시] 안내가 보이지 않아 시점을 돌며 탐색",
     "autofish.approach_failed": "[낚시] 낚시 상호작용 안내를 찾지 못했습니다",

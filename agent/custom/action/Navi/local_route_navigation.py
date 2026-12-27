@@ -9,13 +9,13 @@ from typing import TYPE_CHECKING, Any
 
 from maa.agent.agent_server import AgentServer
 from maa.custom_action import CustomAction
-from maa.pipeline import JOCR, JRecognitionType
 
 from utils.maafocus import PrintT
 
 if TYPE_CHECKING:
     from maa.context import Context
 
+from ..Common.fish_prompt import find_fish_prompt
 from ..Common.logger import get_logger
 from .resource_paths import resource_base_path
 from .route_model import (
@@ -215,17 +215,32 @@ class LocalRouteNavigation:
         segment_index: int = 1,
         jump_when_stuck: bool = False,
         stuck_jump_at_end: bool = False,
+        precise_tail_waypoints: int = 0,
+        precise_pulse_seconds: float = 0.16,
+        precise_head_seconds: float = 0.0,
+        precise_head_pulse_seconds: float = 0.25,
     ) -> bool:
         """执行路线段。
 
         jump_when_stuck 允许在坐标定位确认近距离卡住时补跳一次；
         stuck_jump_at_end 仅在最后 3 个路径点卡住时允许跳跃脱困（Android 视觉
-        模式没有 camera_heading，用于上台阶等矮障碍）。
+        模式没有 camera_heading，用于上台阶等矮障碍）；
+        precise_tail_waypoints > 0 时最后 N 个路径点改为每帧短脉冲前进（精细步进），
+        用于室内等路径点密集、转向角度大的路段，避免移动太快识别和转向跟不上；
+        precise_head_seconds > 0 时路线开始后的前若干秒也用短脉冲前进（起步慢走），
+        用于传送落地后镜头方向不定、附近贴墙的路段，降低贴墙/爬墙概率。
         """
         if self._closed:
             raise RuntimeError("local route navigation is closed")
 
         self.runner.stuck_jump_at_end = bool(stuck_jump_at_end)
+        self.runner.precise_tail_waypoints = max(0, int(precise_tail_waypoints))
+        self.runner.precise_pulse_seconds = max(0.05, float(precise_pulse_seconds))
+        self.runner.precise_head_seconds = max(0.0, float(precise_head_seconds))
+        self.runner.precise_head_pulse_seconds = max(
+            0.05, float(precise_head_pulse_seconds)
+        )
+        self.runner.start_precise_head_window()
 
         segment_started_at = time.time()
         self.runner.start()
@@ -406,20 +421,9 @@ class LocalRouteNavigationAction(CustomAction):
                 if stop_when_fish_prompt:
 
                     def _fish_prompt_visible(frame: Any) -> bool:
-                        try:
-                            detail = context.run_recognition_direct(
-                                JRecognitionType.OCR,
-                                JOCR(
-                                    roi=(726, 326, 182, 127),
-                                    expected=["钓鱼", "釣魚", "Fishing", "釣り"],
-                                    threshold=0.3,
-                                ),
-                                frame,
-                            )
-                        except Exception as exc:  # noqa: BLE001
-                            logger.debug("fish prompt OCR failed: %s", exc)
-                            return False
-                        if detail and detail.hit:
+                        # 只认交互提示标签本身，NPC 招呼对话「哟，你也来钓鱼啊！」
+                        # 也包含「钓鱼」，不能让寻路因此提前停在交互范围外。
+                        if find_fish_prompt(context, frame) is not None:
                             PrintT(context, "fish.stop_on_prompt")
                             return True
                         return False

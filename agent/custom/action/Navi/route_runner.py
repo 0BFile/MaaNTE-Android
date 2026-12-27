@@ -46,6 +46,15 @@ class RouteRunner:
         self._lock = threading.Lock()
         # 仅在末段（最后 3 个路径点）卡住时允许跳跃脱困（用于上台阶等矮障碍）。
         self.stuck_jump_at_end = False
+        # 末段精细步进：最后 N 个路径点不连续按住前进键，改为每帧短脉冲前进，
+        # 让截图定位、朝向识别与转镜头在角色停稳时完成（室内/窄小空间用）。
+        self.precise_tail_waypoints = 0
+        self.precise_pulse_seconds = 0.16
+        # 起步精细步进：路线开始后的前若干秒也用短脉冲前进（如传送落地后镜头
+        # 方向不定、周围贴墙，先慢走一段降低贴墙/爬墙概率）。
+        self.precise_head_seconds = 0.0
+        self.precise_head_pulse_seconds = 0.25
+        self._precise_head_started_at = 0.0
         # 接近目标点时用于判断交互提示已出现的谓词（如钓鱼「钓鱼」提示）。
         self.stop_predicate: Callable[[Any], bool] | None = None
 
@@ -86,6 +95,10 @@ class RouteRunner:
                 # 两种模式共享已启动的抓包。中间切换到视觉定位也保留到任务结束。
                 self._position_providers.update(auto=provider, coordinate=provider)
         return self._position_providers[backend]
+
+    def start_precise_head_window(self) -> None:
+        """开始一次新的起步精细步进计时（由 run_route 在每次路线开跑时调用）。"""
+        self._precise_head_started_at = time.monotonic()
 
     def start(self) -> None:
         if self.navigator is not None:
@@ -157,6 +170,25 @@ class RouteRunner:
                 self.navigator.stuck_jump_enabled = (
                     current_index >= len(waypoints) - 3
                 )
+            if self.navigator is not None:
+                tail_precise = (
+                    self.precise_tail_waypoints > 0
+                    and current_index >= len(waypoints) - self.precise_tail_waypoints
+                )
+                head_precise = (
+                    self.precise_head_seconds > 0.0
+                    and self._precise_head_started_at > 0.0
+                    and time.monotonic() - self._precise_head_started_at
+                    < self.precise_head_seconds
+                )
+                if tail_precise:
+                    self.navigator.pulse_forward_seconds = self.precise_pulse_seconds
+                elif head_precise:
+                    self.navigator.pulse_forward_seconds = (
+                        self.precise_head_pulse_seconds
+                    )
+                else:
+                    self.navigator.pulse_forward_seconds = 0.0
 
             target = waypoints[current_index]
             with self._lock:

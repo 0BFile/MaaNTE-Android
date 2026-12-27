@@ -23,7 +23,7 @@
     "autofish.confirm_sell_detected": "売却確認を検出。クリック中...",
     "autofish.no_fish_sell_close": "売る魚がいません。魚市場を閉じます。",
     "autofish.sell_success": "魚の売却に成功しました。",
-    "autofish.approach_nudge": "[釣り] ルート終点で「釣り」表示が出ないため小刻みに前進（%d 回目）",
+    "autofish.approach_nudge": "[釣り] ルート終点で「釣り」表示が出ないため付近を小刻みに探索（%d 歩目）",
     "autofish.approach_found": "[釣り] 「釣り」操作表示を確認",
     "autofish.approach_scan": "[釣り] 表示が出ないため視点を回して探索",
     "autofish.approach_failed": "[釣り] 「釣り」操作表示が見つかりません",

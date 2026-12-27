@@ -686,7 +686,7 @@
                         "json_path": "FishNavigation",
                         "route_name": "钓鱼路线",
                         "segment_index": 2,
-                        "tolerance": 4,
+                        "tolerance": 2,
                         "angle_backend": "auto",
                         "position_backend": "map",
                         "debug": false,
@@ -938,6 +938,100 @@
                     "next": [
                         "FishNewStart"
                     ]
+                },
+                "FishCursor": {
+                    "desc": "Android 前台：3200x1800 缩小到 1280x720 后黄色光标线只有 1px 宽（约 11 像素），放宽 HSV 阈值并降低连通像素门槛",
+                    "recognition": {
+                        "type": "ColorMatch",
+                        "param": {
+                            "roi": [
+                                399,
+                                43,
+                                486,
+                                14
+                            ],
+                            "method": 40,
+                            "lower": [
+                                18,
+                                50,
+                                200
+                            ],
+                            "upper": [
+                                38,
+                                220,
+                                255
+                            ],
+                            "connected": true,
+                            "count": 6
+                        }
+                    }
+                },
+                "FishNewGaming": {
+                    "desc": "Android 前台：同时要求绿条存在，避免放宽后的光标阈值在准备界面误触发",
+                    "recognition": {
+                        "type": "And",
+                        "param": {
+                            "all_of": [
+                                "FishCursor",
+                                "FishGreenBar"
+                            ]
+                        }
+                    }
+                },
+                "FishSceneInWorldNextToFish": {
+                    "desc": "Android: 钓鱼交互提示按整词匹配，避免命中 NPC 招呼对话「哟，你也来钓鱼啊！」",
+                    "recognition": {
+                        "type": "And",
+                        "param": {
+                            "all_of": [
+                                "InWorld",
+                                {
+                                    "recognition": {
+                                        "type": "OCR",
+                                        "param": {
+                                            "roi": [
+                                                726,
+                                                326,
+                                                182,
+                                                127
+                                            ],
+                                            "expected": [
+                                                "^\\s*钓鱼\\s*$",
+                                                "^\\s*釣魚\\s*$",
+                                                "(?i)^\\s*fishing\\s*$",
+                                                "^\\s*釣り\\s*$"
+                                            ]
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "pre_delay": 0,
+                    "post_delay": 0,
+                    "rate_limit": 0
+                },
+                "FishSceneBaitButton": {
+                    "desc": "Android 后台：鱼饵切换按钮在 1280x720 原生渲染/夜景下模板分只有约 0.70（阈值 0.7 边缘抖动），结果界面关闭后会误判不在钓鱼界面，降低阈值",
+                    "recognition": {
+                        "type": "TemplateMatch",
+                        "param": {
+                            "roi": [
+                                1044,
+                                600,
+                                100,
+                                100
+                            ],
+                            "template": [
+                                "Fish/FishGameSign2.png"
+                            ],
+                            "green_mask": true,
+                            "threshold": 0.55
+                        }
+                    },
+                    "pre_delay": 0,
+                    "post_delay": 0,
+                    "rate_limit": 0
                 }
             }
         }

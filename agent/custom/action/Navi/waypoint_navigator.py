@@ -27,6 +27,10 @@ _NETWORK_FRAME_INTERVAL = 1.0 / 60.0
 # 单次 update（截图+定位+朝向）耗时超过该值时，按低性能模式每帧只前进一个短脉冲，
 # 避免感知更新期间 W 一直按住导致低帧率下盲走/冲过路径点或撞墙。
 _SLOW_UPDATE_SECONDS = 0.40
+# 安卓视觉模式实测：look_relative 水平拖拽 100px ≈ 37°（约 2.7 px/°）。
+# 仅用于视觉模式原地对齐转向；正常行走转向仍用 turn_pixels_per_degree 的保守换算，
+# 避免改动已跑通的其他路线的手感。
+_ANDROID_VISION_ALIGN_PPD = 2.7
 # 持续卡住多久后执行一次绕障动作（后退 + 侧向斜走），替代单纯后退。
 _STUCK_ESCAPE_SECONDS = 3.0
 _STUCK_ESCAPE_INTERVAL = 3.0
@@ -168,9 +172,25 @@ class WaypointNavigator:
         # 传送落地后的初始朝向读数可能不可靠；为 True 时跳过第一次相机转向直接前进，
         # 交给下一帧的朝向反馈纠偏（由超强音 Android 进入流程按需开启）。
         self.skip_initial_turn = False
+        # 视觉模式原地对齐：小地图箭头是角色朝向，只有在按前进（W）时才会刷新为
+        # 当前镜头朝向。传送落地后箭头可能还停在传送前的旧朝向；另外边走边转在
+        # 镜头大角度偏转时会沿弧线撞墙甚至爬墙。开启后：
+        #   1) 首次移动前先打一个短前进脉冲刷新箭头，再按真实朝向计算转向；
+        #   2) 朝向偏差超过 vision_align_threshold 时松开前进、原地拖镜头，再用
+        #      短脉冲刷新箭头供下一帧确认，不持续按住 W。
+        self.vision_align_before_move = False
+        self.vision_align_threshold = 45.0
+        self.vision_align_pulse = 0.25
+        self.vision_align_settle = 0.12
+        self._vision_heading_synced = False
         # 卡住时是否用跳跃尝试脱困。部分场景跳跃会让角色扒上墙/翻出路线，反而彻底迷路，
         # 需要稳妥步行时由调用方关闭（只保留后退脱困）。
         self.stuck_jump_enabled = True
+        # 精细步进：>0 时前进键不再持续按住，而是每帧只按这么久的短脉冲（走一小步就松开），
+        # 让截图定位、朝向识别和转镜头在角色停下时完成。室内/窄小空间路径点密集且转向
+        # 角度大，连续按 W 会在一帧感知间隔内冲过头，识别和转向都跟不上。
+        # 脉冲至少 0.3s：低帧率下更短的按键可能整帧丢失（角色原地不动，误判卡死）。
+        self.pulse_forward_seconds = 0.0
 
         # 周期性跳跃参数
         self.jump_interval = 3.0
@@ -464,7 +484,61 @@ class WaypointNavigator:
             stuck_seconds = now_stuck - progress_since
             # 视觉模式下朝向来自角色箭头，只会在角色移动时更新。角色被障碍物
             # 卡住时若继续拖拽视角，箭头方向不变会导致原地无限旋转。
-            stuck = location.camera_heading is None and stuck_seconds >= 1.2
+            # 精细步进模式每帧只走一小步，进度锚点刷新间隔更长，卡住判定阈值要相应放宽。
+            stuck_threshold = 3.5 if self.pulse_forward_seconds > 0.0 else 1.2
+            stuck = location.camera_heading is None and stuck_seconds >= stuck_threshold
+            if self.vision_align_before_move and location.camera_heading is None:
+                if not self._vision_heading_synced:
+                    # 传送落地后小地图箭头可能仍是旧朝向：先短按一下前进让箭头刷新为
+                    # 当前镜头朝向，只移动一两像素，不会冲进墙里。
+                    logger.info(
+                        "WaypointNavigator vision heading sync: target=%s "
+                        "angle=%.1f pulse=%.2fs",
+                        target,
+                        angle.angle,
+                        self.vision_align_pulse,
+                    )
+                    self.release_forward()
+                    self.pulse_forward(self.vision_align_pulse)
+                    self._vision_heading_synced = True
+                    self.turn_pid.reset()
+                    if not self.sleep_interruptible(self.vision_align_settle):
+                        self.release()
+                        self.last_stop_reason = "stopped"
+                        return False
+                    self.sleep_remaining(started)
+                    continue
+                if abs(angle_delta) > self.vision_align_threshold:
+                    # 大角度转向：松开前进，原地拖镜头后短按前进刷新箭头，
+                    # 下一帧再确认朝向；避免边走边转沿弧线撞墙/爬墙。
+                    turn_degrees = self.turn_pid.update(
+                        angle_delta, now_stuck, heading=angle.angle
+                    )
+                    turn_dx = int(round(turn_degrees * _ANDROID_VISION_ALIGN_PPD))
+                    logger.info(
+                        "WaypointNavigator vision align turn: target=%s current=%s "
+                        "angle=%.1f angle_delta=%.1f turn=%.1f dx=%d",
+                        target,
+                        location.point,
+                        angle.angle,
+                        angle_delta,
+                        turn_degrees,
+                        turn_dx,
+                    )
+                    self.release_forward()
+                    if turn_dx != 0:
+                        look_relative(
+                            self.controller, turn_dx, 0, steps=8, duration=0.12
+                        )
+                    self.pulse_forward(self.vision_align_pulse)
+                    progress_anchor = None
+                    progress_since = time.monotonic()
+                    if not self.sleep_interruptible(self.vision_align_settle):
+                        self.release()
+                        self.last_stop_reason = "stopped"
+                        return False
+                    self.sleep_remaining(started)
+                    continue
             # 原地转身后多对准一点再恢复前进，避免在 35° 附近反复松按 W。
             move_threshold = (
                 self.resume_forward_degrees if turn_in_place else self.max_turn_degrees
@@ -496,7 +570,11 @@ class WaypointNavigator:
                         self.controller, turn_dx, 0, steps=8, duration=0.12
                     )
             if not turn_in_place:
-                self.press_forward()
+                if self.pulse_forward_seconds > 0.0:
+                    # 精细步进：转镜头后只按一小步就松开，下一帧截图定位时角色是停着的
+                    self.pulse_forward(self.pulse_forward_seconds)
+                else:
+                    self.press_forward()
 
             now = time.monotonic()
             near_target = distance <= self.tolerance + _JUMP_APPROACH_MARGIN
@@ -554,7 +632,10 @@ class WaypointNavigator:
                     )
                     self.jump()
                     next_unstick_jump = now + 1.2
-                if stuck_seconds >= _STUCK_ESCAPE_SECONDS and now >= next_backoff:
+                escape_threshold = (
+                    6.0 if self.pulse_forward_seconds > 0.0 else _STUCK_ESCAPE_SECONDS
+                )
+                if stuck_seconds >= escape_threshold and now >= next_backoff:
                     logger.info(
                         "WaypointNavigator stuck escape: target=%s current=%s "
                         "angle_delta=%.1f cycle=%d",
@@ -601,6 +682,16 @@ class WaypointNavigator:
         self.release()
         self.last_stop_reason = "stopped"
         return False
+
+    def pulse_forward(self, hold: float) -> None:
+        """精细步进：按住前进键 hold 秒后立即松开，避免感知更新间隔内盲走太远。"""
+        if self.w_down:
+            self.release_forward()
+        self.press_forward()
+        try:
+            self.sleep_interruptible(hold)
+        finally:
+            self.release_forward()
 
     def press_forward(self) -> None:
         now = time.monotonic()

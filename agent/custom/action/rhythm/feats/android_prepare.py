@@ -47,12 +47,40 @@ NAV_ROUTE_NAME = "超强音"
 # 到达后的「向前小步补进 + 重试提示」处理
 NAV_TOLERANCE = 3.5
 NAV_MAX_DURATION = 35.0
-# 到达后向鼓台方向补进的小步（秒）
-NUDGE_FORWARD_HOLD = 0.18
-NUDGE_FORWARD_TIMES = 3
+# 到达后沿镜头方向小步补进/搜索的脉冲（秒）：0.32s 避免低帧率下短按丢帧
+APPROACH_PULSE_HOLD = 0.32
+# 到达点周围小步搜索：按 左→后→右→前 折返覆盖鼓台交互区
+# 键码：87=W 前，83=S 后，65=A 左，68=D 右
+APPROACH_SEARCH_PATH: list[tuple[int, float]] = [
+    (65, APPROACH_PULSE_HOLD),
+    (65, APPROACH_PULSE_HOLD),
+    (83, APPROACH_PULSE_HOLD),
+    (83, APPROACH_PULSE_HOLD),
+    (68, APPROACH_PULSE_HOLD),
+    (68, APPROACH_PULSE_HOLD),
+    (68, APPROACH_PULSE_HOLD),
+    (68, APPROACH_PULSE_HOLD),
+    (87, APPROACH_PULSE_HOLD),
+    (87, APPROACH_PULSE_HOLD),
+    (87, APPROACH_PULSE_HOLD),
+    (87, APPROACH_PULSE_HOLD),
+    (65, APPROACH_PULSE_HOLD),
+    (65, APPROACH_PULSE_HOLD),
+    (65, APPROACH_PULSE_HOLD),
+    (65, APPROACH_PULSE_HOLD),
+]
 # 传送落地后确认定位点与路线起点一致的最大允许距离（大地图像素）
 TELEPORT_START_MAX_DIST = 35.0
 TELEPORT_READY_TIMEOUT = 45.0
+# 室内（LiveHouse 大厅/鼓台）最后 8 个路径点密集且转向角度大：改为精细步进
+# （每帧只前进一小步就松开），避免移动太快导致识别和转向跟不上。
+# 0.34s 脉冲：低帧率下更短的按键（如 0.16s）可能整帧丢失，角色完全不动。
+PRECISE_TAIL_WAYPOINTS = 8
+PRECISE_PULSE_SECONDS = 0.34
+# 传送落地后的前 15 秒：落地镜头方向取决于传送前视角，附近又有电话亭/绿篱/墙，
+# 起步先慢速脉冲前进（每帧只走一小步），降低贴墙/爬墙概率；之后恢复正常步速。
+PRECISE_HEAD_SECONDS = 15.0
+PRECISE_HEAD_PULSE_SECONDS = 0.25
 
 # 世界 HUD 左下角聊天按钮（与 MapLocator 的 Android BUTTON_ROI 一致）
 HUD_CHAT_ROI = (30, 640, 50, 60)
@@ -133,14 +161,14 @@ def _try_enter_prompt(context: Context) -> bool:
     return _wait_song_select(context, 15.0)
 
 
-def _nudge_forward(context: Context, hold: float = NUDGE_FORWARD_HOLD) -> None:
-    """沿当前镜头方向向前迈一小步（W 触摸摇杆），用于从到达点补进到鼓台交互范围。"""
+def _press_key(context: Context, key_code: int, hold: float = APPROACH_PULSE_HOLD) -> None:
+    """按一次方向键对应的触摸摇杆小步（W/A/S/D），用于从到达点补进到鼓台交互范围。"""
     controller = _fresh_controller(context)
-    controller.post_key_down(87).wait()
+    controller.post_key_down(key_code).wait()
     try:
         time.sleep(hold)
     finally:
-        controller.post_key_up(87).wait()
+        controller.post_key_up(key_code).wait()
 
 
 def _scan_for_prompt(context: Context) -> bool:
@@ -297,9 +325,10 @@ def _navigate_to_livehouse(context: Context) -> bool:
             navigator.runner.start()
             impl = navigator.runner.navigator
             if impl is not None:
-                # 传送落地后的初始朝向读数不可靠：跳过第一次相机转向直接按当前朝向迈步，
-                # 朝向反馈会在下一帧自动纠偏，避免一上来就转向撞到电话亭/墙角。
-                impl.skip_initial_turn = True
+                # 传送落地后小地图箭头还是旧朝向，且落地镜头方向取决于传送前的视角：
+                # 视觉模式下先打一个短前进脉冲刷新箭头，再原地对齐目标方向；大角度
+                # 转向时先转镜头再迈步，避免朝墙盲走/爬墙（曾因此扒上电话亭旁的墙）。
+                impl.vision_align_before_move = True
                 # 卡住时不跳跃：部分场景跳跃会让角色扒上墙/翻出路线，反而彻底迷路；
                 # 仅末段（最后 3 个路径点，LiveHouse 台阶/鼓台附近）允许卡住时跳跃上台阶。
                 impl.stuck_jump_enabled = False
@@ -307,6 +336,10 @@ def _navigate_to_livehouse(context: Context) -> bool:
                 route_name=NAV_ROUTE_NAME,
                 segment_index=1,
                 stuck_jump_at_end=True,
+                precise_tail_waypoints=PRECISE_TAIL_WAYPOINTS,
+                precise_pulse_seconds=PRECISE_PULSE_SECONDS,
+                precise_head_seconds=PRECISE_HEAD_SECONDS,
+                precise_head_pulse_seconds=PRECISE_HEAD_PULSE_SECONDS,
             )
             if not ok and not context.tasker.stopping:
                 logger.warning(
@@ -317,6 +350,10 @@ def _navigate_to_livehouse(context: Context) -> bool:
                     route_name=NAV_ROUTE_NAME,
                     segment_index=1,
                     stuck_jump_at_end=True,
+                    precise_tail_waypoints=PRECISE_TAIL_WAYPOINTS,
+                    precise_pulse_seconds=PRECISE_PULSE_SECONDS,
+                    precise_head_seconds=PRECISE_HEAD_SECONDS,
+                    precise_head_pulse_seconds=PRECISE_HEAD_PULSE_SECONDS,
                 )
             return bool(ok)
     except Exception:
@@ -373,16 +410,17 @@ class RhythmPrepareAndroid(CustomAction):
         else:
             PrintT(context, "rhythm.android_nav_failed")
 
-        # 4) 到达鼓台后寻找交互入口：先看当前视角；没看到就朝当前面向小步补进再试
-        #    （寻路容差 3.5px 时可能停在鼓台交互范围边缘），最后再转镜头找一圈
+        # 4) 到达鼓台后寻找交互入口：先看当前视角；没看到就在到达点周围小步搜索
+        #    （寻路容差 3.5px 时可能停在鼓台交互范围边缘，且停稳后面向可能是墙），
+        #    最后再转镜头找一圈
         if _try_enter_prompt(context):
             PrintT(context, "rhythm.android_enter_done")
             return CustomAction.RunResult(success=True)
-        for _ in range(NUDGE_FORWARD_TIMES):
+        for key_code, hold in APPROACH_SEARCH_PATH:
             if context.tasker.stopping:
                 break
-            _nudge_forward(context)
-            time.sleep(0.35)
+            _press_key(context, key_code, hold)
+            time.sleep(0.3)
             if _try_enter_prompt(context):
                 PrintT(context, "rhythm.android_enter_done")
                 return CustomAction.RunResult(success=True)

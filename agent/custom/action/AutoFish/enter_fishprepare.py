@@ -10,22 +10,42 @@ import time
 from maa.agent.agent_server import AgentServer
 from maa.custom_action import CustomAction
 from maa.context import Context
-from maa.pipeline import JOCR, JRecognitionType
 
 from utils.logger import logger
 from utils.maafocus import PrintT
+from ..Common.fish_prompt import detect_fish_prompt, find_fish_prompt
 from ..Common.utils import get_image, look_relative
 
-# 钓鱼选项 OCR 搜索区域
-OPTION_ROI = [726, 326, 182, 127]
-# 多语言匹配
-OPTION_TEXTS = ["钓鱼", "釣魚", "Fishing", "釣り"]
-
-# 路线终点在交互范围边缘时，向前小步补进并检查「钓鱼」提示
-APPROACH_WAIT_CHECKS = 3
+# 路线终点在交互范围边缘时，附近小步搜索并检查「钓鱼」提示。
+# 地图定位 1px≈0.6m，且低性能前台帧率下 0.16s 的短按可能整帧丢失；改用 0.34s 的
+# 脉冲按镜头方向小步走（W/A/S/D 在 Android 映射为浮动摇杆），每一步后重新截图确认。
+# 停下后 NPC 招呼对话（「哟，你也来钓鱼啊！」）会先占用提示区域，等 10 次约 3.5s
+# 覆盖一段对话时长，避免把对话误判成提示或过早开始小步补进。
+APPROACH_WAIT_CHECKS = 10
 APPROACH_WAIT_INTERVAL = 0.35
-APPROACH_NUDGE_STEPS = 4
-APPROACH_NUDGE_HOLD = 0.16
+APPROACH_STEP_HOLD = 0.34
+APPROACH_STEP_SETTLE = 0.15
+# 键码：87=W 前进，83=S 后退，65=A 左移，68=D 右移
+# 先向前覆盖「停在目标前 tolerance 内」的偏差，再沿左右两列折返扫过附近区域。
+APPROACH_SEARCH_PATH: list[tuple[int, float]] = [
+    (87, APPROACH_STEP_HOLD),
+    (87, APPROACH_STEP_HOLD),
+    (87, APPROACH_STEP_HOLD),
+    (87, APPROACH_STEP_HOLD),
+    (68, APPROACH_STEP_HOLD),
+    (83, APPROACH_STEP_HOLD),
+    (83, APPROACH_STEP_HOLD),
+    (83, APPROACH_STEP_HOLD),
+    (83, APPROACH_STEP_HOLD),
+    (83, APPROACH_STEP_HOLD),
+    (65, APPROACH_STEP_HOLD),
+    (65, APPROACH_STEP_HOLD),
+    (87, APPROACH_STEP_HOLD),
+    (87, APPROACH_STEP_HOLD),
+    (87, APPROACH_STEP_HOLD),
+    (87, APPROACH_STEP_HOLD),
+    (87, APPROACH_STEP_HOLD),
+]
 APPROACH_SCAN_STEPS = 12
 APPROACH_SCAN_DRAG_PX = 120
 
@@ -38,31 +58,29 @@ def _fresh_image(context: Context):
     return get_image(_fresh_controller(context))
 
 
-def _fish_prompt_visible(context: Context, image=None) -> bool:
+def _fish_prompt_state(context: Context, image=None) -> tuple[bool, bool]:
+    """返回 (钓鱼提示可见, 看到含「钓鱼」的 NPC 对话)。"""
     if image is None:
         image = _fresh_image(context)
     if image is None or getattr(image, "size", 0) == 0:
-        return False
-    try:
-        ocr = context.run_recognition_direct(
-            JRecognitionType.OCR,
-            JOCR(roi=OPTION_ROI, expected=OPTION_TEXTS),
-            image,
-        )
-    except Exception as exc:
-        logger.debug("fish_approach_spot: OCR failed: %s", exc)
-        return False
-    return bool(ocr and ocr.hit and ocr.box)
+        return False, False
+    box, dialogue_seen = detect_fish_prompt(context, image)
+    return box is not None, dialogue_seen
 
 
-def _nudge_forward(context: Context, hold: float = APPROACH_NUDGE_HOLD) -> None:
-    """按住 W 触摸摇杆向前迈一小步。"""
+def _fish_prompt_visible(context: Context, image=None) -> bool:
+    prompt_visible, _ = _fish_prompt_state(context, image)
+    return prompt_visible
+
+
+def _press_key(context: Context, key_code: int, hold: float) -> None:
+    """按住方向键对应的触摸摇杆走一小步。"""
     controller = _fresh_controller(context)
-    controller.post_key_down(87).wait()
+    controller.post_key_down(key_code).wait()
     try:
         time.sleep(hold)
     finally:
-        controller.post_key_up(87).wait()
+        controller.post_key_up(key_code).wait()
 
 
 @AgentServer.custom_action("fish_approach_spot")
@@ -74,23 +92,26 @@ class FishApproachSpot(CustomAction):
     ) -> CustomAction.RunResult:
         if context.tasker.stopping:
             return CustomAction.RunResult(success=False)
-        if _fish_prompt_visible(context):
+        prompt_visible, _ = _fish_prompt_state(context)
+        if prompt_visible:
             return CustomAction.RunResult(success=True)
 
-        # 停下后交互提示可能稍晚出现，先短暂等待再补进
+        # 停下后交互提示可能稍晚出现；NPC 招呼对话期间提示区域被对话占用，
+        # 等待窗口覆盖对话时长，对话结束后再确认提示。
         for _ in range(APPROACH_WAIT_CHECKS):
             if context.tasker.stopping:
                 return CustomAction.RunResult(success=False)
             time.sleep(APPROACH_WAIT_INTERVAL)
-            if _fish_prompt_visible(context):
+            prompt_visible, _ = _fish_prompt_state(context)
+            if prompt_visible:
                 return CustomAction.RunResult(success=True)
 
-        for step in range(1, APPROACH_NUDGE_STEPS + 1):
+        for step, (key_code, hold) in enumerate(APPROACH_SEARCH_PATH, start=1):
             if context.tasker.stopping:
                 return CustomAction.RunResult(success=False)
             PrintT(context, "autofish.approach_nudge", step)
-            _nudge_forward(context)
-            time.sleep(0.35)
+            _press_key(context, key_code, hold)
+            time.sleep(APPROACH_STEP_SETTLE)
             if _fish_prompt_visible(context):
                 PrintT(context, "autofish.approach_found")
                 return CustomAction.RunResult(success=True)
@@ -126,17 +147,13 @@ class EnterFishPrepare(CustomAction):
         # ① 截图
         image = controller.post_screencap().wait().get()
 
-        # ② OCR 识别"钓鱼"选项位置
-        ocr = context.run_recognition_direct(
-            JRecognitionType.OCR,
-            JOCR(roi=OPTION_ROI, expected=OPTION_TEXTS),
-            image,
-        )
-        if not ocr or not ocr.hit or not ocr.box:
+        # ② OCR 识别"钓鱼"选项位置（整词匹配标签，避免命中包含「钓鱼」的 NPC 对话）
+        box = find_fish_prompt(context, image)
+        if box is None:
             logger.debug("enter_fishprepare: 未识别到钓鱼选项")
             return CustomAction.RunResult(success=False)
 
-        x, y, w, h = ocr.box
+        x, y, w, h = box
         logger.debug("enter_fishprepare: 钓鱼选项位置 (%d, %d, %d, %d)", x, y, w, h)
 
         # ③ 按下 Alt

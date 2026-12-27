@@ -12,8 +12,11 @@ Box = Tuple[int, int, int, int]
 CONTROL_ROI = (399, 43, 486, 14)
 GREEN_LOWER = np.array((78, 141, 170), dtype=np.uint8)
 GREEN_UPPER = np.array((86, 209, 241), dtype=np.uint8)
-CURSOR_LOWER = np.array((24, 64, 253), dtype=np.uint8)
-CURSOR_UPPER = np.array((30, 154, 255), dtype=np.uint8)
+# Android 前台截图是 3200x1800 缩到 1280x720，1px 宽的黄色光标线在亚像素位置
+# 会被抗锯齿稀释（V 可能降到 200 左右），阈值放宽并降低连通像素门槛。
+CURSOR_LOWER = np.array((18, 50, 200), dtype=np.uint8)
+CURSOR_UPPER = np.array((38, 220, 255), dtype=np.uint8)
+CURSOR_MIN_COUNT = 6
 
 
 def _largest_component_box(
@@ -68,5 +71,7 @@ def detect_control_boxes(image: np.ndarray) -> tuple[Optional[Box], Optional[Box
 
     # 光标会覆盖绿条中间的像素，绿条必须合并所有匹配点。
     green_box = _all_points_box(green_mask, roi_x, roi_y, min_count=4)
-    cursor_box = _largest_component_box(cursor_mask, roi_x, roi_y, min_count=20)
+    cursor_box = _largest_component_box(
+        cursor_mask, roi_x, roi_y, min_count=CURSOR_MIN_COUNT
+    )
     return green_box, cursor_box

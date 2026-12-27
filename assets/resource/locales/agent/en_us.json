@@ -23,7 +23,7 @@
     "autofish.confirm_sell_detected": "Confirm sell detected. Clicking...",
     "autofish.no_fish_sell_close": "No fish to sell, closing shop.",
     "autofish.sell_success": "Fish sold successfully.",
-    "autofish.approach_nudge": "[Fishing] Reached route end without the Fishing prompt; stepping forward (%d)",
+    "autofish.approach_nudge": "[Fishing] Reached route end without the Fishing prompt; searching nearby (step %d)",
     "autofish.approach_found": "[Fishing] Fishing prompt is now visible",
     "autofish.approach_scan": "[Fishing] Prompt still missing; scanning camera",
     "autofish.approach_failed": "[Fishing] Could not find the Fishing prompt",

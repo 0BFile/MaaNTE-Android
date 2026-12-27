@@ -23,7 +23,7 @@
     "autofish.confirm_sell_detected": "檢測到確認賣魚按鈕，點擊確認。",
     "autofish.no_fish_sell_close": "無魚可賣，關閉漁獲市場。",
     "autofish.sell_success": "賣魚成功。",
-    "autofish.approach_nudge": "[釣魚任務] 到達終點未出現「釣魚」提示，向前小步補進（第 %d 次）",
+    "autofish.approach_nudge": "[釣魚任務] 到達終點未出現「釣魚」提示，附近小步調整（第 %d 步）",
     "autofish.approach_found": "[釣魚任務] 已出現「釣魚」互動提示",
     "autofish.approach_scan": "[釣魚任務] 補進後仍未見提示，緩慢轉動視角尋找",
     "autofish.approach_failed": "[釣魚任務] 未能找到「釣魚」互動提示",
