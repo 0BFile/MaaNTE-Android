@@ -2,16 +2,21 @@ package com.aliothmoon.maafw.bridge;
 
 import android.view.KeyEvent;
 
+import com.aliothmoon.maafw.remote.internal.PrimaryDisplayManager;
+import com.aliothmoon.maafw.remote.internal.VirtualDisplayManager;
+
 /**
  * Translates desktop key actions into Android touch gestures.
  *
  * <p>The Android client has no usable keyboard path: injecting key events does
  * not reach the game, and even if it did the mobile UI is driven by touch.  All
  * {@code ClickKey}/{@code KeyDown}/{@code KeyUp} actions therefore land here and
- * become taps or joystick drags on the 1280x720 virtual display.
+ * become taps or joystick drags.
  *
- * <p>Coordinates are the ones used by the mobile client.  They are deliberately
- * kept in one place so a different resolution/layout only needs a new table.
+ * <p>Coordinates below are in the PI's 1280x720 baseline.  Unlike pipeline
+ * Click/Swipe actions, key actions bypass MaaFramework's viewport scaling, so
+ * direct injection scales them to the active display's touch resolution
+ * (foreground primary display or background virtual display preset).
  *
  * <p>Input classification (do not mix these up):
  * <ul>
@@ -114,6 +119,60 @@ public final class TouchKeyMap {
     private static final int[] DIR_LEFT = {-1, 0};
     private static final int[] DIR_RIGHT = {1, 0};
 
+    private static final int BASE_WIDTH = 1280;
+    private static final int BASE_HEIGHT = 720;
+
+    /** Touch resolution of the display being driven, in the same space as the controller. */
+    private static int[] touchResolution(int displayId) {
+        if (displayId == PrimaryDisplayManager.DISPLAY_ID) {
+            kotlin.Pair<Integer, Integer> size = PrimaryDisplayManager.INSTANCE.getCaptureSize();
+            if (size != null) {
+                Integer w = size.getFirst();
+                Integer h = size.getSecond();
+                if (w != null && h != null && w > 0 && h > 0) {
+                    return new int[]{w, h};
+                }
+            }
+        } else {
+            VirtualDisplayManager.DisplayConfig cfg = VirtualDisplayManager.INSTANCE.getConfig();
+            if (cfg != null && cfg.getWidth() > 0 && cfg.getHeight() > 0) {
+                return new int[]{cfg.getWidth(), cfg.getHeight()};
+            }
+        }
+        return new int[]{BASE_WIDTH, BASE_HEIGHT};
+    }
+
+    private static int scaleCoord(int value, int base, int actual) {
+        return Math.round(value * actual / (float) base);
+    }
+
+    private static InputControlUtils.TouchResult inputDown(int x, int y, int contact, int displayId) {
+        int[] size = touchResolution(displayId);
+        return InputControlUtils.down(
+                scaleCoord(x, BASE_WIDTH, size[0]),
+                scaleCoord(y, BASE_HEIGHT, size[1]),
+                contact,
+                displayId);
+    }
+
+    private static boolean inputMove(int x, int y, int contact, int displayId) {
+        int[] size = touchResolution(displayId);
+        return InputControlUtils.move(
+                scaleCoord(x, BASE_WIDTH, size[0]),
+                scaleCoord(y, BASE_HEIGHT, size[1]),
+                contact,
+                displayId);
+    }
+
+    private static boolean inputUp(int x, int y, int contact, int displayId) {
+        int[] size = touchResolution(displayId);
+        return InputControlUtils.up(
+                scaleCoord(x, BASE_WIDTH, size[0]),
+                scaleCoord(y, BASE_HEIGHT, size[1]),
+                contact,
+                displayId);
+    }
+
     private static boolean joystickActive;
     private static int joystickDisplayId;
     private static boolean upPressed;
@@ -215,7 +274,7 @@ public final class TouchKeyMap {
                 if (!fishLeftDown) {
                     fishLeftDown = true;
                     fishDisplayId = displayId;
-                    InputControlUtils.down(FISH_LEFT_X, FISH_LEFT_Y,
+                    inputDown(FISH_LEFT_X, FISH_LEFT_Y,
                             FISH_LEFT_CONTACT, displayId);
                 }
                 return true;
@@ -224,7 +283,7 @@ public final class TouchKeyMap {
                 if (!fishRightDown) {
                     fishRightDown = true;
                     fishDisplayId = displayId;
-                    InputControlUtils.down(FISH_RIGHT_X, FISH_RIGHT_Y,
+                    inputDown(FISH_RIGHT_X, FISH_RIGHT_Y,
                             FISH_RIGHT_CONTACT, displayId);
                 }
                 return true;
@@ -245,7 +304,7 @@ public final class TouchKeyMap {
                 if (!laneDown[lane]) {
                     laneDown[lane] = true;
                     laneDisplayId = displayId;
-                    InputControlUtils.down(LANE_X[lane], LANE_Y,
+                    inputDown(LANE_X[lane], LANE_Y,
                             LANE_CONTACT_BASE + lane, displayId);
                 }
                 return true;
@@ -290,7 +349,7 @@ public final class TouchKeyMap {
             if (keyCode == VK_A) {
                 if (fishLeftDown) {
                     fishLeftDown = false;
-                    InputControlUtils.up(FISH_LEFT_X, FISH_LEFT_Y,
+                    inputUp(FISH_LEFT_X, FISH_LEFT_Y,
                             FISH_LEFT_CONTACT, fishDisplayId);
                 }
                 return true;
@@ -298,7 +357,7 @@ public final class TouchKeyMap {
             if (keyCode == VK_D) {
                 if (fishRightDown) {
                     fishRightDown = false;
-                    InputControlUtils.up(FISH_RIGHT_X, FISH_RIGHT_Y,
+                    inputUp(FISH_RIGHT_X, FISH_RIGHT_Y,
                             FISH_RIGHT_CONTACT, fishDisplayId);
                 }
                 return true;
@@ -313,7 +372,7 @@ public final class TouchKeyMap {
             if (lane >= 0) {
                 if (laneDown[lane]) {
                     laneDown[lane] = false;
-                    InputControlUtils.up(LANE_X[lane], LANE_Y,
+                    inputUp(LANE_X[lane], LANE_Y,
                             LANE_CONTACT_BASE + lane, laneDisplayId);
                 }
                 return true;
@@ -343,7 +402,7 @@ public final class TouchKeyMap {
         state.y = y;
         state.downAt = System.currentTimeMillis();
         state.contact = TAP_CONTACT_BASE + (keyCode % MAX_TAP_CONTACTS);
-        return InputControlUtils.down(x, y, state.contact, displayId)
+        return inputDown(x, y, state.contact, displayId)
                 == InputControlUtils.TouchResult.DELIVERED;
     }
 
@@ -362,7 +421,7 @@ public final class TouchKeyMap {
                 Thread.currentThread().interrupt();
             }
         }
-        return InputControlUtils.up(x, y, state.contact, displayId);
+        return inputUp(x, y, state.contact, displayId);
     }
 
     private static void setJoystickDirection(int keyCode, boolean pressed) {
@@ -396,7 +455,7 @@ public final class TouchKeyMap {
         boolean any = upPressed || downPressed || leftPressed || rightPressed;
         if (!any) {
             if (joystickActive) {
-                InputControlUtils.up(lastJoyX, lastJoyY, JOY_CONTACT, joystickDisplayId);
+                inputUp(lastJoyX, lastJoyY, JOY_CONTACT, joystickDisplayId);
                 joystickActive = false;
             }
             return;
@@ -412,10 +471,10 @@ public final class TouchKeyMap {
             // The mobile game uses a floating joystick: it appears where the
             // finger goes down, so start at the base and drag to the direction.
             joystickDisplayId = displayId;
-            InputControlUtils.down(JOY_CENTER_X, JOY_CENTER_Y, JOY_CONTACT, displayId);
+            inputDown(JOY_CENTER_X, JOY_CENTER_Y, JOY_CONTACT, displayId);
             joystickActive = true;
         }
-        InputControlUtils.move(x, y, JOY_CONTACT, joystickDisplayId);
+        inputMove(x, y, JOY_CONTACT, joystickDisplayId);
         lastJoyX = x;
         lastJoyY = y;
     }
@@ -424,7 +483,7 @@ public final class TouchKeyMap {
         for (int i = 0; i < laneDown.length; i++) {
             if (laneDown[i]) {
                 laneDown[i] = false;
-                InputControlUtils.up(LANE_X[i], LANE_Y, LANE_CONTACT_BASE + i,
+                inputUp(LANE_X[i], LANE_Y, LANE_CONTACT_BASE + i,
                         laneDisplayId != 0 ? laneDisplayId : displayId);
             }
         }
@@ -493,11 +552,11 @@ public final class TouchKeyMap {
     private static void releaseFishContacts(int displayId) {
         int d = displayId != 0 ? displayId : fishDisplayId;
         if (fishLeftDown) {
-            InputControlUtils.up(FISH_LEFT_X, FISH_LEFT_Y, FISH_LEFT_CONTACT, d);
+            inputUp(FISH_LEFT_X, FISH_LEFT_Y, FISH_LEFT_CONTACT, d);
             fishLeftDown = false;
         }
         if (fishRightDown) {
-            InputControlUtils.up(FISH_RIGHT_X, FISH_RIGHT_Y, FISH_RIGHT_CONTACT, d);
+            inputUp(FISH_RIGHT_X, FISH_RIGHT_Y, FISH_RIGHT_CONTACT, d);
             fishRightDown = false;
         }
     }
