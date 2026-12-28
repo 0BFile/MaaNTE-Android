@@ -24,7 +24,9 @@ from ..Common.utils import get_image, look_relative
 APPROACH_WAIT_CHECKS = 10
 APPROACH_WAIT_INTERVAL = 0.35
 APPROACH_STEP_HOLD = 0.34
-APPROACH_STEP_SETTLE = 0.15
+# 松键后角色还有一小段滑行：等停稳再判定，避免滑过提示圈时瞬时命中，
+# 后续节点用新截图重新识别时提示又消失了。
+APPROACH_STEP_SETTLE = 0.45
 # 键码：87=W 前进，83=S 后退，65=A 左移，68=D 右移
 # 先向前覆盖「停在目标前 tolerance 内」的偏差，再沿左右两列折返扫过附近区域。
 APPROACH_SEARCH_PATH: list[tuple[int, float]] = [

@@ -779,7 +779,7 @@
                         "json_path": "FishNavigation",
                         "route_name": "钓鱼路线",
                         "segment_index": 3,
-                        "tolerance": 4,
+                        "tolerance": 2,
                         "angle_backend": "auto",
                         "position_backend": "map",
                         "debug": false,
