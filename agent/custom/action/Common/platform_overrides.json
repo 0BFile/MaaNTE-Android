@@ -410,6 +410,130 @@
             },
             "next": []
         },
+        "AutoMakeCoffeeLiteEntrance": {
+            "desc": "Android: 选关页/柜台提示优先；否则传送到绘空町维特海默塔并沿实走路线走到一咖舍柜台",
+            "next": [
+                "MakeCoffeeLiteWaitStart",
+                "[JumpBack]MakeCoffeeEnterShop",
+                "[JumpBack]MakeCoffeeEnterShopTemplate",
+                "MakeCoffeeAndroidGotoShop",
+                "[JumpBack]SceneAnyEnterWorld"
+            ]
+        },
+        "MakeCoffeeAndroidGotoShop": {
+            "desc": "Android: 在大世界且不在柜台/选关页时，开始自动传送+寻路到一咖舍",
+            "recognition": {
+                "type": "And",
+                "param": {
+                    "all_of": [
+                        "InWorld"
+                    ]
+                }
+            },
+            "action": "DoNothing",
+            "next": [
+                "MakeCoffeeAndroidTeleport"
+            ]
+        },
+        "MakeCoffeeAndroidTeleport": {
+            "desc": "Android: 地图传送到绘空町·维特海默塔（一咖舍旁）",
+            "action": {
+                "type": "Custom",
+                "param": {
+                    "custom_action": "map_teleport_to_point",
+                    "custom_action_param": {
+                        "teleport_point_id": "huikongtingtower"
+                    }
+                }
+            },
+            "next": [
+                "MakeCoffeeAndroidStartNavi"
+            ],
+            "on_error": [
+                "MakeCoffeeLiteFail"
+            ]
+        },
+        "MakeCoffeeAndroidStartNavi": {
+            "desc": "Android: 从维特海默塔落点沿实走路线（CoffeeNavigation.json）走到一咖舍柜台「店长特供」提示处",
+            "recognition": {
+                "type": "And",
+                "param": {
+                    "all_of": [
+                        "InWorld"
+                    ]
+                }
+            },
+            "timeout": 45000,
+            "action": {
+                "type": "Custom",
+                "param": {
+                    "custom_action": "local_route_navigation",
+                    "custom_action_param": {
+                        "json_path": "CoffeeNavigation",
+                        "route_name": "做咖啡路线",
+                        "segment_index": 1,
+                        "tolerance": 2.5,
+                        "angle_backend": "auto",
+                        "position_backend": "map",
+                        "debug": false,
+                        "periodic_jump": false
+                    }
+                }
+            },
+            "next": [
+                "MakeCoffeeAndroidVaultCounter"
+            ],
+            "on_error": [
+                "MakeCoffeeLiteFail"
+            ]
+        },
+        "MakeCoffeeAndroidVaultCounter": {
+            "desc": "Android: 柜台外侧（客户侧）跑跳一次翻进柜台内，直到识别到「店长特供」提示",
+            "action": {
+                "type": "Custom",
+                "param": {
+                    "custom_action": "coffee_vault_counter_android"
+                }
+            },
+            "next": [
+                "MakeCoffeeAndroidEnterShop"
+            ],
+            "on_error": [
+                "MakeCoffeeLiteFail"
+            ]
+        },
+        "MakeCoffeeAndroidEnterShop": {
+            "desc": "Android: 到达柜台后识别「店长特供」提示并点击进入选关页",
+            "recognition": {
+                "type": "OCR",
+                "param": {
+                    "roi": [
+                        760,
+                        340,
+                        220,
+                        48
+                    ],
+                    "expected": [
+                        "店长特供",
+                        "店長特供",
+                        "店長精選",
+                        "(?i)Owner\\s*'\\s*s\\s*Selection",
+                        "店長スペシャル"
+                    ],
+                    "threshold": 0.6
+                }
+            },
+            "action": {
+                "type": "Custom",
+                "param": {
+                    "custom_action": "alt_click"
+                }
+            },
+            "post_wait_freezes": 1000,
+            "next": [
+                "AutoMakeCoffeeLiteEntrance"
+            ]
+        },
         "MakeCoffeeEnterShop": {
             "desc": "Android: 放宽店内「店长特供」交互提示 ROI（文字框约 x788..947,y353..381，下面还有「管理店铺」不要框进来）",
             "recognition": {

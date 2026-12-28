@@ -29,6 +29,56 @@ class AutoMakeCoffeeLiteFail(CustomAction):
         return CustomAction.RunResult(success=False)
 
 
+@AgentServer.custom_action("coffee_vault_counter_android")
+class AutoMakeCoffeeLiteVaultCounter(CustomAction):
+    """到达柜台外侧后，按住前进+跳跃翻进柜台内侧，直到看到「店长特供」提示。
+
+    CoffeeNavigation 的终点在二维地图上柜台内外几乎重合，导航只能停在柜台外侧；
+    实机柜台需要跑跳一次翻进去（柜台内只需这一跳）。这里循环「W 前进 + Space 起跳」，
+    每次跳完用店长特供 OCR 检查是否已进入可交互区域。
+    """
+
+    PROMPT_NODE = "MakeCoffeeAndroidEnterShop"
+    MAX_ATTEMPTS = 5
+
+    def run(
+        self, context: Context, argv: CustomAction.RunArg
+    ) -> CustomAction.RunResult:
+        if sys.platform != "android":
+            return CustomAction.RunResult(success=True)
+        controller = context.tasker.controller
+
+        def prompt_visible() -> bool:
+            img = get_image(controller)
+            if img is None or getattr(img, "size", 0) == 0:
+                return False
+            try:
+                result = context.run_recognition(self.PROMPT_NODE, img)
+            except Exception:
+                return False
+            return bool(result and result.hit)
+
+        for attempt in range(self.MAX_ATTEMPTS):
+            if context.tasker.stopping:
+                return CustomAction.RunResult(success=False)
+            if prompt_visible():
+                return CustomAction.RunResult(success=True)
+            try:
+                controller.post_key_down(87).wait()  # W：前进（浮动摇杆）
+                time.sleep(0.22)
+                controller.post_key_down(32).wait()  # Space：跳跃
+                time.sleep(0.09)
+                controller.post_key_up(32).wait()
+                time.sleep(0.48)
+            finally:
+                try:
+                    controller.post_key_up(87).wait()
+                except Exception:
+                    pass
+            time.sleep(0.35)
+        return CustomAction.RunResult(success=bool(prompt_visible()))
+
+
 @AgentServer.custom_action("auto_make_coffee_lite")
 class AutoMakeCoffeeLite(CustomAction):
 
