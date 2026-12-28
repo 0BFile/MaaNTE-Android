@@ -299,25 +299,27 @@
             ]
         },
         "WithdrawMoneyClickCafeFixed": {
-            "desc": "长按一咖舍（Android 固定坐标兜底）",
+            "desc": "长按一咖舍（Android 固定坐标兜底；目标缩到中心一半安全区，避免平行四边形边缘点空）",
             "recognition": "And",
             "all_of": [
                 "InCityTycoonMenu"
             ],
             "action": "LongPress",
             "target": [
-                360,
-                395,
-                90,
-                90
+                382,
+                417,
+                45,
+                45
             ],
             "duration": 100,
+            "post_delay": 800,
             "next": [
-                "WithdrawMoneyWithdraw"
+                "WithdrawMoneyWithdraw",
+                "WithdrawMoneyClickCafeRetry"
             ]
         },
         "WithdrawMoneyClickCafe": {
-            "desc": "长按一咖舍（Android: 放宽 ROI；「舍」为风格化招牌 OCR 兜底）",
+            "desc": "长按一咖舍（Android: OCR 确认 + 中心一半安全区长按）",
             "recognition": {
                 "type": "OCR",
                 "param": {
@@ -335,7 +337,34 @@
                         "舍"
                     ]
                 }
-            }
+            },
+            "action": "LongPress",
+            "target": [
+                382,
+                417,
+                45,
+                45
+            ],
+            "duration": 100,
+            "post_delay": 800,
+            "next": [
+                "WithdrawMoneyWithdraw",
+                "WithdrawMoneyClickCafeRetry"
+            ]
+        },
+        "WithdrawMoneyClickCafeRetry": {
+            "desc": "长按一咖舍未进入店内（仍在都市大亨地图）时重试",
+            "recognition": "And",
+            "all_of": [
+                "InCityTycoonMenu"
+            ],
+            "action": "DoNothing",
+            "pre_delay": 0,
+            "post_delay": 800,
+            "max_hit": 8,
+            "next": [
+                "WithdrawMoneyClickCafeFixed"
+            ]
         },
         "WithdrawMoneyWithdraw": {
             "desc": "提取收益（Android: 自定义动作完成提取后直接退出；桌面确认收益/补货/商品列表路径不受影响）",

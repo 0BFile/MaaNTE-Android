@@ -112,7 +112,7 @@
                     ]
                 },
                 "BidKingNavClickHobbies": {
-                    "desc": "OCR 都市闲趣确认，固定点卡片中心",
+                    "desc": "OCR 都市闲趣确认，点击中心一半安全区 [650,270,60,40]",
                     "recognition": "OCR",
                     "roi": [
                         600,
@@ -127,12 +127,15 @@
                     "threshold": 0.7,
                     "action": "Click",
                     "target": [
-                        680,
-                        290
+                        650,
+                        270,
+                        60,
+                        40
                     ],
                     "post_delay": 2000,
                     "next": [
-                        "FishNaviHethereauHobbiesToSeaAngler"
+                        "FishNaviHethereauHobbiesToSeaAngler",
+                        "BidKingNavClickHobbiesRetry"
                     ],
                     "focus": {
                         "Node.Action.Succeeded": "进入都市闲趣"
@@ -143,7 +146,7 @@
                     }
                 },
                 "BidKingNavClickHobbiesFixed": {
-                    "desc": "Android: OCR 都市闲趣后点固定卡片中心（等待地图动画静止）",
+                    "desc": "Android: OCR 都市闲趣后点中心一半安全区（等待地图动画静止）",
                     "recognition": "OCR",
                     "roi": [
                         600,
@@ -160,8 +163,10 @@
                     "threshold": 0.5,
                     "action": "Click",
                     "target": [
-                        680,
-                        290
+                        650,
+                        270,
+                        60,
+                        40
                     ],
                     "pre_wait_freezes": {
                         "time": 600,
@@ -169,7 +174,23 @@
                     },
                     "post_delay": 1500,
                     "next": [
-                        "FishNaviHethereauHobbiesToSeaAngler"
+                        "FishNaviHethereauHobbiesToSeaAngler",
+                        "BidKingNavClickHobbiesRetry"
+                    ],
+                    "max_hit": 8
+                },
+                "BidKingNavClickHobbiesRetry": {
+                    "desc": "点击都市闲趣未进入菜单（仍在都市大亨地图）时重试",
+                    "recognition": "And",
+                    "all_of": [
+                        "InCityTycoonMenu"
+                    ],
+                    "action": "DoNothing",
+                    "pre_delay": 0,
+                    "post_delay": 800,
+                    "max_hit": 8,
+                    "next": [
+                        "BidKingNavClickHobbiesFixed"
                     ]
                 },
                 "FishNaviAutoChooseRecommendLocation": {
@@ -870,7 +891,7 @@
                     ]
                 },
                 "BidKingNavEnsureCityTycoon": {
-                    "desc": "Android: 大世界按 F5 打开都市大亨，固定等待开场动画结束",
+                    "desc": "Android: 大世界点击都市大亨图标安全区（替代 F5），固定等待开场动画结束",
                     "recognition": {
                         "type": "And",
                         "param": {
@@ -880,10 +901,13 @@
                         }
                     },
                     "action": {
-                        "type": "ClickKey",
+                        "type": "Click",
                         "param": {
-                            "key": [
-                                116
+                            "target": [
+                                224,
+                                32,
+                                18,
+                                18
                             ]
                         }
                     },

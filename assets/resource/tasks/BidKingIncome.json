@@ -40,7 +40,7 @@
                     }
                 },
                 "BidKingNavClickHobbies": {
-                    "desc": "OCR 都市闲趣确认，固定点卡片中心",
+                    "desc": "OCR 都市闲趣确认，点击中心一半安全区 [650,270,60,40]",
                     "recognition": "OCR",
                     "roi": [
                         600,
@@ -55,37 +55,54 @@
                     "threshold": 0.7,
                     "action": "Click",
                     "target": [
-                        620,
-                        250,
-                        120,
-                        80
+                        650,
+                        270,
+                        60,
+                        40
                     ],
                     "post_delay": 2000,
                     "next": [
                         "BidKingNavClickAuction",
-                        "BidKingNavScrollMenu"
+                        "BidKingNavScrollMenu",
+                        "BidKingNavClickHobbiesRetry"
                     ],
                     "focus": {
                         "Node.Action.Succeeded": "进入都市闲趣"
                     }
                 },
                 "BidKingNavClickHobbiesFixed": {
-                    "desc": "固定点进入都市闲趣（OCR 失败兜底）",
+                    "desc": "固定点进入都市闲趣（OCR 失败兜底，中心一半安全区）",
                     "recognition": "And",
                     "all_of": [
                         "InCityTycoonMenu"
                     ],
                     "action": "Click",
                     "target": [
-                        620,
-                        250,
-                        120,
-                        80
+                        650,
+                        270,
+                        60,
+                        40
                     ],
                     "post_delay": 1000,
                     "next": [
                         "BidKingNavClickAuction",
-                        "BidKingNavScrollMenu"
+                        "BidKingNavScrollMenu",
+                        "BidKingNavClickHobbiesRetry"
+                    ],
+                    "max_hit": 8
+                },
+                "BidKingNavClickHobbiesRetry": {
+                    "desc": "点击都市闲趣未进入菜单（仍在都市大亨地图）时重试",
+                    "recognition": "And",
+                    "all_of": [
+                        "InCityTycoonMenu"
+                    ],
+                    "action": "DoNothing",
+                    "pre_delay": 0,
+                    "post_delay": 800,
+                    "max_hit": 8,
+                    "next": [
+                        "BidKingNavClickHobbiesFixed"
                     ]
                 },
                 "BidKingNavScrollMenu": {

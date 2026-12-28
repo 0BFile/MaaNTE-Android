@@ -8,7 +8,7 @@ from maa.context import Context
 
 from utils.maafocus import PrintT
 
-from ..Common.utils import get_image, click_rect_multiple
+from ..Common.utils import click_rect, get_image, click_rect_multiple
 from .utils import wait_and_claim, press_key_f, make_croissant, make_cake, make_bread
 
 # 营业界面左上角退出按钮：Android 1280x720 后台图标在 x43..68,y21..50，
@@ -66,9 +66,8 @@ class AutoMakeCoffeeLiteVaultCounter(CustomAction):
             try:
                 controller.post_key_down(87).wait()  # W：前进（浮动摇杆）
                 time.sleep(0.22)
-                controller.post_key_down(32).wait()  # Space：跳跃
-                time.sleep(0.09)
-                controller.post_key_up(32).wait()
+                # 跳跃按钮：直接点右上跳跃键安全区（替代 Space 世界按键映射）
+                click_rect(controller, [1119, 509, 17, 17], 0.09)
                 time.sleep(0.48)
             finally:
                 try:

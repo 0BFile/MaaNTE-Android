@@ -25,7 +25,7 @@ except ImportError:
     JRecognitionType = None
 
 from ..Common.logger import get_logger
-from ..Common.utils import match_template_in_region
+from ..Common.utils import match_template_in_region, wait_tap_interval
 from .check_teleport_required import (
     DEFAULT_COORDINATE_TYPE,
     find_named_record,
@@ -153,6 +153,7 @@ def _screencap(context: Context) -> Any:
 
 
 def _click_point(controller: Any, x: int, y: int, delay: float = 0.05) -> None:
+    wait_tap_interval(x, y)
     controller.post_touch_move(int(x), int(y)).wait()
     controller.post_touch_down(int(x), int(y)).wait()
     time.sleep(delay)
@@ -195,6 +196,7 @@ def _press_key_action(context: Context, key: int) -> bool:
 def _click_rect_action(context: Context, rect: list[int]) -> bool:
     # 关键确认点击同样交给 Pipeline Click，兼容 SeizeInput 等不同控制器实现。
     node_name = "__MapTeleportClick"
+    wait_tap_interval(rect[0] + rect[2] / 2.0, rect[1] + rect[3] / 2.0)
     try:
         result = context.run_action(
             node_name,
@@ -1079,8 +1081,9 @@ def _run_android_map_teleport_flow(
         _notify(context, "地图传送失败：当前未确认处于大世界界面")
         return False
 
-    if not _press_key_action(context, KEY_M):
-        _notify(context, "地图传送失败：打开地图按键失败")
+    # Android 不再走按键 M，直接通过 MaaFW Click 点击小地图中心安全区
+    if not _click_rect_action(context, [110, 97, 18, 18]):
+        _notify(context, "地图传送失败：点击地图图标失败")
         return False
     time.sleep(1.2)
     _wait_screen_still(context, max_wait=4.0)

@@ -44,7 +44,7 @@
                     }
                 },
                 "BidKingNavClickHobbies": {
-                    "desc": "OCR 都市闲趣确认，固定点卡片中心",
+                    "desc": "OCR 都市闲趣确认，点击中心一半安全区 [650,270,60,40]",
                     "recognition": "OCR",
                     "roi": [
                         600,
@@ -59,37 +59,54 @@
                     "threshold": 0.7,
                     "action": "Click",
                     "target": [
-                        620,
-                        250,
-                        120,
-                        80
+                        650,
+                        270,
+                        60,
+                        40
                     ],
                     "post_delay": 2000,
                     "next": [
                         "BidKingNavClickAuction",
-                        "BidKingNavScrollMenu"
+                        "BidKingNavScrollMenu",
+                        "BidKingNavClickHobbiesRetry"
                     ],
                     "focus": {
                         "Node.Action.Succeeded": "进入都市闲趣"
                     }
                 },
                 "BidKingNavClickHobbiesFixed": {
-                    "desc": "固定点进入都市闲趣（OCR 失败兜底）",
+                    "desc": "固定点进入都市闲趣（OCR 失败兜底，中心一半安全区）",
                     "recognition": "And",
                     "all_of": [
                         "InCityTycoonMenu"
                     ],
                     "action": "Click",
                     "target": [
-                        620,
-                        250,
-                        120,
-                        80
+                        650,
+                        270,
+                        60,
+                        40
                     ],
                     "post_delay": 1000,
                     "next": [
                         "BidKingNavClickAuction",
-                        "BidKingNavScrollMenu"
+                        "BidKingNavScrollMenu",
+                        "BidKingNavClickHobbiesRetry"
+                    ],
+                    "max_hit": 8
+                },
+                "BidKingNavClickHobbiesRetry": {
+                    "desc": "点击都市闲趣未进入菜单（仍在都市大亨地图）时重试",
+                    "recognition": "And",
+                    "all_of": [
+                        "InCityTycoonMenu"
+                    ],
+                    "action": "DoNothing",
+                    "pre_delay": 0,
+                    "post_delay": 800,
+                    "max_hit": 8,
+                    "next": [
+                        "BidKingNavClickHobbiesFixed"
                     ]
                 },
                 "BidKingNavScrollMenu": {
@@ -322,13 +339,10 @@
                     "action": "DoNothing",
                     "rate_limit": 1500,
                     "timeout": 300000,
-                    "focus": {
-                        "Node.Action.Succeeded": "自动即刻落槌：等待出价机会"
-                    },
                     "next": [
                         "BidKingHammerBidOpen",
-                        "BidKingHammerSkip",
                         "BidKingHammerExit",
+                        "BidKingHammerSkip",
                         "BidKingHammerStart",
                         "BidKingHammerLoopDone"
                     ]
@@ -463,13 +477,10 @@
                     "action": "DoNothing",
                     "rate_limit": 1500,
                     "timeout": 300000,
-                    "focus": {
-                        "Node.Action.Succeeded": "自动即刻落槌：已出价，等待落槌"
-                    },
                     "next": [
                         "BidKingHammerBidPopup",
-                        "BidKingHammerSkip",
                         "BidKingHammerExit",
+                        "BidKingHammerSkip",
                         "BidKingHammerBidOpen",
                         "BidKingHammerStart",
                         "BidKingHammerLoopDone"
@@ -492,7 +503,7 @@
                     "action": "Click",
                     "post_delay": 1000,
                     "next": [
-                        "BidKingHammerBidWait"
+                        "BidKingHammerSkipWait"
                     ],
                     "target": [
                         900,
@@ -507,6 +518,20 @@
                     "focus": {
                         "Node.Action.Succeeded": "跳过结算动画"
                     }
+                },
+                "BidKingHammerSkipWait": {
+                    "desc": "已点过跳过动画，只等退出或回大厅，不再重复点跳过动画",
+                    "recognition": "DirectHit",
+                    "action": "DoNothing",
+                    "rate_limit": 1500,
+                    "timeout": 300000,
+                    "next": [
+                        "BidKingHammerBidPopup",
+                        "BidKingHammerExit",
+                        "BidKingHammerBidOpen",
+                        "BidKingHammerStart",
+                        "BidKingHammerLoopDone"
+                    ]
                 },
                 "BidKingHammerExit": {
                     "desc": "OCR 退出结算页",

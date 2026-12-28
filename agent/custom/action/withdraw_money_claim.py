@@ -8,6 +8,8 @@ from maa.pipeline import JOCR, JRecognitionType
 from utils.logger import logger
 from utils.maafocus import PrintT
 
+from .Common.utils import wait_tap_interval
+
 TOAST_ROI = [200, 320, 880, 80]
 # 匹配完整提示句（覆盖简繁及常见逗号/空格差异），避免宽 ROI 下半句误匹配其它提示。
 NO_INCOME_TEXTS = [
@@ -34,6 +36,15 @@ POLL_INTERVAL_SEC = 0.5
 POLL_TIMEOUT_SEC = 8.0
 # 重试前如果「提取收益」按钮已被延迟弹出的确认弹窗遮住，再短轮询一次确认结果。
 DELAYED_CONFIRM_TIMEOUT_SEC = 3.0
+# 奖励/营收报告弹窗底部中央提示「点击空白区域关闭」，优先 OCR 定位后点击
+BLANK_CLOSE_ROI = [180, 440, 920, 260]
+BLANK_CLOSE_TEXTS = [
+    "点击空白区域关闭",
+    "點擊空白區域關閉",
+    "(?i)Press\\s*empty\\s*area\\s*to\\s*close",
+    "空白を押して閉じる",
+    "빈 곳을 터치해 닫기",
+]
 
 
 def _has_toast(context: Context, image, expected: list[str]) -> bool:
@@ -84,6 +95,7 @@ def _box_center(box) -> tuple[int, int]:
 
 def _click_box(controller, box):
     x, y = _box_center(box)
+    wait_tap_interval(x, y)
     controller.post_touch_move(x, y).wait()
     controller.post_touch_down(x, y).wait()
     time.sleep(0.05)
@@ -92,11 +104,68 @@ def _click_box(controller, box):
 
 
 def _tap(controller, x, y):
+    wait_tap_interval(x, y)
     controller.post_touch_move(x, y).wait()
     controller.post_touch_down(x, y).wait()
     time.sleep(0.05)
     controller.post_touch_up().wait()
     time.sleep(0.05)
+
+
+def _close_top_right_x(
+    context: Context, fallback_x: int, fallback_y: int, wait: float = 1.2
+) -> bool:
+    """点击右上角关闭 X：优先 CloseButton 模板，失败用不随机固定点兜底。"""
+    controller = context.tasker.controller
+    image = _safe_screencap(context)
+    if image is not None:
+        try:
+            detail = context.run_recognition("CloseButton", image)
+        except Exception as exc:
+            logger.debug("withdraw_money_claim: CloseButton template failed: %s", exc)
+            detail = None
+        if detail and detail.hit and detail.box is not None:
+            _click_box(controller, detail.box)
+            time.sleep(wait)
+            return True
+    _tap(controller, fallback_x, fallback_y)
+    time.sleep(wait)
+    return False
+
+
+def _dismiss_blank_popup(context: Context, timeout: float = 2.0) -> bool:
+    """关闭「点击空白区域关闭」弹窗：OCR 定位提示文字后点击，失败才固定点兜底。"""
+    controller = context.tasker.controller
+    deadline = time.monotonic() + timeout
+    while True:
+        image = _safe_screencap(context)
+        if image is not None:
+            try:
+                detail = context.run_recognition_direct(
+                    JRecognitionType.OCR,
+                    JOCR(
+                        roi=BLANK_CLOSE_ROI,
+                        expected=BLANK_CLOSE_TEXTS,
+                        threshold=0.45,
+                    ),
+                    image,
+                )
+            except Exception as exc:
+                logger.debug("withdraw_money_claim: blank close OCR failed: %s", exc)
+                detail = None
+            if detail and detail.hit and detail.best_result is not None:
+                box = getattr(detail.best_result, "box", None)
+                if box is not None:
+                    _click_box(controller, box)
+                    time.sleep(1.0)
+                    return True
+        if time.monotonic() >= deadline:
+            break
+        time.sleep(0.4)
+    # 兜底：不随机固定空白点（OCR 未命中时仍尝试关闭弹窗）
+    _tap(controller, 300, 360)
+    time.sleep(1.0)
+    return False
 
 
 @AgentServer.custom_action("withdraw_money_claim")
@@ -131,8 +200,12 @@ class WithdrawMoneyClaim(CustomAction):
                     try:
                         _click_box(context.tasker.controller, confirm.box)
                         time.sleep(1.0)
-                        # 奖励弹窗：点空白处关闭，再停 1 秒
-                        _tap(context.tasker.controller, 300, 360)
+                        # 奖励弹窗：OCR 识别「点击空白区域关闭」后点击关闭
+                        _dismiss_blank_popup(context, timeout=2.0)
+                        time.sleep(0.4)
+                        # 一咖舍商铺管理 X -> 返回都市大亨 -> 都市大亨 X -> 返回大世界
+                        _close_top_right_x(context, 1217, 38, wait=1.2)
+                        _close_top_right_x(context, 1212, 47, wait=1.2)
                     except Exception as exc:
                         logger.warning(
                             "withdraw_money_claim: confirm flow failed: %s", exc
@@ -192,12 +265,12 @@ class WithdrawMoneyClaim(CustomAction):
         if context.tasker.stopping:
             return CustomAction.RunResult(success=False)
 
-        # 没有「确认收益」或没有收益：点空白收起界面，交给下一个任务，
+        # 没有「确认收益」或没有收益：用 OCR 提示/空白点收起界面，交给下一个任务，
         # 但必须返回失败让 App 上报任务错误，不能静默成功。
         try:
-            _tap(context.tasker.controller, 300, 360)
+            _dismiss_blank_popup(context, timeout=1.2)
         except Exception as exc:
-            logger.warning("withdraw_money_claim: tap blank failed: %s", exc)
+            logger.warning("withdraw_money_claim: dismiss popup failed: %s", exc)
         time.sleep(1.0)
         if withdraw_seen:
             logger.error("withdraw_money_claim: 确认收益 not found after retries")

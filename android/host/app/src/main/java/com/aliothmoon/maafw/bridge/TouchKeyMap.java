@@ -40,11 +40,18 @@ public final class TouchKeyMap {
     private static final int JOY_CENTER_Y = 570;
     private static final int JOY_RADIUS = 90;
     private static final int JOY_CONTACT = 0;
+    // Floating joystick start point is randomized in X: 0..490, Y: 350..719
+    // (clamped per direction so the 90px direction point stays on screen).
+    private static final int JOY_START_MIN_X = 0;
+    private static final int JOY_START_MAX_X = 490;
+    private static final int JOY_START_MIN_Y = 350;
+    private static final int JOY_START_MAX_Y = 719;
 
-    // Rhythm lanes: same fractions as agent/custom/action/rhythm's
-    // rhythm_config.json (center_x_frac, judge_line_y_frac).
-    private static final int[] LANE_X = {288, 520, 763, 987};
-    private static final int LANE_Y = 562;
+    // Rhythm lanes: measured drum centers on the Android 1280x720 UI
+    // (2026-12-29).  Android rhythm play now posts direct random touches from
+    // agent Python, so the host key fallback only uses the measured centers.
+    private static final int[] LANE_X = {295, 520, 740, 985};
+    private static final int LANE_Y = 559;
     private static final int LANE_CONTACT_BASE = 1;
 
     // Special mode markers sent by the rhythm custom action through
@@ -78,6 +85,13 @@ public final class TouchKeyMap {
 
     private static final int TAP_CONTACT_BASE = 8;
     private static final int MAX_TAP_CONTACTS = TouchPointerSequence.MAX_CONTACTS - TAP_CONTACT_BASE;
+    // Human-like tap rate limit: minimum interval 0.1s and movement speed
+    // <= 1500px/s (no 360px two-finger exemption).
+    private static final long MIN_TAP_INTERVAL_MS = 100;
+    private static final double MAX_TAP_SPEED_PX_PER_MS = 1.5;
+    private static long lastTapMs = 0;
+    private static int lastTapX = -10000;
+    private static int lastTapY = -10000;
 
     // Key codes are Windows VK values used by the desktop pipelines.
     private static final int VK_LBUTTON = 0x01;
@@ -181,6 +195,8 @@ public final class TouchKeyMap {
     private static boolean rightPressed;
     private static int lastJoyX = JOY_CENTER_X;
     private static int lastJoyY = JOY_CENTER_Y;
+    private static int joyStartX = JOY_CENTER_X;
+    private static int joyStartY = JOY_CENTER_Y;
 
     private static boolean[] laneDown = new boolean[4];
     private static int laneDisplayId;
@@ -302,10 +318,12 @@ public final class TouchKeyMap {
             int lane = rhythmLane(keyCode);
             if (lane >= 0) {
                 if (!laneDown[lane]) {
+                    if (!acquireTapSlot(LANE_X[lane], LANE_Y, false)) {
+                        return true;
+                    }
                     laneDown[lane] = true;
                     laneDisplayId = displayId;
-                    inputDown(LANE_X[lane], LANE_Y,
-                            LANE_CONTACT_BASE + lane, displayId);
+                    inputDown(LANE_X[lane], LANE_Y, LANE_CONTACT_BASE + lane, displayId);
                 }
                 return true;
             }
@@ -393,10 +411,38 @@ public final class TouchKeyMap {
         return tapUp(keyCode, point[0], point[1], displayId);
     }
 
+    private static boolean acquireTapSlot(int x, int y, boolean wait) {
+        long nowMs = android.os.SystemClock.uptimeMillis();
+        long requiredMs = MIN_TAP_INTERVAL_MS;
+        if (lastTapMs != 0) {
+            double dist = Math.hypot(x - lastTapX, y - lastTapY);
+            requiredMs = Math.max(
+                    MIN_TAP_INTERVAL_MS,
+                    (long) Math.ceil(dist / MAX_TAP_SPEED_PX_PER_MS));
+        }
+        long elapsed = nowMs - lastTapMs;
+        if (elapsed < requiredMs) {
+            if (!wait) {
+                return false;
+            }
+            try {
+                Thread.sleep(requiredMs - elapsed);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            nowMs = android.os.SystemClock.uptimeMillis();
+        }
+        lastTapMs = nowMs;
+        lastTapX = x;
+        lastTapY = y;
+        return true;
+    }
+
     private static boolean tapDown(int keyCode, int x, int y, int displayId) {
         if (keyCode < 0 || keyCode >= TAP_STATES.length) {
             return true;
         }
+        acquireTapSlot(x, y, true);
         TapState state = TAP_STATES[keyCode];
         state.x = x;
         state.y = y;
@@ -463,17 +509,42 @@ public final class TouchKeyMap {
 
         int dx = (rightPressed ? 1 : 0) - (leftPressed ? 1 : 0);
         int dy = (downPressed ? 1 : 0) - (upPressed ? 1 : 0);
-        double length = Math.hypot(dx, dy);
-        int x = JOY_CENTER_X + (int) Math.round(dx / length * JOY_RADIUS);
-        int y = JOY_CENTER_Y + (int) Math.round(dy / length * JOY_RADIUS);
 
         if (!joystickActive) {
             // The mobile game uses a floating joystick: it appears where the
-            // finger goes down, so start at the base and drag to the direction.
+            // finger goes down. Pick a random start in the bottom-left region,
+            // keeping enough room for the 90px direction point on screen.
+            int minX = JOY_START_MIN_X;
+            int maxX = JOY_START_MAX_X;
+            int minY = JOY_START_MIN_Y;
+            int maxY = JOY_START_MAX_Y;
+            if (dx < 0) {
+                minX = Math.max(minX, JOY_RADIUS);
+            }
+            if (dx > 0) {
+                maxX = Math.min(maxX, 1279 - JOY_RADIUS);
+            }
+            if (dy < 0) {
+                minY = Math.max(minY, JOY_RADIUS);
+            }
+            if (dy > 0) {
+                maxY = Math.min(maxY, 719 - JOY_RADIUS);
+            }
+            java.util.concurrent.ThreadLocalRandom random =
+                    java.util.concurrent.ThreadLocalRandom.current();
+            double rx = random.nextDouble();
+            double ry = random.nextDouble();
+            joyStartX = minX + (int) Math.round(rx * (maxX - minX));
+            joyStartY = minY + (int) Math.round(ry * (maxY - minY));
             joystickDisplayId = displayId;
-            inputDown(JOY_CENTER_X, JOY_CENTER_Y, JOY_CONTACT, displayId);
+            inputDown(joyStartX, joyStartY, JOY_CONTACT, displayId);
             joystickActive = true;
         }
+        double length = Math.hypot(dx, dy);
+        int x = joyStartX + (int) Math.round(dx / length * JOY_RADIUS);
+        int y = joyStartY + (int) Math.round(dy / length * JOY_RADIUS);
+        x = Math.max(0, Math.min(1279, x));
+        y = Math.max(0, Math.min(719, y));
         inputMove(x, y, JOY_CONTACT, joystickDisplayId);
         lastJoyX = x;
         lastJoyY = y;
@@ -563,65 +634,18 @@ public final class TouchKeyMap {
 
     private static int[] tapPoint(int keyCode) {
         switch (keyCode) {
-            case VK_ESCAPE: // default fallback: X circle, upper-right inner edge
+            case VK_ESCAPE: // last-resort close/exit fallback only
                 // Swallow the fallback during the initial StartApp window:
                 // the black/logo screen matches no OCR node yet.
                 if (System.currentTimeMillis() < fallbackSuppressUntil) {
                     return null;
                 }
                 return new int[]{1219, 44};
-            case VK_F:      // interact / pet / pick up / fishing prompt
-                return new int[]{885, 389};
-            case VK_Q:      // ultimate (top of the third column from right)
-                return new int[]{925, 520};
-            case VK_E:      // skill (bottom of the third column from right)
-                return new int[]{920, 640};
-            case VK_LBUTTON: // normal attack
-                return new int[]{1022, 572};
-            case VK_RBUTTON: // dodge, same as Shift / right mouse on desktop
-                return new int[]{1127, 637};
-            case VK_R:      // weapon skill (top of the leftmost column)
-                return new int[]{850, 477};
-            case VK_G:      // aim (bottom of the leftmost column)
-                return new int[]{842, 573};
-            case VK_SHIFT:  // dodge (bottom of the rightmost column)
-            case VK_LSHIFT:
-            case VK_RSHIFT:
-                return new int[]{1127, 637};
-            case VK_M:      // map (top-left minimap)
-                return new int[]{118, 105};
-            case VK_J:      // quests (top-left, lower-left icon)
-                return new int[]{45, 155};
-            case VK_T:      // quick item (right of the HP bar)
-                return new int[]{780, 665};
-            case VK_RETURN: // chat (bottom-left)
-                return new int[]{60, 665};
-            case VK_B:      // bag
-                return new int[]{1089, 44};
-            case VK_C:      // characters
-                return new int[]{1149, 44};
-            case VK_F1:     // exploration guide
-                return new int[]{833, 44};
-            case VK_F2:     // battle pass / 历练奖赏
-                return new int[]{893, 44};
-            case VK_F3:     // market / 集市
-                return new int[]{965, 44};
-            case VK_F4:     // events
-                return new int[]{1028, 44};
-            case VK_F5:     // city tycoon / 都市大亨
-                return new int[]{233, 41};
-            case VK_SPACE:  // jump (top of the rightmost column)
-                return new int[]{1127, 517};
-            case 0x31:      // 1: first party member (right-center, top)
-                return new int[]{1160, 150};
-            case 0x32:      // 2: second party member
-                return new int[]{1160, 240};
-            case 0x33:      // 3: third party member
-                return new int[]{1160, 330};
             case VK_4:      // mobile only shows 1/2/3; consume 4 instead of
                             // falling through to a desktop keyboard event.
-                return null;
             default:
+                // World HUD keys are handled by MaaFW Click nodes (OCR/template/
+                // safe target rects) instead of host key->point mapping.
                 return null;
         }
     }

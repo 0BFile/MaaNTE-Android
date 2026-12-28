@@ -14,7 +14,7 @@ from maa.context import Context
 from utils.logger import logger
 from utils.maafocus import PrintT
 from ..Common.fish_prompt import detect_fish_prompt, find_fish_prompt
-from ..Common.utils import get_image, look_relative
+from ..Common.utils import click_rect, get_image, look_relative
 
 # 路线终点在交互范围边缘时，附近小步搜索并检查「钓鱼」提示。
 # 地图定位 1px≈0.6m，且低性能前台帧率下 0.16s 的短按可能整帧丢失；改用 0.34s 的
@@ -157,6 +157,15 @@ class EnterFishPrepare(CustomAction):
 
         x, y, w, h = box
         logger.debug("enter_fishprepare: 钓鱼选项位置 (%d, %d, %d, %d)", x, y, w, h)
+
+        if sys.platform == "android":
+            # Android 直接点击 OCR 识别框中心（替代桌面 Alt+移光标+按 F）
+            click_rect(controller, [x, y, w, h], 0.05)
+            time.sleep(0.3)
+            controller.post_key_down(252).wait()
+            controller.post_key_up(252).wait()
+            logger.debug("enter_fishprepare: Android OCR 点击钓鱼提示并切换钓鱼模式")
+            return CustomAction.RunResult(success=True)
 
         # ③ 按下 Alt
         context.run_action("__AltClickAltKeyDownAction")

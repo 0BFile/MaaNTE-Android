@@ -16,6 +16,8 @@ drags differently.
 
 import cv2
 import json
+import math
+import random
 import sys
 import time
 import numpy as np
@@ -50,11 +52,55 @@ def get_image(controller):
 # only used by rhythm lane 3, which never runs at the same time as a UI tap.
 TAP_CONTACT = 4
 
+# Human-like tap rate limit: minimum interval >= 0.1s and average movement
+# speed <= 1500 px/s between consecutive taps (prevents fast large jumps).
+MIN_TAP_INTERVAL_SEC = 0.1
+MAX_TAP_SPEED_PX_PER_SEC = 1500.0
+_last_tap_monotonic = 0.0
+_last_tap_pos = None
 
-def click_rect(controller, rect, delay=0.001):
-    x, y, w, h = rect
-    cx = x + w // 2
-    cy = y + h // 2
+
+def wait_tap_interval(x=None, y=None) -> None:
+    """Enforce human-like 0.1s + 1500px/s speed limit before a tap at (x, y)."""
+    global _last_tap_monotonic, _last_tap_pos
+    required = MIN_TAP_INTERVAL_SEC
+    if x is not None and y is not None and _last_tap_pos is not None:
+        dist = math.hypot(x - _last_tap_pos[0], y - _last_tap_pos[1])
+        required = max(required, dist / MAX_TAP_SPEED_PX_PER_SEC)
+    elapsed = time.monotonic() - _last_tap_monotonic
+    if elapsed < required:
+        time.sleep(required - elapsed)
+    _last_tap_monotonic = time.monotonic()
+    _last_tap_pos = (x, y) if x is not None and y is not None else None
+
+
+def random_point_in_ellipse(rect):
+    """圆/椭圆类随机取点：距离与角度分开随机。
+
+    设外接矩形宽 a、高 b（rect 的 w、h），取 r ∈ [0, 1)，
+    由 1/a + 1/b = r/d 得 d = r / (1/a + 1/b)；
+    角度 theta ∈ [0, 2π) 独立随机，
+    point = (cx + d*cos(theta), cy + d*sin(theta))。
+    """
+    x, y, w, h = [float(v) for v in rect]
+    if w <= 1 or h <= 1:
+        return int(round(x + w / 2.0)), int(round(y + h / 2.0))
+    a = w - 1.0
+    b = h - 1.0
+    cx = x + a / 2.0
+    cy = y + b / 2.0
+    r = random.random()
+    d = r / (1.0 / a + 1.0 / b)
+    theta = random.uniform(0.0, 2.0 * math.pi)
+    px = int(round(cx + d * math.cos(theta)))
+    py = int(round(cy + d * math.sin(theta)))
+    return px, py
+
+
+def click_point(controller, cx, cy, delay=0.001):
+    cx = int(round(cx))
+    cy = int(round(cy))
+    wait_tap_interval(cx, cy)
     if sys.platform == "android":
         # Point tap: do not use contact 0 (joystick) and do not send a relative
         # move.  The down/up pair under its own contact keeps taps independent
@@ -68,6 +114,14 @@ def click_rect(controller, rect, delay=0.001):
     controller.post_touch_down(cx, cy).wait()
     time.sleep(delay)
     controller.post_touch_up().wait()
+
+
+def click_rect(controller, rect, delay=0.001):
+    """点击 rect 中心（MaaFW 流水线 Click 对矩形目标自带随机，这里只给自定义动作使用）。"""
+    x, y, w, h = rect
+    cx = x + w // 2
+    cy = y + h // 2
+    click_point(controller, cx, cy, delay)
 
 
 def look_relative(controller, dx: int, dy: int, steps: int = 16,
@@ -97,19 +151,12 @@ def look_relative(controller, dx: int, dy: int, steps: int = 16,
 
 
 def click_rect_multiple(controller, rect, repeat=3):
-    """点击多次以确保可靠性（Android 仍走独立触点）"""
+    """点击多次以确保可靠性（Android 仍走独立触点；受 0.1s 全局点击间隔限制）"""
     x, y, w, h = rect
     cx = x + w // 2
     cy = y + h // 2
     for _ in range(repeat):
-        if sys.platform == "android":
-            controller.post_touch_down(cx, cy, TAP_CONTACT).wait()
-            time.sleep(0.05)
-            controller.post_touch_up(TAP_CONTACT).wait()
-        else:
-            controller.post_touch_down(cx, cy).wait()
-            time.sleep(0.05)
-            controller.post_touch_up().wait()
+        click_point(controller, cx, cy, 0.05)
 
 
 def match_template_in_region(

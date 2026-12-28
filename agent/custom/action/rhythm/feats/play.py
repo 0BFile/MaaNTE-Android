@@ -1,5 +1,7 @@
 import json
 import logging
+import math
+import random
 import sys
 import time
 from typing import Any
@@ -28,6 +30,24 @@ _TIMEOUT_SEC = 600
 _SCENE_LOCK_SEC = 8.0
 _LANE_COUNT = 4
 
+# Android 四轨实测中心与随机点击规则：
+# - lane X: 295 / 520 / 740 / 985，Y: 559
+# - 只使用每轨中间 80px（中心 ±40）内随机（100% 概率），不用外侧 160px。
+# - Y 在 559 ±20 内随机。
+_ANDROID_LANE_X = (295, 520, 740, 985)
+_ANDROID_LANE_Y = 559
+_ANDROID_LANE_HALF_WIDTH = 40.0
+_ANDROID_LANE_Y_JITTER = 20.0
+_ANDROID_LANE_CONTACTS = (1, 2, 3, 4)
+# 拟人点击限速：连续点击需满足 dt >= max(0.1s, dist / 3000px/s)。
+# 不再保留 360px 双指豁免：同帧多指和弦的其余触点按超速丢弃（漏音可接受）。
+_MIN_TAP_INTERVAL_SEC = 0.1
+# 音符最密集约 0.13s 一个，速度上限放到 3000px/s（0.13s 可覆盖 390px）。
+_MAX_TAP_SPEED_PX_PER_SEC = 3000.0
+# 同一个音符模板会在多帧/多个局部最大值重复命中；Android 上同一轨道
+# 0.10s 内只接受一次击打（低于 0.13s 最短音符间隔，避免误伤真实连音）。
+_SAME_NOTE_DEDUPE_SEC = 0.10
+
 
 class _KeyScheduler:
     def __init__(
@@ -52,6 +72,18 @@ class _KeyScheduler:
         self._last_tap_time = [-999.0] * _LANE_COUNT
         self._recent_target_times: list[list[float]] = [[] for _ in range(_LANE_COUNT)]
         self._pending: list[tuple[float, int, float, float, float]] = []
+        self._is_android = sys.platform == "android"
+        self._last_global_touch_time = -999.0
+        self._last_global_touch_pos: tuple[int, int] | None = None
+
+    def _pick_android_point(self, lane_idx: int) -> tuple[int, int]:
+        center = _ANDROID_LANE_X[lane_idx]
+        x = center + random.uniform(-_ANDROID_LANE_HALF_WIDTH, _ANDROID_LANE_HALF_WIDTH)
+        x = max(center - _ANDROID_LANE_HALF_WIDTH, min(center + _ANDROID_LANE_HALF_WIDTH, x))
+        y = _ANDROID_LANE_Y + random.uniform(
+            -_ANDROID_LANE_Y_JITTER, _ANDROID_LANE_Y_JITTER
+        )
+        return int(round(x)), int(round(y))
 
     def press(self, lane_indices: list[int], now: float | None = None) -> None:
         lanes = sorted(set(lane_indices))
@@ -60,6 +92,48 @@ class _KeyScheduler:
 
         now = time.perf_counter() if now is None else now
         self.release_expired(now)
+
+        if self._is_android:
+            pressed: list[int] = []
+            jobs = []
+            for li in lanes:
+                if self._is_down[li]:
+                    self._controller.post_touch_up(_ANDROID_LANE_CONTACTS[li]).wait()
+                    self._is_down[li] = False
+                x, y = self._pick_android_point(li)
+                t = time.perf_counter()
+                if self._last_global_touch_pos is not None:
+                    dt = max(0.0, t - self._last_global_touch_time)
+                    dist = math.hypot(
+                        x - self._last_global_touch_pos[0],
+                        y - self._last_global_touch_pos[1],
+                    )
+                    required = max(_MIN_TAP_INTERVAL_SEC, dist / _MAX_TAP_SPEED_PX_PER_SEC)
+                    if dt < required:
+                        logger.debug(
+                            "点击限速丢帧: lane=%s x=%d y=%d dt=%.3f dist=%.1f req=%.3f",
+                            _LANES[li],
+                            x,
+                            y,
+                            dt,
+                            dist,
+                            required,
+                        )
+                        continue
+                self._last_global_touch_time = t
+                self._last_global_touch_pos = (x, y)
+                jobs.append(
+                    self._controller.post_touch_down(x, y, _ANDROID_LANE_CONTACTS[li])
+                )
+                pressed.append(li)
+            for job in jobs:
+                job.wait()
+            hold_until = time.perf_counter() + self._key_hold_sec
+            for li in pressed:
+                self._is_down[li] = True
+                self._active_until[li] = hold_until
+                self._last_tap_time[li] = now
+            return
 
         for li in lanes:
             if self._is_down[li]:
@@ -94,14 +168,19 @@ class _KeyScheduler:
         now: float,
     ) -> bool:
         self._prune_recent(now)
+        dedupe_window = (
+            max(self._duplicate_window_sec, _SAME_NOTE_DEDUPE_SEC)
+            if self._is_android
+            else self._duplicate_window_sec
+        )
         if any(
-            abs(target_time - recent) <= self._duplicate_window_sec
+            abs(target_time - recent) <= dedupe_window
             for recent in self._recent_target_times[lane_idx]
         ):
             return False
         if any(
             lane_idx == pending_lane
-            and abs(target_time - pending_target) <= self._duplicate_window_sec
+            and abs(target_time - pending_target) <= dedupe_window
             for _, pending_lane, pending_target, _, _ in self._pending
         ):
             return False
@@ -137,9 +216,10 @@ class _KeyScheduler:
         lanes: list[int] = []
         fired: list[tuple[int, float, float, float]] = []
         for due_time, lane_idx, target_time, center_y, score in due:
-            next_allowed_time = (
-                self._last_tap_time[lane_idx] + self._min_tap_interval_by_lane[lane_idx]
-            )
+            lane_interval = self._min_tap_interval_by_lane[lane_idx]
+            if self._is_android:
+                lane_interval = max(lane_interval, _SAME_NOTE_DEDUPE_SEC)
+            next_allowed_time = self._last_tap_time[lane_idx] + lane_interval
             if now < next_allowed_time:
                 logger.debug(
                     "候选丢弃: lane=%s target=%.3f next_allowed=%.3f y=%.1f score=%.3f reason=min_interval",
@@ -163,7 +243,15 @@ class _KeyScheduler:
             for li in range(_LANE_COUNT)
             if self._is_down[li] and now >= self._active_until[li]
         ]
-        jobs = [self._controller.post_key_up(_VK[_LANES[li]]) for li in reversed(lanes)]
+        if not lanes:
+            return
+        if self._is_android:
+            jobs = [
+                self._controller.post_touch_up(_ANDROID_LANE_CONTACTS[li])
+                for li in reversed(lanes)
+            ]
+        else:
+            jobs = [self._controller.post_key_up(_VK[_LANES[li]]) for li in reversed(lanes)]
         for job in jobs:
             job.wait()
         for li in lanes:
@@ -183,7 +271,15 @@ class _KeyScheduler:
             )
             self._pending.clear()
         lanes = [li for li in range(_LANE_COUNT) if self._is_down[li]]
-        jobs = [self._controller.post_key_up(_VK[_LANES[li]]) for li in reversed(lanes)]
+        if not lanes:
+            return
+        if self._is_android:
+            jobs = [
+                self._controller.post_touch_up(_ANDROID_LANE_CONTACTS[li])
+                for li in reversed(lanes)
+            ]
+        else:
+            jobs = [self._controller.post_key_up(_VK[_LANES[li]]) for li in reversed(lanes)]
         for job in jobs:
             job.wait()
         for li in lanes:

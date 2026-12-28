@@ -25,7 +25,7 @@ from maa.context import Context
 from utils.logger import logger
 from utils.maafocus import PrintT
 
-from ..Common.utils import click_rect, get_image
+from ..Common.utils import click_rect, get_image, random_point_in_ellipse
 
 # 1280x720 同城派送地图布局
 LIST_GRAY_X0, LIST_GRAY_X1 = 58, 332
@@ -35,7 +35,8 @@ STAR_OFFSET_Y = 55  # 行顶 -> 星星中心 y
 SIG_X0, SIG_X1 = 70, 305
 SIG_DY0, SIG_DY1 = 5, 45  # 行顶 -> 识别签名裁剪
 DISPATCH_TAB = (1125, 50)
-DRIVER_PLUS = (1183, 118)
+# 切换司机圆形区域：X 1155..1215, Y 90..150（圆心(1185,120)，半径30）
+DRIVER_PLUS_RECT = (1155, 90, 60, 60)
 DISPATCH_BUTTON = (1045, 625)
 REFRESH_BUTTON = (195, 568)
 MAP_CLOSE_X = (1219, 44)
@@ -329,7 +330,8 @@ class LogisticsAutoDispatch(CustomAction):
             opened = False
             for attempt in range(3):
                 _wait_stable(controller)
-                _tap(controller, *DRIVER_PLUS)
+                plus_x, plus_y = random_point_in_ellipse(DRIVER_PLUS_RECT)
+                _tap(controller, plus_x, plus_y)
                 time.sleep(1.0)
                 img = get_image(controller)
                 picker = context.run_recognition(DRIVER_PICKER_NODE, img)

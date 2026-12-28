@@ -8,6 +8,8 @@ from maa.context import Context
 from utils.logger import logger
 from utils.maafocus import PrintT
 
+from ..Common.utils import wait_tap_interval
+
 
 def _screencap(controller):
     controller.post_screencap().wait()
@@ -17,6 +19,7 @@ def _screencap(controller):
 def _click_box(controller, box):
     x = box.x + box.w // 2
     y = box.y + box.h // 2
+    wait_tap_interval(x, y)
     controller.post_touch_move(x, y).wait()
     controller.post_touch_down(x, y).wait()
     time.sleep(0.05)
@@ -25,6 +28,7 @@ def _click_box(controller, box):
 
 
 def _tap(controller, x, y):
+    wait_tap_interval(x, y)
     controller.post_touch_move(x, y).wait()
     controller.post_touch_down(x, y).wait()
     time.sleep(0.05)
