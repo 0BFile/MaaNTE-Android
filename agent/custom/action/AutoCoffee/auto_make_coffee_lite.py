@@ -1,3 +1,4 @@
+import sys
 import time
 import json
 
@@ -10,6 +11,22 @@ from utils.maafocus import PrintT
 from ..Common.utils import get_image, click_rect_multiple
 from .utils import wait_and_claim, press_key_f, make_croissant, make_cake, make_bread
 
+# 营业界面左上角退出按钮：Android 1280x720 后台图标在 x43..68,y21..50，
+# 桌面版 [11,12,38,37] 在 Android 上点不到图标。
+EXIT_ROI = [41, 19, 30, 34] if sys.platform == "android" else [11, 12, 38, 37]
+# 选关列表滚动：Android 上 context.run_action("MakeCoffeeScrollToTop") 会因节点
+# 没有识别结果（reco_id=0）被 AgentServer 回调直接判失败且不执行，改为直接滑动。
+ANDROID_SCROLL_SWIPE = (110, 180, 110, 580, 300)
+
+
+@AgentServer.custom_action("coffee_fail_android")
+class AutoMakeCoffeeLiteFail(CustomAction):
+    """平民版失败收尾：保持 success=False，让 MaaFramework 将任务标为 Failed。"""
+
+    def run(
+        self, context: Context, argv: CustomAction.RunArg
+    ) -> CustomAction.RunResult:
+        return CustomAction.RunResult(success=False)
 
 
 @AgentServer.custom_action("auto_make_coffee_lite")
@@ -51,7 +68,11 @@ class AutoMakeCoffeeLite(CustomAction):
                     while True:
                         if context.tasker.stopping:
                             return CustomAction.RunResult(success=False)
-                        context.run_action("MakeCoffeeScrollToTop")
+                        if sys.platform == "android":
+                            x, y1, _, y2, duration = ANDROID_SCROLL_SWIPE
+                            controller.post_swipe(x, y1, x, y2, duration).wait()
+                        else:
+                            context.run_action("MakeCoffeeScrollToTop")
                         time.sleep(1)
                         img = get_image(controller)
                         target_result = context.run_recognition(
@@ -100,7 +121,7 @@ class AutoMakeCoffeeLite(CustomAction):
             # Step 3: 达成营业额
             PrintT(context, "coffee.step_wait_star")
             start_time = time.time()
-            exit_roi = [11, 12, 38, 37]
+            exit_roi = EXIT_ROI
             while True:
                 if context.tasker.stopping:
                     return CustomAction.RunResult(success=False)
@@ -120,7 +141,10 @@ class AutoMakeCoffeeLite(CustomAction):
             wait_and_claim(context, controller, check_freq)
 
             PrintT(context, "coffee.round_finished")
-            press_key_f(controller)
+            if sys.platform != "android":
+                # Android 领取后直接回到选择关卡页面；不发送 F（TouchKeyMap 会把 F
+                # 映射成世界交互点 (885,389)，在选关页上会误点）。
+                press_key_f(controller)
 
             time.sleep(2)
             PrintT(context, "coffee.iteration_done")

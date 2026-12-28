@@ -71,8 +71,10 @@ ANDROID_DISABLED_TASKS = {
     "Fish.json",
     # Not ported / not verified on Android yet: keep them desktop-only so the
     # Android task page marks them unsupported until each has a touch/OCR port.
+    # MakeCoffeeLite (平民版) is ported on Android via the make_coffee_lite
+    # platform override profile; MakeCoffee (娜娜莉) and MakeTomatoJuice (安魂曲)
+    # stay desktop-only.
     "MakeCoffee.json",
-    "MakeCoffeeLite.json",
     "MakeTomatoJuice.json",
     "PickWallet.json",
     "PukaLand.json",

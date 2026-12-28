@@ -194,8 +194,9 @@ cd android/host
 | 移动/交互/返回等按键 | ✅ | 移动/交互为触摸；返回点右上角关闭按钮，启动/登录阶段由 OCR 等待 |
 | 启动/登录/账号选择 | ✅ | 纯 OCR 节点，不依赖模板比对；账号弹窗只点「登录」 |
 | 超强音（`Rhythm`） | ✅ | 四轨 D/F/J/K 触摸映射 + 自动选曲 / 自动连打；自动调整游戏时间（手机 → 时间系统，沿表盘圆环弧线拖动滑块、等昼夜快进动画结束后确认）；传送到喷泉电话亭后沿实走路线（电话亭广场 → 楼梯 → LiveHouse 门口窄门 → 大厅 → 鼓台）寻路进入；结束点 X 回大世界 |
+| 自动做咖啡（平民版，`MakeCoffeeLite`） | ✅ | 店内提示「店长特供」→ 1-1「新品练习!」→ 开始营业 → 三道菜（Android 按用户蓝框中心点击，选料2/确认延迟加长适配后台低帧率）→ `star.png` 模板达标（ROI `[1172,108,45,125]`，阈值 0.85）→ 左上退出 → 领取「领取」→ 循环；失败经 `MakeCoffeeLiteFail` 上报失败；2026-12-28 连续 8 轮实机通过（单轮约 33 秒）；入口自动寻路见 `TODO.md` |
 | 钓鱼任务（旧 `Fish`） | ❌ | 仅保留桌面端；Android 任务页显示「不支持该任务」，只开放 `FishAndroid` |
-| 未移植 / 不移植任务 | ❌ | 任务页灰显并标注「不支持该任务」：自动做咖啡 / 平民版 / 安魂曲、自动排球系列、泯除方块、抚摸、魔女占卜、自动捡钱包、自动命中幸运星、自动演奏、粉爪大劫案、喷泉打卡、音频闪避、在线地图导航、AutoFScroll、数据集采集、实时辅助、角色都市特技记录 |
+| 未移植 / 不移植任务 | ❌ | 任务页灰显并标注「不支持该任务」：自动做咖啡（标准版）/ 安魂曲、自动排球系列、泯除方块、抚摸、魔女占卜、自动捡钱包、自动命中幸运星、自动演奏、粉爪大劫案、喷泉打卡、音频闪避、在线地图导航、AutoFScroll、数据集采集、实时辅助、角色都市特技记录 |
 | 更新检查 | ⚠️ | PI 的 MirrorChyan rid 是桌面包，Android 包会提示“resource not found”，不影响任务 |
 
 未在 Android 上开放的任务仍保留在项目里：控制器列表中没有 `Android`，Android「添加任务」页会灰显并标注「不支持该任务」，桌面版不受影响。
@@ -221,6 +222,7 @@ cd android/host
 - `agent/custom/action/auto_piano/*`：Windows API 延迟加载；Android 当前不开放自动钢琴。
 - `agent/custom/action/SoundTrigger/SoundListener.py`：桌面音频依赖变为可选。
 - `agent/custom/action/__init__.py`：保持上游静态导入，仅新增 Android 分支新增动作模块的 import；桌面专属依赖在 `SoundTrigger/SoundListener.py`、`auto_piano/maa_keyboard.py`、`pinkpaw/pinkpaw_core3.py` 内做可选导入/守卫。
+- 自动做咖啡（平民版）：`assets/resource/base/pipeline/AutoCoffee/MakeCoffeeLite.json` 新增 `AutoMakeCoffeeLitePlatformEntry`（桌面端放行），`assets/resource/tasks/MakeCoffeeLite.json` 启用 `Android` 控制器；`agent/custom/action/Common/platform_overrides.json` 新增 `make_coffee_lite` profile（店长特供/开始营业/新品 ROI、9 个蓝框中心点击、选料延迟加长、`star.png` ROI、领取 ROI、失败收尾 `MakeCoffeeLiteFail`）；`agent/custom/action/AutoCoffee/auto_make_coffee_lite.py` 增加 Android 退出按钮 `[41,19,30,34]`、直接滑动选关列表、跳过按 F、`coffee_fail_android` 失败收尾；`android/scripts/apply_port_patches.py` 将 `MakeCoffeeLite.json` 从 Android 禁用列表移出。
 
 所有可重复应用的改动都集中在 `android/scripts/apply_port_patches.py`（以及宿主补丁 `android/host-patches/`），上游同步后重新执行即可。
 

@@ -4,11 +4,12 @@
             "name": "MakeCoffeeLite",
             "label": "$task_make_coffee_lite_label",
             "desc": "$task_make_coffee_lite_desc",
-            "entry": "AutoMakeCoffeeLiteEntrance",
+            "entry": "AutoMakeCoffeeLitePlatformEntry",
             "option": [
                 "MakeCoffeeLoopTimeAndTimeout"
             ],
             "controller": [
+                "Android",
                 "Win32-Front"
             ],
             "group": [

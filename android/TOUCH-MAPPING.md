@@ -204,6 +204,23 @@ Android 进入准备由 `rhythm_prepare_android`（`agent/custom/action/rhythm/f
 - LiveHouse 台阶入口很窄（约在 `(3846,5444)`~`(3848,5442)`），且舞台上有桁架/监听音箱挡路：路线最后 3 点先到台阶前 `(3846,5441)` 再到 `(3850,5442)`；在台阶边缘卡住时由末段跳跃（空格+持续 W）跳上舞台，实机验证跳到 `(3848,5442)` 后走到鼓台 `(3852,5440)` 并识别到「超强音」提示（2026-12-22 01:19）。
 - **低性能/卡顿适配**（`waypoint_navigator.py`）：单次 `update`（截图+定位+朝向）耗时 ≥0.40s 时自动进入脉冲步行模式——每帧只前进 0.12s 的短脉冲后松开 W，等下一帧重新定位，避免低帧率下感知延迟期间一直盲走冲过路径点/撞墙；卡住后的脱困从单纯后退改为「后退 + 斜向 W+A / W+D」交替绕障（3s 一次，优先朝目标偏转侧，左右交替），且末段卡住跳跃要求 `|angle_delta| ≤ 30°`（朝向偏差大时先脱困转向，不盲目起跳）。
 
+## 4.4 自动做咖啡（平民版，`MakeCoffeeLite`，都市闲趣组）
+
+入口 `AutoMakeCoffeeLitePlatformEntry` 在 Android 自动注入 `platform_overrides.json` 的 `make_coffee_lite` profile，桌面端直接放行。
+
+流程：店内走到吧台「店长特供」提示处（OCR ROI `[760,340,220,48]`，点文字框）→ 选关页 OCR「开始营业」→ 列表滚到顶部 OCR「新品」（ROI `[20,230,240,60]`）选 1-1 新品练习 → 点「开始营业」→ 盲点三道菜 → `star.png` 达标（ROI `[1172,108,45,125]`，阈值 0.85）→ 点左上退出 `[41,19,30,34]` → 挑战成功页 OCR「领取」（ROI `[681,539,187,38]`）→ 等 2s 回选关页进入下一轮（Android 不发送 F 键；桌面端保留按 F）。
+
+| 步骤 / 界面 | Android 操作 | 坐标 / ROI | 状态 |
+|---|---|---|---|
+| 店内入口提示 | OCR「店长特供」（下方还有「管理店铺」不要框进来）→ `alt_click` | ROI `[760,340,220,48]`，阈值 0.6；实测文字框约 `(799,353,70,24)` | ✅ |
+| 开始营业 / 新品 | OCR「开始营业」→ 列表滚到顶部（直接 `post_swipe(110,180→110,580,300)`，不用 `context.run_action` 调自定义动作）→ OCR「新品」点文字框 | 开始营业 ROI `[1050,645,190,50]` 阈值 0.6；新品 ROI `[20,230,240,60]` 阈值 0.6（文字框约 `(84,242,108,19)`） | ✅ |
+| 三道菜（蓝框中心） | 牛角包 `(493,665)→(435,536)→(262,435)`；小蛋糕 `(658,665)→(852,672)→(696,433)`；面包 `(89,667)→(91,535)→(147,437)`；选料2/确认 `pre_delay` 拉长 0.5~0.6s 适配后台低帧率 | 来源：用户平板 1280×720 截图上标注的可点击蓝框（与虚拟屏 1:1），按上/中/下三行左右相对位置对应 PC 的 9 个坐标 | ✅ |
+| 营业额达标 | `star.png` 模板匹配右上角目标星（亮星 0.96+ / 未亮 0.70）；达标后点左上角退出图标 | 模板 ROI `[1172,108,45,125]`，阈值 0.85；退出 `[41,19,30,34]`（实测图标中心约 `(56,36)`） | ✅ |
+| 领取 | 挑战成功页 OCR「领取」后点文字框（无「全部领取」） | ROI `[681,539,187,38]` 阈值 0.6（文字框约 `(773,557)`） | ✅ |
+| 失败上报 | `MakeCoffeeLiteRun.on_error` → `MakeCoffeeLiteFail`（`coffee_fail_android` 返回 `success=False`） | 旧 `MakeCoffeeLiteErrorScreencap` 截图成功会让任务被误判为完成 | ✅ |
+
+实机：2026-12-28 22:16:51–22:21:15 连续 8 轮成功（单轮约 33 秒，第 9 轮手动停止）。
+
 ## 5. 粉爪大劫案（任务当前 Android 关闭）
 
 | 场景 | 触摸替代 |
@@ -271,7 +288,7 @@ PinkPawHeist 当前在 Android 关闭；这些映射留给重新启用时使用�
 
 以下任务暂未移植或不打算移植，控制器已移除 `Android`，Android「添加任务」页会灰显并显示「不支持该任务」：
 
-`MakeCoffee` / `MakeCoffeeLite` / `MakeTomatoJuice`（做咖啡系列）、`Touch`（抚摸）、`WitchDivination`（魔女占卜）、`PickWallet`（自动捡钱包）、`PukaLand`（自动命中幸运星）、`AutoPlay`（自动演奏）、`Tetris`（泯除方块）、`Volleyball` / `VolleyballWeekly` / `NewVolleyball`（排球系列）、`PinkPawHeist`（粉爪大劫案，暂缓）、`FountainCheckin`（喷泉打卡）、`AutoFScroll`、`AutonomousDrivingDataset`、`OnlineMapNavigation`、`SoundDodge`、`RealTime`（实时辅助）、`SyncCharacterAbilityCityAbility`（角色都市特技记录）、旧 `Fish`。（`BagelSpam` 桌面任务仍关闭，Android 使用上面的 `BagelSpamAndroid`；`Rhythm`（超强音）已移植，见 4.3。）
+`MakeCoffee`（标准版）/ `MakeTomatoJuice`（安魂曲）、`Touch`（抚摸）、`WitchDivination`（魔女占卜）、`PickWallet`（自动捡钱包）、`PukaLand`（自动命中幸运星）、`AutoPlay`（自动演奏）、`Tetris`（泯除方块）、`Volleyball` / `VolleyballWeekly` / `NewVolleyball`（排球系列）、`PinkPawHeist`（粉爪大劫案，暂缓）、`FountainCheckin`（喷泉打卡）、`AutoFScroll`、`AutonomousDrivingDataset`、`OnlineMapNavigation`、`SoundDodge`、`RealTime`（实时辅助）、`SyncCharacterAbilityCityAbility`（角色都市特技记录）、旧 `Fish`。（`BagelSpam` 桌面任务仍关闭，Android 使用上面的 `BagelSpamAndroid`；`Rhythm`（超强音）已移植，见 4.3。）
 
 旧任务 `BidKing`（自动拍卖之王）已移除，统一使用上面的即刻落槌系列（`BidKingGiveUp` / `BidKingIncome` / `BidKingHammer`）；旧的 `pipeline/BidKing/BidKing.json`、`BidKingStatus.json` 和模板图片已一并删除。
 
