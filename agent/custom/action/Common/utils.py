@@ -74,26 +74,23 @@ def wait_tap_interval(x=None, y=None) -> None:
     _last_tap_pos = (x, y) if x is not None and y is not None else None
 
 
-def random_point_in_ellipse(rect):
-    """圆/椭圆类随机取点：距离与角度分开随机。
+def inner_rect(rect, scale=0.5):
+    """把矩形缩到中心 scale 比例（默认一半）：[x+w/4, y+h/4, w/2, h/2]。"""
+    x, y, w, h = [int(round(float(v))) for v in rect]
+    nw = max(1, int(round(w * scale)))
+    nh = max(1, int(round(h * scale)))
+    nx = x + (w - nw) // 2
+    ny = y + (h - nh) // 2
+    return [nx, ny, nw, nh]
 
-    设外接矩形宽 a、高 b（rect 的 w、h），取 r ∈ [0, 1)，
-    由 1/a + 1/b = r/d 得 d = r / (1/a + 1/b)；
-    角度 theta ∈ [0, 2π) 独立随机，
-    point = (cx + d*cos(theta), cy + d*sin(theta))。
-    """
+
+def random_point_in_rect(rect):
+    """矩形内随机取点（X、Y 分别独立随机）；用于 Python 自定义动作内部点击。"""
     x, y, w, h = [float(v) for v in rect]
-    if w <= 1 or h <= 1:
-        return int(round(x + w / 2.0)), int(round(y + h / 2.0))
-    a = w - 1.0
-    b = h - 1.0
-    cx = x + a / 2.0
-    cy = y + b / 2.0
-    r = random.random()
-    d = r / (1.0 / a + 1.0 / b)
-    theta = random.uniform(0.0, 2.0 * math.pi)
-    px = int(round(cx + d * math.cos(theta)))
-    py = int(round(cy + d * math.sin(theta)))
+    rx = random.random()
+    ry = random.random()
+    px = int(round(x + rx * max(0.0, w - 1)))
+    py = int(round(y + ry * max(0.0, h - 1)))
     return px, py
 
 
@@ -121,6 +118,13 @@ def click_rect(controller, rect, delay=0.001):
     x, y, w, h = rect
     cx = x + w // 2
     cy = y + h // 2
+    click_point(controller, cx, cy, delay)
+
+
+def click_rect_random(controller, rect, delay=0.001, scale=0.5):
+    """Python 自定义动作内部固定矩形点击：缩到中心一半安全区 + 矩形内随机。"""
+    safe = inner_rect(rect, scale)
+    cx, cy = random_point_in_rect(safe)
     click_point(controller, cx, cy, delay)
 
 

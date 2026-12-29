@@ -135,10 +135,10 @@ index 5d270fb..5d0cbe8 100644
       * contact 是调用方的手指编号，pointerId 是发给系统的编号，两者已解耦，都要打出来
 diff --git a/app/src/main/java/com/aliothmoon/maafw/bridge/TouchKeyMap.java b/app/src/main/java/com/aliothmoon/maafw/bridge/TouchKeyMap.java
 new file mode 100644
-index 0000000..77b098d
+index 0000000..aa4b513
 --- /dev/null
 +++ b/app/src/main/java/com/aliothmoon/maafw/bridge/TouchKeyMap.java
-@@ -0,0 +1,652 @@
+@@ -0,0 +1,653 @@
 +package com.aliothmoon.maafw.bridge;
 +
 +import android.view.KeyEvent;
@@ -181,12 +181,13 @@ index 0000000..77b098d
 +    private static final int JOY_CENTER_Y = 570;
 +    private static final int JOY_RADIUS = 90;
 +    private static final int JOY_CONTACT = 0;
-+    // Floating joystick start point is randomized in X: 0..490, Y: 350..719
-+    // (clamped per direction so the 90px direction point stays on screen).
-+    private static final int JOY_START_MIN_X = 0;
-+    private static final int JOY_START_MAX_X = 490;
-+    private static final int JOY_START_MIN_Y = 350;
-+    private static final int JOY_START_MAX_Y = 719;
++    // Floating joystick start point is randomized in a compact bottom-left
++    // thumb zone (X 130..310, Y 480..620); can still be clamped per direction
++    // so the 90px direction point stays on screen.
++    private static final int JOY_START_MIN_X = 130;
++    private static final int JOY_START_MAX_X = 310;
++    private static final int JOY_START_MIN_Y = 480;
++    private static final int JOY_START_MAX_Y = 620;
 +
 +    // Rhythm lanes: measured drum centers on the Android 1280x720 UI
 +    // (2026-12-29).  Android rhythm play now posts direct random touches from

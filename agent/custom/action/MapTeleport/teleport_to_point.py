@@ -805,13 +805,13 @@ def _wait_teleport_loading(context: Context) -> bool:
 
 
 # Android 1280x720 地图索引/传送 UI 坐标（与桌面端布局不同，2026-12 实测）
-_ANDROID_INDEX_BTN = (1085, 660)
+_ANDROID_INDEX_BTN = [1076, 651, 18, 18]       # 圆形 r≈18，中心(1085,660)
 _ANDROID_INDEX_TITLE_ROI = [860, 60, 300, 60]
 _ANDROID_AREA_NAME_ROI = [925, 128, 270, 50]
-_ANDROID_AREA_NEXT_BTN = (1196, 153)
+_ANDROID_AREA_NEXT_BTN = [1188, 145, 16, 16]   # 圆形 r≈14，中心(1196,153)
 _ANDROID_SELECTION_ROI = [880, 165, 350, 480]
 _ANDROID_SUB_LIST_ROI = [885, 185, 340, 460]
-_ANDROID_INDEX_CLOSE_BTN = (1198, 87)
+_ANDROID_INDEX_CLOSE_BTN = [1190, 79, 16, 16]  # 圆形 r≈13，中心(1198,87)
 _ANDROID_MAP_CENTER = (640, 360)
 # 地图索引折叠状态下四个主选项的固定行坐标（OCR 偶发识别不到时兜底）
 _ANDROID_SELECTION_FALLBACKS = {
@@ -1088,7 +1088,7 @@ def _run_android_map_teleport_flow(
     time.sleep(1.2)
     _wait_screen_still(context, max_wait=4.0)
 
-    if not _android_tap(context, *_ANDROID_INDEX_BTN):
+    if not _click_rect_action(context, _ANDROID_INDEX_BTN):
         _notify(context, "地图传送失败：点击地图索引失败")
         return False
     time.sleep(0.9)
@@ -1116,7 +1116,7 @@ def _run_android_map_teleport_flow(
         ) is not None:
             area_found = True
             break
-        _android_tap(context, *_ANDROID_AREA_NEXT_BTN)
+        _click_rect_action(context, _ANDROID_AREA_NEXT_BTN)
         time.sleep(action_delay)
     if not area_found:
         _notify(context, "地图传送失败：未找到地区 %s" % teleport_point.area_name)
@@ -1160,7 +1160,7 @@ def _run_android_map_teleport_flow(
         _notify(context, "地图传送失败：未找到第 %s 个传送图标" % target_index)
         return False
 
-    _android_tap(context, *_ANDROID_INDEX_CLOSE_BTN)
+    _click_rect_action(context, _ANDROID_INDEX_CLOSE_BTN)
     time.sleep(0.7)
     _android_tap(context, *_ANDROID_MAP_CENTER)
     time.sleep(0.8)

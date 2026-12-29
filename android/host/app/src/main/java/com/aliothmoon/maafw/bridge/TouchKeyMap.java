@@ -40,12 +40,13 @@ public final class TouchKeyMap {
     private static final int JOY_CENTER_Y = 570;
     private static final int JOY_RADIUS = 90;
     private static final int JOY_CONTACT = 0;
-    // Floating joystick start point is randomized in X: 0..490, Y: 350..719
-    // (clamped per direction so the 90px direction point stays on screen).
-    private static final int JOY_START_MIN_X = 0;
-    private static final int JOY_START_MAX_X = 490;
-    private static final int JOY_START_MIN_Y = 350;
-    private static final int JOY_START_MAX_Y = 719;
+    // Floating joystick start point is randomized in a compact bottom-left
+    // thumb zone (X 130..310, Y 480..620); can still be clamped per direction
+    // so the 90px direction point stays on screen.
+    private static final int JOY_START_MIN_X = 130;
+    private static final int JOY_START_MAX_X = 310;
+    private static final int JOY_START_MIN_Y = 480;
+    private static final int JOY_START_MAX_Y = 620;
 
     // Rhythm lanes: measured drum centers on the Android 1280x720 UI
     // (2026-12-29).  Android rhythm play now posts direct random touches from

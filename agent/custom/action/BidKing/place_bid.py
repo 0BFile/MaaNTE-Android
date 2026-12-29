@@ -24,7 +24,7 @@ from maa.context import Context
 from maa.agent.agent_server import AgentServer
 from maa.custom_action import CustomAction
 
-from ..Common.utils import click_rect, load_params
+from ..Common.utils import click_rect, click_rect_random, load_params
 from utils.maafocus import PrintT
 from utils.logger import logger
 
@@ -37,8 +37,8 @@ from .utils import extract_price, read_region_text
 # ============ 公共输入层 ============
 
 def clear_and_type(controller, clear_btn, target: int) -> None:
-    """清空输入框后逐位点击数字按钮"""
-    click_rect(controller, clear_btn, delay=0.2)
+    """清空输入框后逐位点击数字按钮（中心一半安全区内随机）"""
+    click_rect_random(controller, clear_btn, delay=0.2)
 
     #将target转换为str，遍历每个字符并且转为整数
     digits = [int(d) for d in str(target)]
@@ -48,7 +48,7 @@ def clear_and_type(controller, clear_btn, target: int) -> None:
         if btn is None:
             raise RuntimeError(f"未找到数字 {d} 的按钮坐标")
         logger.info(f"  [{i + 1}/{len(digits)}] 点击 {d}")
-        click_rect(controller, btn, delay=0.15)
+        click_rect_random(controller, btn, delay=0.15)
 
 
 def verify_readback(

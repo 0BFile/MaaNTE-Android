@@ -25,7 +25,7 @@ from maa.context import Context
 from utils.logger import logger
 from utils.maafocus import PrintT
 
-from ..Common.utils import click_rect, get_image, random_point_in_ellipse
+from ..Common.utils import click_rect, click_rect_random, get_image
 
 # 1280x720 同城派送地图布局
 LIST_GRAY_X0, LIST_GRAY_X1 = 58, 332
@@ -34,14 +34,16 @@ ROW_CENTER_X = 170
 STAR_OFFSET_Y = 55  # 行顶 -> 星星中心 y
 SIG_X0, SIG_X1 = 70, 305
 SIG_DY0, SIG_DY1 = 5, 45  # 行顶 -> 识别签名裁剪
-DISPATCH_TAB = (1125, 50)
+# 固定按钮标定范围 → Python 自定义动作内用中心一半安全区随机（click_rect_random）
+DISPATCH_TAB_RECT = [1105, 45, 50, 15]       # 标定 [1080,38]~(1180,68)
 # 切换司机圆形区域：X 1155..1215, Y 90..150（圆心(1185,120)，半径30）
-DRIVER_PLUS_RECT = (1155, 90, 60, 60)
-DISPATCH_BUTTON = (1045, 625)
-REFRESH_BUTTON = (195, 568)
-MAP_CLOSE_X = (1219, 44)
+# 交给 MaaFW Click：用内接安全矩形 [1170,105,30,30]（四角距中心约21px < 半径30）
+DRIVER_PLUS_SAFE_RECT = [1170, 105, 30, 30]
+DISPATCH_BUTTON_RECT = [971, 619, 142, 14]   # 标定 [900,612]~(1185,640)
+REFRESH_BUTTON_RECT = [140, 562, 110, 13]    # 标定 [85,555]~(305,582)
+MAP_CLOSE_X_RECT = [1207, 32, 24, 24]        # 圆形 r15，中心(1219,44)
 TAB_ACTIVE_ROI = (1062, 34, 1180, 68)  # 「派遣司机」页签内部，选中时整块高亮黄色
-PICKER_CLOSE_POINT = (1150, 300)  # 点司机面板外侧（右侧订单详情）关闭司机列表
+PICKER_CLOSE_POINT_RECT = [1125, 275, 50, 50]  # 司机面板外空白区 [1100,250]~(1200,350)
 LIMIT_TOAST_NODE = "LogisticsDispatchLimitToast"
 PERSONAL_ONLY_NODE = "LogisticsDispatchPersonalOnlyToast"
 DRIVER_PICKER_NODE = "LogisticsDispatchDriverPickerOpen"
@@ -51,6 +53,27 @@ REFRESH_AVAILABLE_NODE = "LogisticsDispatchRefreshAvailable"
 
 def _tap(controller, x: int, y: int) -> None:
     click_rect(controller, [x - 1, y - 1, 2, 2], 0.005)
+
+
+def _click_rect_action(context: Context, rect: list[int]) -> bool:
+    """通过 MaaFW Click 动作点击安全矩形（矩形内由 MaaFW 随机取点）。"""
+    node_name = "__LogisticsClick"
+    try:
+        result = context.run_action(
+            node_name,
+            pipeline_override={
+                node_name: {
+                    "action": {"type": "Click", "param": {"target": rect}},
+                    "pre_delay": 0,
+                    "post_delay": 0,
+                    "rate_limit": 0,
+                }
+            },
+        )
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("logistics click action failed: rect=%s error=%s", rect, exc)
+        return False
+    return result is not None
 
 
 def _swipe(controller, x1: int, y1: int, x2: int, y2: int, duration: int = 600) -> None:
@@ -227,7 +250,7 @@ def _ensure_dispatch_tab(controller) -> bool:
         img = _wait_stable(controller)
         if _dispatch_tab_active(img):
             return True
-        _tap(controller, *DISPATCH_TAB)
+        click_rect_random(controller, DISPATCH_TAB_RECT)
         deadline = time.monotonic() + 2.0
         while time.monotonic() < deadline:
             time.sleep(0.3)
@@ -285,7 +308,7 @@ class LogisticsAutoDispatch(CustomAction):
                 refresh = context.run_recognition(REFRESH_AVAILABLE_NODE, img)
                 if refresh and refresh.hit and refreshed < 2:
                     PrintT(context, "logistics.dispatch_refresh")
-                    _tap(controller, *REFRESH_BUTTON)
+                    click_rect_random(controller, REFRESH_BUTTON_RECT)
                     time.sleep(2.0)
                     refreshed += 1
                     continue
@@ -312,7 +335,7 @@ class LogisticsAutoDispatch(CustomAction):
             time.sleep(0.8)
             img = get_image(controller)
             if not _row_selected(img, row_top):
-                _tap(controller, ROW_CENTER_X, row_top + 38)
+                click_rect_random(controller, [145, row_top + 29, 90, 17])
                 time.sleep(0.8)
                 img = get_image(controller)
                 if not _row_selected(img, row_top):
@@ -330,8 +353,7 @@ class LogisticsAutoDispatch(CustomAction):
             opened = False
             for attempt in range(3):
                 _wait_stable(controller)
-                plus_x, plus_y = random_point_in_ellipse(DRIVER_PLUS_RECT)
-                _tap(controller, plus_x, plus_y)
+                _click_rect_action(context, DRIVER_PLUS_SAFE_RECT)
                 time.sleep(1.0)
                 img = get_image(controller)
                 picker = context.run_recognition(DRIVER_PICKER_NODE, img)
@@ -348,7 +370,7 @@ class LogisticsAutoDispatch(CustomAction):
 
             # 点派遣后轮询右侧面板是否变成「派遣中」或出现同时派遣上限提示。
             # 列表在派遣后会重排/播放动画，不能只看点击后瞬间的列表截图。
-            _tap(controller, *DISPATCH_BUTTON)
+            click_rect_random(controller, DISPATCH_BUTTON_RECT)
             dispatched = False
             limited = False
             personal_only = False
@@ -358,7 +380,7 @@ class LogisticsAutoDispatch(CustomAction):
                 toast = context.run_recognition(LIMIT_TOAST_NODE, img)
                 if toast and toast.hit:
                     PrintT(context, "logistics.dispatch_limit")
-                    _tap(controller, *MAP_CLOSE_X)
+                    click_rect_random(controller, MAP_CLOSE_X_RECT)
                     time.sleep(1.2)
                     limited = True
                     break
@@ -367,7 +389,7 @@ class LogisticsAutoDispatch(CustomAction):
                     PrintT(context, "logistics.dispatch_personal_only")
                     skipped.add(key)
                     # 关闭司机选择面板，回到列表继续找其他可派遣订单
-                    _tap(controller, *PICKER_CLOSE_POINT)
+                    click_rect_random(controller, PICKER_CLOSE_POINT_RECT)
                     time.sleep(0.8)
                     _wait_stable(controller)
                     personal_only = True

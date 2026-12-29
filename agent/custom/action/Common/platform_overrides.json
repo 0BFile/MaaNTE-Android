@@ -658,114 +658,132 @@
             }
         },
         "MakeCoffeeLiteDish1_SelectIngredient1": {
-            "desc": "Android: 牛角包 选料1 蓝框中心（PC 487,656）",
+            "desc": "Android: 牛角包 选料1 蓝框内缩矩形（PC 487,656）",
             "action": {
                 "type": "Click",
                 "param": {
                     "target": [
-                        493,
-                        665
+                        445,
+                        630,
+                        96,
+                        71
                     ]
                 }
             }
         },
         "MakeCoffeeLiteDish1_SelectIngredient2": {
-            "desc": "Android: 牛角包 选料2 蓝框中心（PC 420,520）；后台低帧率下切片动画偏慢，拉长等待",
+            "desc": "Android: 牛角包 选料2 蓝框内缩矩形（PC 420,520）；后台低帧率下切片动画偏慢，拉长等待",
             "action": {
                 "type": "Click",
                 "param": {
                     "target": [
-                        435,
-                        536
+                        357,
+                        499,
+                        157,
+                        74
                     ]
                 }
             },
             "pre_delay": 1600
         },
         "MakeCoffeeLiteDish1_Confirm": {
-            "desc": "Android: 牛角包 确认 蓝框中心（PC 260,425）",
+            "desc": "Android: 牛角包 确认 蓝框内缩矩形（PC 260,425）",
             "action": {
                 "type": "Click",
                 "param": {
                     "target": [
-                        262,
-                        435
+                        225,
+                        400,
+                        75,
+                        71
                     ]
                 }
             },
             "pre_delay": 1100
         },
         "MakeCoffeeLiteDish2_SelectIngredient1": {
-            "desc": "Android: 小蛋糕 选料1 蓝框中心（PC 639,644）",
+            "desc": "Android: 小蛋糕 选料1 蓝框内缩矩形（PC 639,644）",
             "action": {
                 "type": "Click",
                 "param": {
                     "target": [
-                        658,
-                        665
+                        595,
+                        618,
+                        126,
+                        95
                     ]
                 }
             }
         },
         "MakeCoffeeLiteDish2_SelectIngredient2": {
-            "desc": "Android: 小蛋糕 选料2 蓝框中心（PC 829,668）；拉长等蛋糕胚出炉",
+            "desc": "Android: 小蛋糕 选料2 蓝框内缩矩形（PC 829,668）；拉长等蛋糕胚出炉",
             "action": {
                 "type": "Click",
                 "param": {
                     "target": [
-                        852,
-                        672
+                        764,
+                        633,
+                        176,
+                        79
                     ]
                 }
             },
             "pre_delay": 1400
         },
         "MakeCoffeeLiteDish2_Confirm": {
-            "desc": "Android: 小蛋糕 确认 蓝框中心（PC 677,410）",
+            "desc": "Android: 小蛋糕 确认 蓝框内缩矩形（PC 677,410）",
             "action": {
                 "type": "Click",
                 "param": {
                     "target": [
-                        696,
-                        433
+                        652,
+                        399,
+                        89,
+                        69
                     ]
                 }
             },
             "pre_delay": 1000
         },
         "MakeCoffeeLiteDish3_SelectIngredient1": {
-            "desc": "Android: 面包 选料1 蓝框中心（PC 83,647）",
+            "desc": "Android: 面包 选料1 蓝框内缩矩形（PC 83,647）",
             "action": {
                 "type": "Click",
                 "param": {
                     "target": [
-                        89,
-                        667
+                        35,
+                        631,
+                        109,
+                        73
                     ]
                 }
             }
         },
         "MakeCoffeeLiteDish3_SelectIngredient2": {
-            "desc": "Android: 面包 选料2 蓝框中心（PC 60,513）；拉长等面包切片",
+            "desc": "Android: 面包 选料2 蓝框内缩矩形（PC 60,513）；拉长等面包切片",
             "action": {
                 "type": "Click",
                 "param": {
                     "target": [
-                        91,
-                        535
+                        20,
+                        501,
+                        142,
+                        69
                     ]
                 }
             },
             "pre_delay": 1400
         },
         "MakeCoffeeLiteDish3_Confirm": {
-            "desc": "Android: 面包 确认 蓝框中心（PC 139,425）",
+            "desc": "Android: 面包 确认 蓝框内缩矩形（PC 139,425）",
             "action": {
                 "type": "Click",
                 "param": {
                     "target": [
-                        147,
-                        437
+                        114,
+                        399,
+                        67,
+                        77
                     ]
                 }
             },
