@@ -627,7 +627,7 @@
                     "target": true,
                     "post_delay": 1000,
                     "next": [
-                        "BidKingGiveUpWait"
+                        "BidKingGiveUpExitMark"
                     ],
                     "pre_wait_freezes": {
                         "time": 300,
@@ -687,6 +687,15 @@
                     },
                     "next": [
                         "BidKingGiveUpLoopDone"
+                    ]
+                },
+                "BidKingGiveUpExitMark": {
+                    "desc": "退出按钮已点击标记（Exit/ExitFallback → 大厅后由 ExitGate 按“退出→大厅”计一次；匹配取消等未点退出的回大厅不计数）",
+                    "recognition": "DirectHit",
+                    "action": "Custom",
+                    "custom_action": "bidking_exit_mark",
+                    "next": [
+                        "BidKingGiveUpWait"
                     ]
                 },
                 "BidKingGiveUpLoopDone": {
@@ -766,7 +775,7 @@
                     },
                     "post_delay": 1000,
                     "next": [
-                        "BidKingGiveUpWait"
+                        "BidKingGiveUpExitMark"
                     ],
                     "focus": {
                         "Node.Action.Succeeded": "退出结算页（兜底）"

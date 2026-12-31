@@ -104,6 +104,7 @@ __all__ = [
     "PlaceBid",
     "BidKingScrollHobbies",
     "BidKingLoopReset",
+    "BidKingExitMark",
     "BidKingExitGate",
     "VolleyballWeeklyReset",
     "VolleyballWeeklySelectTeammates",
