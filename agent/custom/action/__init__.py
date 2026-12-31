@@ -40,6 +40,7 @@ from .auto_volleyball_weekly import *
 from .auto_volleyball_play import *
 from .lucky_star_round import *
 from .PickWalletRunAll import *
+from .BidKing.scroll_hobbies import *
 from .Common.platform_overrides import *
 
 __all__ = [
@@ -100,6 +101,7 @@ __all__ = [
     "VolleyballPlay",
     "VolleyballAdvanceDifficulty",
     "PlaceBid",
+    "BidKingScrollHobbies",
     "VolleyballWeeklyReset",
     "VolleyballWeeklySelectTeammates",
     "VolleyballWeeklyClickButton",

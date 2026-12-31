@@ -137,7 +137,7 @@
         "resource/tasks/WithdrawMoney.json",
         // group:HethereauHobbies
         "resource/tasks/Fish.json",
-        "resource/tasks/BidKing.json",
+        "resource/tasks/BidKingGiveUp.json",
         "resource/tasks/PinkPawHeist.json",
         "resource/tasks/MakeCoffee.json",
         "resource/tasks/MakeCoffeeLite.json",
