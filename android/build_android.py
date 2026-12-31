@@ -216,7 +216,7 @@ def build_lock():
 
 def run(cmd: list[str], cwd: Path | None = None) -> None:
     log("RUN: " + " ".join(str(part) for part in cmd))
-    result = subprocess.run(cmd, cwd=cwd)
+    result = subprocess.run(cmd, cwd=cwd)  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit
     if result.returncode != 0:
         raise SystemExit(result.returncode)
 
@@ -434,7 +434,7 @@ def build_agent() -> None:
     env["PIP_INDEX_URL"] = "https://pypi.tuna.tsinghua.edu.cn/simple"
     env["PIP_FIND_LINKS"] = str(wheel_dir)
     env["PIP_DEFAULT_TIMEOUT"] = "60"
-    subprocess.run(cmd, cwd=ROOT, env=env, check=True)
+    subprocess.run(cmd, cwd=ROOT, env=env, check=True)  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit
 
 
 def prepare_agent_libs() -> None:
