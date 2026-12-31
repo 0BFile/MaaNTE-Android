@@ -203,7 +203,8 @@
                 "BidKingGiveUpEntrance": {
                     "desc": "即刻落槌（摆烂版）入口：先切 0 入场费会场",
                     "recognition": "DirectHit",
-                    "action": "DoNothing",
+                    "action": "Custom",
+                    "custom_action": "bidking_loop_reset",
                     "next": [
                         "[JumpBack]BidKingNavEnsureCityTycoon",
                         "BidKingGiveUpSelectRoom"
@@ -503,8 +504,7 @@
                         "BidKingGiveUpSkip",
                         "BidKingGiveUpExit",
                         "BidKingGiveUpGiveUp",
-                        "BidKingGiveUpStart",
-                        "BidKingGiveUpLoopDone"
+                        "BidKingGiveUpExitGate"
                     ],
                     "timeout": 180000
                 },
@@ -565,8 +565,7 @@
                         "BidKingGiveUpConfirmGiveUp",
                         "BidKingGiveUpSkip",
                         "BidKingGiveUpExit",
-                        "BidKingGiveUpStart",
-                        "BidKingGiveUpLoopDone"
+                        "BidKingGiveUpExitGate"
                     ]
                 },
                 "BidKingGiveUpSkip": {
@@ -607,8 +606,7 @@
                         "BidKingGiveUpConfirmGiveUp",
                         "BidKingGiveUpExit",
                         "BidKingGiveUpExitFallback",
-                        "BidKingGiveUpStart",
-                        "BidKingGiveUpLoopDone"
+                        "BidKingGiveUpExitGate"
                     ]
                 },
                 "BidKingGiveUpExit": {
@@ -667,6 +665,29 @@
                     "focus": {
                         "Node.Action.Succeeded": "点击放弃"
                     }
+                },
+                "BidKingGiveUpExitGate": {
+                    "desc": "大厅「开始匹配」出现时按成功退出（退出→大厅）次数计次：未达上限继续开始匹配，达到上限进入 LoopDone 结束（不再按点击入场次数计次）",
+                    "recognition": "OCR",
+                    "roi": [
+                        900,
+                        620,
+                        300,
+                        80
+                    ],
+                    "expected": [
+                        "开始匹配",
+                        "開始匹配"
+                    ],
+                    "threshold": 0.6,
+                    "action": "Custom",
+                    "custom_action": "bidking_exit_gate",
+                    "custom_action_param": {
+                        "count": 9999
+                    },
+                    "next": [
+                        "BidKingGiveUpLoopDone"
+                    ]
                 },
                 "BidKingGiveUpLoopDone": {
                     "desc": "达到循环次数：大厅 OCR 开始匹配，结束任务",
@@ -772,11 +793,10 @@
                 }
             ],
             "pipeline_override": {
-                "BidKingGiveUpStart": {
-                    "max_hit": "{count}"
-                },
-                "BidKingHammerStart": {
-                    "max_hit": "{count}"
+                "BidKingGiveUpExitGate": {
+                    "custom_action_param": {
+                        "count": "{count}"
+                    }
                 }
             }
         }
