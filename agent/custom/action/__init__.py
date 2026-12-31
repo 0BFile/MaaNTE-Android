@@ -41,6 +41,8 @@ from .auto_volleyball_play import *
 from .lucky_star_round import *
 from .PickWalletRunAll import *
 from .Common.platform_overrides import *
+from .Common.game_time import *
+from .rhythm.feats.android_prepare import *
 
 __all__ = [
     "AutoMakeCoffee",
@@ -115,4 +117,8 @@ __all__ = [
     "LuckyStarRoundGate",
     "LuckyStarRetryOrFinish",
     "PickWalletRunAll",
+    "AdjustGameTime",
+    "RhythmPrepareAndroid",
+    "RhythmExitAndroid",
+    "RhythmFailAndroid",
 ]
