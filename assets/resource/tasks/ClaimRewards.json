@@ -3,7 +3,7 @@
         {
             "name": "ClaimRewards",
             "label": "$task_claim_rewards_label",
-            "entry": "ClaimRewardsEntrance",
+            "entry": "ClaimRewardsPlatformEntry",
             "description": "$task_claim_rewards_desc",
             "controller": [
                 "Android",
