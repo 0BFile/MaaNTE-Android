@@ -706,6 +706,11 @@
                 }
             ],
             "pipeline_override": {
+                "BidKingGiveUpExitGate": {
+                    "custom_action_param": {
+                        "count": "{count}"
+                    }
+                },
                 "BidKingHammerExitGate": {
                     "custom_action_param": {
                         "count": "{count}"
