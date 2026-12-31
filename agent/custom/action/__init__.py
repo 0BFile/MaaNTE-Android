@@ -35,7 +35,7 @@ from .SyncCharacterAbilityCityAbility import *
 from .DatasetCollection.autonomous_driving_dataset_recorder import *
 from .BagelSpam import *
 from .auto_volleyball import *
-from .BidKing.place_bid import PlaceBid
+from .BidKing.place_bid import *
 from .auto_volleyball_weekly import *
 from .auto_volleyball_play import *
 from .lucky_star_round import *

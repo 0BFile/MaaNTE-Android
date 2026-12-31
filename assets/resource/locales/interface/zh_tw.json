@@ -335,5 +335,9 @@
     "task_bidking_giveup_loop_label": "循環次數",
     "task_bidking_giveup_loop_desc": "正整數；預設 9999（約等於一直循環）。MaaFW 的 max_hit=0 表示 0 次，不能用 0 表示無限。",
     "task_bidking_swipe_label": "滑動修正",
-    "task_bidking_swipe_desc": "在都市閒趣左側空白欄上滑，避免誤點車輛賽事。"
+    "task_bidking_swipe_desc": "在都市閒趣左側空白欄上滑，避免誤點車輛賽事。",
+    "task_bidking_hammer_label": "自動即刻落槌",
+    "task_bidking_hammer_desc": "競拍時按固定價格出價，價格足夠時立即落槌；關閉則只放棄。",
+    "task_bidking_hammer_price_label": "固定出價額",
+    "task_bidking_hammer_price_desc": "每次出價的固定金額（正整數）。任務會在每一回合重新開啟出價面板，按此金額出價。"
 }
