@@ -339,5 +339,6 @@
     "task_new_volleyball_after_match": "赛后行为",
     "task_new_volleyball_after_match_desc": "每场比赛结束后选择重新开始刷货币或直接离开",
     "task_new_volleyball_after_match_restart": "重新开始",
-    "task_new_volleyball_after_match_leave": "离开"
+    "task_new_volleyball_after_match_leave": "离开",
+    "task_bagel_spam_android_desc": "自动完成拍照、保存并发布贝果内容（Android 触摸版）。"
 }

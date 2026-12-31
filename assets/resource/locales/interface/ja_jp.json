@@ -339,5 +339,6 @@
     "task_new_volleyball_after_match": "試合後の行動",
     "task_new_volleyball_after_match_desc": "各試合終了後に再開するか離脱するか選択",
     "task_new_volleyball_after_match_restart": "再開",
-    "task_new_volleyball_after_match_leave": "離脱"
+    "task_new_volleyball_after_match_leave": "離脱",
+    "task_bagel_spam_android_desc": "写真撮影・保存からベイグルへの投稿まで自動で行います（Android タッチ版）。"
 }

@@ -339,5 +339,6 @@
     "task_new_volleyball_after_match": "경기 후 행동",
     "task_new_volleyball_after_match_desc": "매 경기 종료 후 재시작 또는 종료 선택",
     "task_new_volleyball_after_match_restart": "재시작",
-    "task_new_volleyball_after_match_leave": "종료"
+    "task_new_volleyball_after_match_leave": "종료",
+    "task_bagel_spam_android_desc": "사진 촬영, 저장, 베이글 게시물 게시를 자동으로 완료합니다(Android 터치 버전)."
 }

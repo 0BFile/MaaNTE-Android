@@ -339,5 +339,6 @@
     "task_new_volleyball_after_match": "After Match",
     "task_new_volleyball_after_match_desc": "Choose to restart or leave after each match",
     "task_new_volleyball_after_match_restart": "Restart",
-    "task_new_volleyball_after_match_leave": "Leave"
+    "task_new_volleyball_after_match_leave": "Leave",
+    "task_bagel_spam_android_desc": "Take a photo, save it, and publish Bagel posts automatically (Android touch version)."
 }
