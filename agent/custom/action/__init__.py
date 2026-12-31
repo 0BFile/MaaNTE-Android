@@ -41,6 +41,7 @@ from .auto_volleyball_play import *
 from .lucky_star_round import *
 from .PickWalletRunAll import *
 from .Common.platform_overrides import *
+from .withdraw_money_claim import *
 
 __all__ = [
     "AutoMakeCoffee",
@@ -89,6 +90,7 @@ __all__ = [
     "FurnitureChooseProperty",
     "AutoPlayPiano",
     "WithdrawMoneyChooseItem",
+    "WithdrawMoneyClaim",
     "AutonomousDrivingDatasetRecorder",
     "SyncCharacterAbilityCityAbilityMainAction",
     "BagelSpamPickIndex",

@@ -3,7 +3,7 @@
         {
             "name": "WithdrawMoney",
             "label": "$task_withdraw_money_label",
-            "entry": "WithdrawMoneyEntrance",
+            "entry": "WithdrawMoneyPlatformEntry",
             "description": "$task_withdraw_money_desc",
             "option": [
                 "Restock",
