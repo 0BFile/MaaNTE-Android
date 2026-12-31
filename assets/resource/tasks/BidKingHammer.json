@@ -529,7 +529,7 @@
                     "target": true,
                     "post_delay": 1000,
                     "next": [
-                        "BidKingHammerWait"
+                        "BidKingHammerExitMark"
                     ],
                     "pre_wait_freezes": {
                         "time": 300,
@@ -538,6 +538,24 @@
                     "focus": {
                         "Node.Action.Succeeded": "退出结算页"
                     }
+                },
+                "BidKingHammerExitMark": {
+                    "desc": "退出按钮已点击标记（Exit → 大厅后由 ExitGate 按“退出→大厅”计一次；匹配取消等未点退出的回大厅不计数）",
+                    "recognition": "DirectHit",
+                    "action": "Custom",
+                    "custom_action": "bidking_exit_mark",
+                    "next": [
+                        "BidKingHammerWait"
+                    ]
+                },
+                "BidKingHammerExitFallbackMark": {
+                    "desc": "退出兜底按钮已点击标记（ExitFallback → 大厅后由 ExitGate 按“退出→大厅”计一次）",
+                    "recognition": "DirectHit",
+                    "action": "Custom",
+                    "custom_action": "bidking_exit_mark",
+                    "next": [
+                        "BidKingHammerBidWait"
+                    ]
                 },
                 "BidKingHammerLoopDone": {
                     "desc": "达到循环次数：大厅 OCR 开始匹配，结束任务",
@@ -639,7 +657,7 @@
                     },
                     "post_delay": 1000,
                     "next": [
-                        "BidKingHammerBidWait"
+                        "BidKingHammerExitFallbackMark"
                     ],
                     "focus": {
                         "Node.Action.Succeeded": "退出结算页（兜底）"
