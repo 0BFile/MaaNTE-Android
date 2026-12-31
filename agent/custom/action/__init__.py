@@ -42,6 +42,7 @@ from .lucky_star_round import *
 from .PickWalletRunAll import *
 from .BidKing.scroll_hobbies import *
 from .BidKing.loop_count import *
+from .BidKing.collect_income import *
 from .Common.platform_overrides import *
 
 __all__ = [
@@ -106,6 +107,7 @@ __all__ = [
     "BidKingLoopReset",
     "BidKingExitMark",
     "BidKingExitGate",
+    "BidKingCollectIncome",
     "VolleyballWeeklyReset",
     "VolleyballWeeklySelectTeammates",
     "VolleyballWeeklyClickButton",

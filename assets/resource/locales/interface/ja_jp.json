@@ -335,5 +335,7 @@
     "task_bidking_giveup_loop_label": "ループ回数",
     "task_bidking_giveup_loop_desc": "正の整数。既定 9999（ほぼ無限）。MaaFW では max_hit=0 は 0 回なので 0 は不可。",
     "task_bidking_swipe_label": "スワイプ補正",
-    "task_bidking_swipe_desc": "都市閑趣の左余白を上スワイプし、車両レースを誤タップしないようにします。"
+    "task_bidking_swipe_desc": "都市閑趣の左余白を上スワイプし、車両レースを誤タップしないようにします。",
+    "task_bidking_income_label": "即席落札の収益を受け取る",
+    "task_bidking_income_desc": "即席落札ロビーで展示ケース収益を受け取ります。収益がなければ終了し、ゲームは終了しません。"
 }

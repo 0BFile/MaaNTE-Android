@@ -335,5 +335,7 @@
     "task_bidking_giveup_loop_label": "Loop count",
     "task_bidking_giveup_loop_desc": "Positive integer; default 9999 (effectively endless). MaaFW treats max_hit=0 as zero hits, so 0 cannot mean infinite.",
     "task_bidking_swipe_label": "Swipe fix",
-    "task_bidking_swipe_desc": "Swipe in the left gutter of the hobby menu to avoid opening Vehicle Racing."
+    "task_bidking_swipe_desc": "Swipe in the left gutter of the hobby menu to avoid opening Vehicle Racing.",
+    "task_bidking_income_label": "Claim Instant Hammer earnings",
+    "task_bidking_income_desc": "Claim the display case earnings in the Instant Hammer lobby; if there are no earnings, end immediately without exiting the game."
 }

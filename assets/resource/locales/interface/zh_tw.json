@@ -335,5 +335,7 @@
     "task_bidking_giveup_loop_label": "循環次數",
     "task_bidking_giveup_loop_desc": "正整數；預設 9999（約等於一直循環）。MaaFW 的 max_hit=0 表示 0 次，不能用 0 表示無限。",
     "task_bidking_swipe_label": "滑動修正",
-    "task_bidking_swipe_desc": "在都市閒趣左側空白欄上滑，避免誤點車輛賽事。"
+    "task_bidking_swipe_desc": "在都市閒趣左側空白欄上滑，避免誤點車輛賽事。",
+    "task_bidking_income_label": "領取即刻落槌收益",
+    "task_bidking_income_desc": "在即刻落槌大廳領取展覽櫃收益；沒有收益時直接結束，不退出遊戲。"
 }
