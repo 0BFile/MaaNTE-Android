@@ -1,6 +1,5 @@
 import json
 import logging
-import math
 import random
 import sys
 import time
@@ -32,21 +31,21 @@ _LANE_COUNT = 4
 
 # Android 四轨实测中心与随机点击规则：
 # - lane X: 295 / 520 / 740 / 985，Y: 559
-# - 只使用每轨中间 80px（中心 ±40）内随机（100% 概率），不用外侧 160px。
-# - Y 在 559 ±20 内随机。
+# - 初始位置在每轨中间 80px（中心 ±40）、Y 559 ±20 内随机；
+# - 之后每次击打相对上次位置小范围偏移：相邻轨道同时有音符时 ±5px，否则 ±2px
+#   （均限制在轨道中心 ±40 / Y ±20 范围内）。
 _ANDROID_LANE_X = (295, 520, 740, 985)
 _ANDROID_LANE_Y = 559
 _ANDROID_LANE_HALF_WIDTH = 40.0
 _ANDROID_LANE_Y_JITTER = 20.0
+_ANDROID_RELATIVE_JITTER_PX = 2.0
+_ANDROID_ADJACENT_JITTER_PX = 5.0
 _ANDROID_LANE_CONTACTS = (1, 2, 3, 4)
-# 拟人点击限速：连续点击需满足 dt >= max(0.1s, dist / 3000px/s)。
-# 不再保留 360px 双指豁免：同帧多指和弦的其余触点按超速丢弃（漏音可接受）。
-_MIN_TAP_INTERVAL_SEC = 0.1
-# 音符最密集约 0.13s 一个，速度上限放到 3000px/s（0.13s 可覆盖 390px）。
-_MAX_TAP_SPEED_PX_PER_SEC = 3000.0
 # 同一个音符模板会在多帧/多个局部最大值重复命中；Android 上同一轨道
 # 0.10s 内只接受一次击打（低于 0.13s 最短音符间隔，避免误伤真实连音）。
 _SAME_NOTE_DEDUPE_SEC = 0.10
+# 每轨道独立的实时最小间隔 0.1s（作用不大但保留；不同轨道互不影响）。
+_LANE_MIN_INTERVAL_SEC = 0.10
 
 
 class _KeyScheduler:
@@ -73,17 +72,29 @@ class _KeyScheduler:
         self._recent_target_times: list[list[float]] = [[] for _ in range(_LANE_COUNT)]
         self._pending: list[tuple[float, int, float, float, float]] = []
         self._is_android = sys.platform == "android"
-        self._last_global_touch_time = -999.0
-        self._last_global_touch_pos: tuple[int, int] | None = None
+        self._last_lane_points: list[tuple[int, int] | None] = [None] * _LANE_COUNT
 
-    def _pick_android_point(self, lane_idx: int) -> tuple[int, int]:
+    def _pick_android_point(self, lane_idx: int, jitter_px: float) -> tuple[int, int]:
         center = _ANDROID_LANE_X[lane_idx]
-        x = center + random.uniform(-_ANDROID_LANE_HALF_WIDTH, _ANDROID_LANE_HALF_WIDTH)
-        x = max(center - _ANDROID_LANE_HALF_WIDTH, min(center + _ANDROID_LANE_HALF_WIDTH, x))
-        y = _ANDROID_LANE_Y + random.uniform(
-            -_ANDROID_LANE_Y_JITTER, _ANDROID_LANE_Y_JITTER
+        lo_x = center - _ANDROID_LANE_HALF_WIDTH
+        hi_x = center + _ANDROID_LANE_HALF_WIDTH
+        prev = self._last_lane_points[lane_idx]
+        if prev is None:
+            x = random.uniform(lo_x, hi_x)
+            y = _ANDROID_LANE_Y + random.uniform(
+                -_ANDROID_LANE_Y_JITTER, _ANDROID_LANE_Y_JITTER
+            )
+        else:
+            x = prev[0] + random.uniform(-jitter_px, jitter_px)
+            y = prev[1] + random.uniform(-jitter_px, jitter_px)
+        x = max(lo_x, min(hi_x, x))
+        y = max(
+            _ANDROID_LANE_Y - _ANDROID_LANE_Y_JITTER,
+            min(_ANDROID_LANE_Y + _ANDROID_LANE_Y_JITTER, y),
         )
-        return int(round(x)), int(round(y))
+        point = (int(round(x)), int(round(y)))
+        self._last_lane_points[lane_idx] = point
+        return point
 
     def press(self, lane_indices: list[int], now: float | None = None) -> None:
         lanes = sorted(set(lane_indices))
@@ -100,28 +111,15 @@ class _KeyScheduler:
                 if self._is_down[li]:
                     self._controller.post_touch_up(_ANDROID_LANE_CONTACTS[li]).wait()
                     self._is_down[li] = False
-                x, y = self._pick_android_point(li)
-                t = time.perf_counter()
-                if self._last_global_touch_pos is not None:
-                    dt = max(0.0, t - self._last_global_touch_time)
-                    dist = math.hypot(
-                        x - self._last_global_touch_pos[0],
-                        y - self._last_global_touch_pos[1],
-                    )
-                    required = max(_MIN_TAP_INTERVAL_SEC, dist / _MAX_TAP_SPEED_PX_PER_SEC)
-                    if dt < required:
-                        logger.debug(
-                            "点击限速丢帧: lane=%s x=%d y=%d dt=%.3f dist=%.1f req=%.3f",
-                            _LANES[li],
-                            x,
-                            y,
-                            dt,
-                            dist,
-                            required,
-                        )
-                        continue
-                self._last_global_touch_time = t
-                self._last_global_touch_pos = (x, y)
+                has_adjacent_note = any(
+                    abs(li - other) == 1 for other in lanes if other != li
+                )
+                jitter_px = (
+                    _ANDROID_ADJACENT_JITTER_PX
+                    if has_adjacent_note
+                    else _ANDROID_RELATIVE_JITTER_PX
+                )
+                x, y = self._pick_android_point(li, jitter_px)
                 jobs.append(
                     self._controller.post_touch_down(x, y, _ANDROID_LANE_CONTACTS[li])
                 )
@@ -218,7 +216,7 @@ class _KeyScheduler:
         for due_time, lane_idx, target_time, center_y, score in due:
             lane_interval = self._min_tap_interval_by_lane[lane_idx]
             if self._is_android:
-                lane_interval = max(lane_interval, _SAME_NOTE_DEDUPE_SEC)
+                lane_interval = max(lane_interval, _LANE_MIN_INTERVAL_SEC)
             next_allowed_time = self._last_tap_time[lane_idx] + lane_interval
             if now < next_allowed_time:
                 logger.debug(

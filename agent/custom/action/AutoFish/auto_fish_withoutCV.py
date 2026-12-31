@@ -20,6 +20,23 @@ from .fish_control import (
 from .fish_params import load_fish_control_params
 from .fish_vision import detect_control_boxes
 
+_FISH_LEFT_CONTACT = 5
+_FISH_RIGHT_CONTACT = 6
+_FISH_CONTROL_NODES = {
+    "left": "FishControlLeft",
+    "right": "FishControlRight",
+}
+
+
+def _box_xywh(box):
+    if box is None:
+        return None
+    if isinstance(box, (list, tuple)) and len(box) >= 4:
+        return [int(box[0]), int(box[1]), int(box[2]), int(box[3])]
+    if all(hasattr(box, k) for k in ("x", "y", "w", "h")):
+        return [int(box.x), int(box.y), int(box.w), int(box.h)]
+    return None
+
 
 @AgentServer.custom_action("auto_fish_without_cv")
 class AutoFishWithoutCV(CustomAction):
@@ -44,10 +61,16 @@ class AutoFishWithoutCV(CustomAction):
         loop_interval_ms = params["loop_interval_ms"]
 
         controller = context.tasker.controller
-        if sys.platform == "android":
-            # 切到钓鱼二阶段模式：A/D 映射为左右控条按钮(触点 5/6)
+        is_android = sys.platform == "android"
+        if is_android:
+            # 切到钓鱼二阶段模式（A/D 按键仅在识别按钮失败时兜底）
             controller.post_key_down(254).wait()
             controller.post_key_up(254).wait()
+        control_points: dict[str, tuple[int, int] | None] = {
+            "left": None,
+            "right": None,
+        }
+        last_control_lookup = 0.0
         last_cursor_center = None
         last_sample_time = None
         cursor_velocity = 0.0
@@ -71,12 +94,66 @@ class AutoFishWithoutCV(CustomAction):
             finally:
                 controller.post_key_up(key).wait()
 
+        def tap_control_point(
+            point: tuple[int, int], contact: int, duration_ms: float
+        ) -> None:
+            x, y = point
+            controller.post_touch_down(x, y, contact).wait()
+            try:
+                time.sleep(max(0.0, duration_ms) / 1000.0)
+            finally:
+                controller.post_touch_up(contact).wait()
+
+        def resolve_control_points(image, force: bool = False) -> None:
+            nonlocal last_control_lookup
+            if not is_android:
+                return
+            if control_points["left"] is not None and control_points["right"] is not None:
+                return
+            now = time.monotonic()
+            if not force and now - last_control_lookup < 0.5:
+                return
+            last_control_lookup = now
+            for side, node_name in _FISH_CONTROL_NODES.items():
+                if control_points[side] is not None:
+                    continue
+                try:
+                    result = context.run_recognition(node_name, image)
+                except Exception as exc:  # noqa: BLE001
+                    logger.debug(
+                        "钓鱼控条按钮识别异常: node=%s error=%s", node_name, exc
+                    )
+                    continue
+                if result and result.hit and result.box is not None:
+                    rect = _box_xywh(result.box)
+                    if rect is None:
+                        continue
+                    x, y, w, h = rect
+                    point = (x + w // 2, y + h // 2)
+                    control_points[side] = point
+                    logger.debug(
+                        "钓鱼控条按钮识别命中: node=%s box=%s center=%s",
+                        node_name,
+                        rect,
+                        point,
+                    )
+
         def release_control_keys():
             for key in (KEY_A, KEY_D):
                 try:
                     controller.post_key_up(key).wait()
                 except Exception as exc:
                     logger.warning("释放钓鱼按键失败: key=%s error=%s", key, exc)
+            if is_android:
+                for contact in (_FISH_LEFT_CONTACT, _FISH_RIGHT_CONTACT):
+                    try:
+                        controller.post_touch_up(contact).wait()
+                    except Exception as exc:
+                        logger.debug(
+                            "释放钓鱼控条触点失败: contact=%s error=%s",
+                            contact,
+                            exc,
+                        )
 
         def update_green_bar(box, sample_time):
             nonlocal green_center, green_width, green_velocity
@@ -136,6 +213,7 @@ class AutoFishWithoutCV(CustomAction):
             while not context.tasker.stopping:
                 frame_started = time.monotonic()
                 image = controller.post_screencap().wait().get()
+                resolve_control_points(image)
                 green_box, cursor_box = detect_control_boxes(image)
                 now = time.monotonic()
                 frame_count += 1
@@ -236,7 +314,21 @@ class AutoFishWithoutCV(CustomAction):
                             pulse_min_ms + outside_distance * pulse_ms_per_px,
                         ),
                     )
-                    tap_control_key(next_key, pulse_ms)
+                    if is_android:
+                        side = "left" if next_key == KEY_A else "right"
+                        point = control_points[side]
+                        if point is not None:
+                            contact = (
+                                _FISH_LEFT_CONTACT
+                                if side == "left"
+                                else _FISH_RIGHT_CONTACT
+                            )
+                            tap_control_point(point, contact, pulse_ms)
+                        else:
+                            # 图像识别暂未命中时退回宿主钓鱼二阶段按键映射
+                            tap_control_key(next_key, pulse_ms)
+                    else:
+                        tap_control_key(next_key, pulse_ms)
 
                 if now - last_status_log >= 0.5:
                     last_status_log = now

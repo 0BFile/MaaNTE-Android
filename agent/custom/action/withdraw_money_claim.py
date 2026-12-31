@@ -8,7 +8,7 @@ from maa.pipeline import JOCR, JRecognitionType
 from utils.logger import logger
 from utils.maafocus import PrintT
 
-from .Common.utils import wait_tap_interval
+from .Common.utils import click_rect_random, wait_tap_interval
 
 TOAST_ROI = [200, 320, 880, 80]
 # 匹配完整提示句（覆盖简繁及常见逗号/空格差异），避免宽 ROI 下半句误匹配其它提示。
@@ -87,6 +87,15 @@ def _recognize(context: Context, name: str, image):
         return None
 
 
+def _box_rect(box):
+    """兼容 list/Rect 两种识别框，返回 [x, y, w, h]。"""
+    if isinstance(box, (list, tuple)) and len(box) >= 4:
+        return [int(box[0]), int(box[1]), int(box[2]), int(box[3])]
+    if all(hasattr(box, key) for key in ("x", "y", "w", "h")):
+        return [int(box.x), int(box.y), int(box.w), int(box.h)]
+    return None
+
+
 def _box_center(box) -> tuple[int, int]:
     if isinstance(box, (list, tuple)):
         return box[0] + box[2] // 2, box[1] + box[3] // 2
@@ -116,7 +125,6 @@ def _close_top_right_x(
     context: Context, fallback_x: int, fallback_y: int, wait: float = 1.2
 ) -> bool:
     """点击右上角关闭 X：优先 CloseButton 模板，失败用不随机固定点兜底。"""
-    controller = context.tasker.controller
     image = _safe_screencap(context)
     if image is not None:
         try:
@@ -125,17 +133,16 @@ def _close_top_right_x(
             logger.debug("withdraw_money_claim: CloseButton template failed: %s", exc)
             detail = None
         if detail and detail.hit and detail.box is not None:
-            _click_box(controller, detail.box)
+            _click_box(context.tasker.controller, detail.box)
             time.sleep(wait)
             return True
-    _tap(controller, fallback_x, fallback_y)
+    _tap(context.tasker.controller, fallback_x, fallback_y)
     time.sleep(wait)
     return False
 
 
 def _dismiss_blank_popup(context: Context, timeout: float = 2.0) -> bool:
-    """关闭「点击空白区域关闭」弹窗：OCR 定位提示文字后点击，失败才固定点兜底。"""
-    controller = context.tasker.controller
+    """关闭「点击空白区域关闭」弹窗：OCR 定位提示文字后在其框内随机点击，失败才固定点兜底。"""
     deadline = time.monotonic() + timeout
     while True:
         image = _safe_screencap(context)
@@ -155,15 +162,17 @@ def _dismiss_blank_popup(context: Context, timeout: float = 2.0) -> bool:
                 detail = None
             if detail and detail.hit and detail.best_result is not None:
                 box = getattr(detail.best_result, "box", None)
-                if box is not None:
-                    _click_box(controller, box)
+                rect = _box_rect(box)
+                if rect is not None:
+                    # 在 OCR 命中的「点击空白区域关闭」目标框中心安全区内随机点击
+                    click_rect_random(context.tasker.controller, rect, scale=0.5)
                     time.sleep(1.0)
                     return True
         if time.monotonic() >= deadline:
             break
         time.sleep(0.4)
     # 兜底：不随机固定空白点（OCR 未命中时仍尝试关闭弹窗）
-    _tap(controller, 300, 360)
+    _tap(context.tasker.controller, 300, 360)
     time.sleep(1.0)
     return False
 

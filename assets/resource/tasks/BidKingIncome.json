@@ -12,6 +12,33 @@
                 "CityTycoon"
             ],
             "pipeline_override": {
+                "BidKingIncomeButton": {
+                    "desc": "即刻落槌大厅-展览柜收益「前往领取」按钮（OCR；补齐 custom action 引用但缺失的识别节点）",
+                    "recognition": "OCR",
+                    "roi": [90, 270, 260, 100],
+                    "expected": ["前往领取", "前往領取"],
+                    "threshold": 0.6,
+                    "pre_delay": 0,
+                    "post_delay": 0
+                },
+                "BidKingIncomeClaimButton": {
+                    "desc": "展览柜收益对话框「领取」按钮（OCR；ROI 只覆盖底部按钮区，避开上方「可领取收益」文字）",
+                    "recognition": "OCR",
+                    "roi": [640, 470, 280, 90],
+                    "expected": ["领取", "領取"],
+                    "threshold": 0.6,
+                    "pre_delay": 0,
+                    "post_delay": 0
+                },
+                "BidKingIncomePopup": {
+                    "desc": "领取后「获得物品/点击空白区域关闭」弹窗（OCR）",
+                    "recognition": "OCR",
+                    "roi": [200, 200, 880, 460],
+                    "expected": ["获得物品", "獲得物品", "点击空白区域关闭", "點擊空白區域關閉"],
+                    "threshold": 0.4,
+                    "pre_delay": 0,
+                    "post_delay": 0
+                },
                 "BidKingNavEnsureCityTycoon": {
                     "desc": "进入都市大亨后等待地图稳定",
                     "recognition": "DirectHit",
@@ -40,7 +67,7 @@
                     }
                 },
                 "BidKingNavClickHobbies": {
-                    "desc": "OCR 都市闲趣确认，点击中心一半安全区 [650,270,60,40]",
+                    "desc": "OCR 都市闲趣确认，固定点卡片中心",
                     "recognition": "OCR",
                     "roi": [
                         600,
@@ -54,12 +81,6 @@
                     ],
                     "threshold": 0.7,
                     "action": "Click",
-                    "target": [
-                        650,
-                        270,
-                        60,
-                        40
-                    ],
                     "post_delay": 2000,
                     "next": [
                         "BidKingNavClickAuction",
@@ -71,17 +92,15 @@
                     }
                 },
                 "BidKingNavClickHobbiesFixed": {
-                    "desc": "固定点进入都市闲趣（OCR 失败兜底，中心一半安全区）",
+                    "desc": "固定点进入都市闲趣（OCR 失败兜底）",
                     "recognition": "And",
                     "all_of": [
                         "InCityTycoonMenu"
                     ],
                     "action": "Click",
                     "target": [
-                        650,
-                        270,
-                        60,
-                        40
+                        680,
+                        290
                     ],
                     "post_delay": 1000,
                     "next": [

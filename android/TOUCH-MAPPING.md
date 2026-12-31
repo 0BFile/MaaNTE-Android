@@ -89,7 +89,7 @@ Android 系统返回键不可用（只会弹退出游戏），完全不注入 Ba
 | 场景 | 触摸替代 |
 |---|---|
 | 全屏菜单右上 X | `CloseButton` 模板 → 识别框中心右上偏移 `(+11,-13)`（约 `1208,33`） |
-| 手机菜单（右侧面板） | 无 X，点面板外 `(300,360)`（`phone_menu_exit`） |
+| 手机菜单（右侧面板） | 无 X，点面板外 `X<850、Y 任意` 随机（MaaFW Click `[0,0,850,720]` / `phone_menu_exit`） |
 | 都市闲趣菜单 X | 固定点 `(1083,106)`，关闭菜单回都市大亨 |
 | 即刻落槌大厅 X | 固定点 `(1186,47)`，关闭大厅回都市闲趣 |
 | 剧情跳过 | 点右上「跳过剧情」`(1216,44)` → 二次确认「确认」`(818,446)`；不再用 Space |
@@ -188,7 +188,7 @@ Android 进入准备由 `rhythm_prepare_android`（`agent/custom/action/rhythm/f
 | 手机菜单 → 时间系统 | 右上角手机图标 `(1219,44)`；「时间系统」应用图标 `(1164,409)`（OCR 读不到时用模板 `Common/Button/TimeSystemApp.png`） | 模板搜索 ROI `(1040,340,240,200)`，阈值 0.78 | ✅ |
 | 时间系统表盘 | 24h 圆盘：顶部 12:00、右 18:00、底 0:00、左 6:00；圆心 `(639,340)`，滑块轨道半径约 `161.5px`；**只响应顺时针圆环拖动**（角度增大、逆时针拖不动，直线/偏离轨道也拖不动），实现为分段约 7° 的短 `post_swipe` 链顺时针拨到目标角度 | 当前时间 OCR ROI `[560,310,160,60]`；确认 OCR ROI `[960,635,300,80]`（兜底点 `(1128,675)`） | ✅ |
 | 确认后的昼夜快进动画 | 点击确认后标题栏/底栏隐藏、时间滚动约 6–8 秒；等待标题「时间系统」重新出现后再读时间 | 标题 OCR ROI `[45,20,240,60]` | ✅ |
-| 关闭时间系统 | 时间系统 X `(1196,47)` → 手机菜单外空白 `(300,360)`；循环确认两者都不再可见 | — | ✅ |
+| 关闭时间系统 | 时间系统 X `(1196,47)` → 手机菜单外左侧 `X<850、Y 任意` 随机（`[0,0,850,720]`）；循环确认两者都不再可见 | — | ✅ |
 | 鼓台交互提示 | OCR「超强音 / 超強音」后点文字框；到达鼓台后当前视角没看到时先沿面向小步补进（W 0.18s × 最多 3 次），仍没有才小步水平转镜头（120px≈31.6°，最多 12 步） | ROI `[730,345,330,95]`，阈值 0.45 | ✅ |
 | 地图传送 | `MapTeleport` Android 流程选「绘空」→「推荐地点」第 2 个电话亭图标；主选项 OCR 失败时按固定行坐标 `(990,287)` 兜底 | 区域/选项/子列表 ROI 见 `teleport_to_point.py` | ✅ |
 | 传送落地校验 | 传送后先轮询小地图定位，连续 2 次匹配到路线起点 `(3781,5589)` 附近（≤35px）才开始寻路，避免淡入残帧把初始定位匹配到远处相似街区 | `MapLocator` Android 邻域半径 96、局部阈值 0.70 | ✅ |
@@ -324,6 +324,6 @@ python android/scripts/audit_touch_inputs.py --strict   # 有未映射键时返�
 - `Delete`、`Ctrl/Alt`、`4` 在 Android 端显式消费，不注入键盘事件；桌面 `BagelSpam` 依赖 Delete 仍关闭，Android 用 `BagelSpamAndroid`（每次打开发布页为空，无需 Delete）。
 - `Swipe` / `LongPress` 直接走 Maa 触摸，不需要转换。
 - `Scroll` 统一由 `android_scroll` 转成竖直 swipe（扫描全部 pipeline，新增文件也会覆盖）。
-- `SceneClickBlankToExit` 已从 Esc 改为 `scene_click_blank_to_exit`：Android 点空白 `(300,360)`，桌面仍按 Esc。
+- `SceneClickBlankToExit` 已从 Esc 改为 `scene_click_blank_to_exit`：Android 在弹窗下方空白安全区 `[560,560,160,60]` 内随机点击，桌面仍按 Esc。
 - 共享场景状态新增 OCR 兜底：`InBattlePassMenu`（环期赏令/历练奖赏）、`InScarboroughFairMenu`（斯卡布罗集市）；桌面模板仍然保留。
 - 仍缺少触摸路径的只有已关闭任务：`Tetris`、`Volleyball*`、`PinkPawHeist`、`AutoFScroll`、`FountainCheckin`、`SoundDodge`、`OnlineMapNavigation`。重新开放前必须先补触摸/OCR 层。

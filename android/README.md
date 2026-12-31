@@ -76,7 +76,7 @@ Android 客户端不响应注入的键盘事件，因此宿主里的 `KeyCodeMap
 
 注意：`MaaRunner` 按 `resourcePaths` 缓存 `MaaResource`。如果改的是基础 pipeline 且「重新加载项目」后仍未生效，再强制停止 App 或重装 APK。新增 agent Python 代码/原生库时也需要重装或重启 agent。
 
-手机菜单（右侧面板）没有关闭按钮，`SceneMenu` 改用 `phone_menu_exit` 自定义动作，点击面板外 `(300,360)` 关闭；桌面端该动作仍然发送 Esc。启动/登录/资源校验阶段不再触发 Esc，而是由 OCR 节点等待，避免在加载和登录页反复点右上角。
+手机菜单（右侧面板）没有关闭按钮，`SceneMenu` 改用 `phone_menu_exit` 自定义动作，在面板外左侧 `X<850、Y 任意` 区域随机点击关闭（MaaFW Click target `[0,0,850,720]`，失败时全区域随机兜底）；桌面端该动作仍然发送 Esc。启动/登录/资源校验阶段不再触发 Esc，而是由 OCR 节点等待，避免在加载和登录页反复点右上角。
 
 全屏菜单的右上角关闭按钮使用 `close_button_click`：识别 Windows 端的 `CloseButton` 模板后，Android 点击识别框中心右上偏移约 `(+11,-13)` 的 `(1208,33)`，桌面端点识别框中心。活动界面的 X 就按这个点标注。
 

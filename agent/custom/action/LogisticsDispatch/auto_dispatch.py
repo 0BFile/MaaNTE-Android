@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import hashlib
+import random
 import time
 
 import cv2
@@ -25,12 +26,14 @@ from maa.context import Context
 from utils.logger import logger
 from utils.maafocus import PrintT
 
-from ..Common.utils import click_rect, click_rect_random, get_image
+from ..Common.utils import click_rect_random, get_image
 
 # 1280x720 同城派送地图布局
 LIST_GRAY_X0, LIST_GRAY_X1 = 58, 332
 LIST_GRAY_Y0, LIST_GRAY_Y1 = 114, 538
-ROW_CENTER_X = 170
+# 今日派送列表可滑动区域（约 7 个项目，每项高约 100px）：随机起点/落点，纵向位移 >=100px
+LIST_SWIPE_RECT = (55, 120, 320, 525)  # X0, Y0, X1, Y1
+LIST_SWIPE_MIN_DY = 100
 STAR_OFFSET_Y = 55  # 行顶 -> 星星中心 y
 SIG_X0, SIG_X1 = 70, 305
 SIG_DY0, SIG_DY1 = 5, 45  # 行顶 -> 识别签名裁剪
@@ -49,10 +52,6 @@ PERSONAL_ONLY_NODE = "LogisticsDispatchPersonalOnlyToast"
 DRIVER_PICKER_NODE = "LogisticsDispatchDriverPickerOpen"
 DISPATCHED_NODE = "LogisticsDispatchOrderDispatched"
 REFRESH_AVAILABLE_NODE = "LogisticsDispatchRefreshAvailable"
-
-
-def _tap(controller, x: int, y: int) -> None:
-    click_rect(controller, [x - 1, y - 1, 2, 2], 0.005)
 
 
 def _click_rect_action(context: Context, rect: list[int]) -> bool:
@@ -79,6 +78,22 @@ def _click_rect_action(context: Context, rect: list[int]) -> bool:
 def _swipe(controller, x1: int, y1: int, x2: int, y2: int, duration: int = 600) -> None:
     controller.post_swipe(x1, y1, x2, y2, duration).wait()
     time.sleep(0.55)
+
+
+def _random_list_swipe(controller, finger_down: bool, duration: int = 600) -> None:
+    """今日派送列表随机滑动：起落点在 [55,120]~(320,525) 内，|ΔY| >= 100px。"""
+    x0, y0, x1, y1 = LIST_SWIPE_RECT
+    if finger_down:
+        # 手指向下拖（列表回顶）：起点在上、落点在下
+        start_y = random.randint(y0, y1 - LIST_SWIPE_MIN_DY)
+        end_y = random.randint(start_y + LIST_SWIPE_MIN_DY, y1)
+    else:
+        # 手指向上拖（列表下滚）：起点在下、落点在上
+        start_y = random.randint(y0 + LIST_SWIPE_MIN_DY, y1)
+        end_y = random.randint(y0, start_y - LIST_SWIPE_MIN_DY)
+    start_x = random.randint(x0, x1)
+    end_x = random.randint(x0, x1)
+    _swipe(controller, start_x, start_y, end_x, end_y, duration)
 
 
 def _list_gray(img) -> np.ndarray:
@@ -159,7 +174,7 @@ def _find_rows(img) -> list[dict]:
 def _scroll_to_top(controller, img):
     for _ in range(8):
         before = _list_gray(img)
-        _swipe(controller, 170, 170, 170, 440, 500)
+        _random_list_swipe(controller, finger_down=True, duration=500)
         img = get_image(controller)
         if not _changed(before, _list_gray(img)):
             break
@@ -186,7 +201,7 @@ def _scroll_find_order(controller, sig):
         if found is not None:
             return img, found
         before = _list_gray(img)
-        _swipe(controller, 170, 490, 170, 300, 700)
+        _random_list_swipe(controller, finger_down=False, duration=700)
         img2 = get_image(controller)
         if not _changed(before, _list_gray(img2)):
             found = _locate_signature(img2, sig)
@@ -281,7 +296,7 @@ def _scan_best_order(controller, context, round_no: int, skip_keys=None):
                     "sig": sig,
                 }
         before = _list_gray(img)
-        _swipe(controller, 170, 490, 170, 300, 700)
+        _random_list_swipe(controller, finger_down=False, duration=700)
         img2 = get_image(controller)
         if not _changed(before, _list_gray(img2)):
             break
@@ -331,7 +346,7 @@ class LogisticsAutoDispatch(CustomAction):
             _score, _mx, row_top = found
 
             # 选中订单
-            _tap(controller, ROW_CENTER_X, row_top + 38)
+            click_rect_random(controller, [145, row_top + 29, 90, 17])
             time.sleep(0.8)
             img = get_image(controller)
             if not _row_selected(img, row_top):

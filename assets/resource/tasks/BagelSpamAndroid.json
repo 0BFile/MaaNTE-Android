@@ -23,6 +23,7 @@
                     "action": "DoNothing",
                     "next": [
                         "BagelSpamAndroidOpenCamera",
+                        "BagelSpamAndroidOpenCameraFallback",
                         "[JumpBack]SceneAnyEnterEscMenu"
                     ],
                     "focus": {
@@ -30,16 +31,19 @@
                     }
                 },
                 "BagelSpamAndroidOpenCamera": {
-                    "desc": "手机菜单（Esc 面板）：点击左下角相机图标",
-                    "recognition": "And",
-                    "all_of": [
-                        "InEscMenu"
-                    ],
+                    "desc": "手机菜单（Esc 面板）：点击左下角相机图标（模板识别框）",
+                    "recognition": {
+                        "type": "And",
+                        "param": {
+                            "all_of": [
+                                "InEscMenu",
+                                "BagelSpamAndroidCameraButton"
+                            ],
+                            "box_index": 1
+                        }
+                    },
                     "action": "Click",
-                    "target": [
-                        911,
-                        636
-                    ],
+                    "target": true,
                     "post_delay": 1800,
                     "next": [
                         "BagelSpamAndroidTakeShot"
@@ -117,55 +121,69 @@
                     "timeout": 3000,
                     "rate_limit": 0,
                     "next": [
-                        "BagelSpamAndroidClosePreview"
+                        "BagelSpamAndroidClosePreview",
+                        "BagelSpamAndroidClosePreviewFallback"
                     ],
                     "focus": {
                         "Node.Action.Succeeded": "确认保存成功"
                     }
                 },
                 "BagelSpamAndroidClosePreview": {
-                    "desc": "关闭拍照预览页（右上角 X）",
-                    "recognition": "DirectHit",
+                    "desc": "关闭拍照预览页（OCR 右上角 ×）",
+                    "recognition": {
+                        "type": "And",
+                        "param": {
+                            "all_of": [
+                                "BagelSpamAndroidCloseX"
+                            ]
+                        }
+                    },
                     "action": "Click",
-                    "target": [
-                        1197,
-                        55
-                    ],
+                    "target": true,
                     "post_delay": 1500,
                     "next": [
-                        "BagelSpamAndroidCloseCamera"
+                        "BagelSpamAndroidCloseCamera",
+                        "BagelSpamAndroidCloseCameraFallback"
                     ],
                     "focus": {
                         "Node.Action.Succeeded": "关闭拍照预览"
                     }
                 },
                 "BagelSpamAndroidCloseCamera": {
-                    "desc": "关闭相机界面回手机菜单（右上角 X）",
-                    "recognition": "DirectHit",
+                    "desc": "关闭相机界面回手机菜单（OCR 右上角 ×）",
+                    "recognition": {
+                        "type": "And",
+                        "param": {
+                            "all_of": [
+                                "BagelSpamAndroidCloseX"
+                            ]
+                        }
+                    },
                     "action": "Click",
-                    "target": [
-                        1188,
-                        41
-                    ],
+                    "target": true,
                     "post_delay": 1500,
                     "next": [
-                        "BagelSpamAndroidOpenBagel"
+                        "BagelSpamAndroidOpenBagel",
+                        "BagelSpamAndroidOpenBagelFallback"
                     ],
                     "focus": {
                         "Node.Action.Succeeded": "关闭相机"
                     }
                 },
                 "BagelSpamAndroidOpenBagel": {
-                    "desc": "手机菜单：点击贝果图标",
-                    "recognition": "And",
-                    "all_of": [
-                        "InEscMenu"
-                    ],
+                    "desc": "手机菜单：点击贝果图标（模板识别框）",
+                    "recognition": {
+                        "type": "And",
+                        "param": {
+                            "all_of": [
+                                "InEscMenu",
+                                "BagelSpamAndroidBagelButton"
+                            ],
+                            "box_index": 1
+                        }
+                    },
                     "action": "Click",
-                    "target": [
-                        1083,
-                        410
-                    ],
+                    "target": true,
                     "post_wait_freezes": 500,
                     "post_delay": 2500,
                     "next": [
@@ -176,7 +194,7 @@
                     }
                 },
                 "BagelSpamAndroidClickRelease": {
-                    "desc": "贝果主页：点击左下角发布按钮",
+                    "desc": "贝果主页：点击左下角发布按钮（模板识别框）",
                     "recognition": {
                         "type": "TemplateMatch",
                         "param": {
@@ -192,15 +210,13 @@
                         }
                     },
                     "action": "Click",
-                    "target": [
-                        94,
-                        662
-                    ],
+                    "target": true,
                     "post_wait_freezes": 500,
                     "post_delay": 1000,
                     "next": [
                         "BagelSpamAndroidCheckDailyPublishCount",
                         "BagelSpamAndroidClickPublishContent",
+                        "BagelSpamAndroidClickPublishContentFallback",
                         "BagelSpamAndroidExitTask"
                     ],
                     "focus": {
@@ -234,13 +250,28 @@
                     }
                 },
                 "BagelSpamAndroidClickPublishContent": {
-                    "desc": "点击选择发布内容（图片）",
-                    "recognition": "DirectHit",
+                    "desc": "点击选择发布内容（OCR 请选择发布内容）",
+                    "recognition": {
+                        "type": "OCR",
+                        "param": {
+                            "roi": [
+                                300,
+                                300,
+                                330,
+                                100
+                            ],
+                            "expected": [
+                                "请选择发布内容",
+                                "請選擇發布內容",
+                                "(?i)Please\\s*select\\s*(the\\s*)?(content|post)",
+                                "投稿内容を選択",
+                                "게시 내용 선택"
+                            ],
+                            "threshold": 0.3
+                        }
+                    },
                     "action": "Click",
-                    "target": [
-                        270,
-                        380
-                    ],
+                    "target": true,
                     "pre_delay": 1000,
                     "post_wait_freezes": 500,
                     "post_delay": 1500,
@@ -302,7 +333,8 @@
                     "pre_delay": 0,
                     "post_delay": 0,
                     "next": [
-                        "BagelSpamAndroidFocusTitle"
+                        "BagelSpamAndroidFocusTitle",
+                        "BagelSpamAndroidFocusTitleFallback"
                     ]
                 },
                 "BagelSpamAndroidLLMGenerate": {
@@ -315,20 +347,36 @@
                     },
                     "action": "DoNothing",
                     "next": [
-                        "BagelSpamAndroidFocusTitle"
+                        "BagelSpamAndroidFocusTitle",
+                        "BagelSpamAndroidFocusTitleFallback"
                     ],
                     "focus": {
                         "Node.Action.Succeeded": "AI 生成文本"
                     }
                 },
                 "BagelSpamAndroidFocusTitle": {
-                    "desc": "点击标题输入框获得焦点",
-                    "recognition": "DirectHit",
+                    "desc": "点击标题输入框（OCR 请输入标题占位符）",
+                    "recognition": {
+                        "type": "OCR",
+                        "param": {
+                            "roi": [
+                                900,
+                                135,
+                                350,
+                                58
+                            ],
+                            "expected": [
+                                "请输入标题",
+                                "請輸入標題",
+                                "(?i)Enter\\s*title",
+                                "タイトルを入力",
+                                "제목을 입력하세요"
+                            ],
+                            "threshold": 0.3
+                        }
+                    },
                     "action": "Click",
-                    "target": [
-                        1060,
-                        160
-                    ],
+                    "target": true,
                     "post_delay": 1200,
                     "next": [
                         "BagelSpamAndroidInputTitle"
@@ -353,20 +401,36 @@
                     },
                     "post_delay": 500,
                     "next": [
-                        "BagelSpamAndroidFocusBody"
+                        "BagelSpamAndroidFocusBody",
+                        "BagelSpamAndroidFocusBodyFallback"
                     ],
                     "focus": {
                         "Node.Action.Succeeded": "填写标题"
                     }
                 },
                 "BagelSpamAndroidFocusBody": {
-                    "desc": "点击正文输入框获得焦点",
-                    "recognition": "DirectHit",
+                    "desc": "点击正文输入框（OCR 请输入正文占位符）",
+                    "recognition": {
+                        "type": "OCR",
+                        "param": {
+                            "roi": [
+                                910,
+                                270,
+                                340,
+                                60
+                            ],
+                            "expected": [
+                                "请输入正文",
+                                "請輸入正文",
+                                "(?i)Enter\\s*(body|content|text)",
+                                "本文を入力",
+                                "내용을 입력하세요"
+                            ],
+                            "threshold": 0.3
+                        }
+                    },
                     "action": "Click",
-                    "target": [
-                        1060,
-                        400
-                    ],
+                    "target": true,
                     "post_delay": 1200,
                     "next": [
                         "BagelSpamAndroidInputContent"
@@ -391,20 +455,36 @@
                     },
                     "post_delay": 500,
                     "next": [
-                        "BagelSpamAndroidSubmitPost"
+                        "BagelSpamAndroidSubmitPost",
+                        "BagelSpamAndroidSubmitPostFallback"
                     ],
                     "focus": {
                         "Node.Action.Succeeded": "填写正文"
                     }
                 },
                 "BagelSpamAndroidSubmitPost": {
-                    "desc": "点击右下角发布按钮",
-                    "recognition": "DirectHit",
+                    "desc": "点击右下角发布按钮（OCR 发布）",
+                    "recognition": {
+                        "type": "OCR",
+                        "param": {
+                            "roi": [
+                                1080,
+                                620,
+                                185,
+                                50
+                            ],
+                            "expected": [
+                                "发布",
+                                "發佈",
+                                "(?i)Publish",
+                                "投稿",
+                                "게시"
+                            ],
+                            "threshold": 0.3
+                        }
+                    },
                     "action": "Click",
-                    "target": [
-                        1168,
-                        643
-                    ],
+                    "target": true,
                     "pre_delay": 500,
                     "post_wait_freezes": 500,
                     "post_delay": 1000,
@@ -433,6 +513,256 @@
                     ],
                     "focus": {
                         "Node.Action.Succeeded": "贝果灌水：完成"
+                    }
+                },
+                "BagelSpamAndroidCameraButton": {
+                    "desc": "Android: 手机菜单底部相机图标（模板取自安卓 1280x720 截图）",
+                    "recognition": {
+                        "type": "TemplateMatch",
+                        "param": {
+                            "roi": [
+                                860,
+                                590,
+                                100,
+                                90
+                            ],
+                            "template": "BagelSpam/camera_android.png",
+                            "threshold": 0.8,
+                            "order_by": "Score"
+                        }
+                    }
+                },
+                "BagelSpamAndroidBagelButton": {
+                    "desc": "Android: 手机菜单贝果图标（模板）",
+                    "recognition": {
+                        "type": "TemplateMatch",
+                        "param": {
+                            "roi": [
+                                1054,
+                                349,
+                                120,
+                                120
+                            ],
+                            "template": "BagelSpam/bagel_greenmask.png",
+                            "green_mask": true,
+                            "threshold": 0.7,
+                            "order_by": "Score"
+                        }
+                    }
+                },
+                "BagelSpamAndroidCloseX": {
+                    "desc": "Android: 右上角关闭按钮 ×（OCR，覆盖相机/拍照预览/发布/选图页）",
+                    "recognition": {
+                        "type": "OCR",
+                        "param": {
+                            "roi": [
+                                1150,
+                                0,
+                                130,
+                                100
+                            ],
+                            "expected": [
+                                "×",
+                                "✕",
+                                "✖",
+                                "╳",
+                                "^\\s*[xX]\\s*$",
+                                "关闭",
+                                "關閉"
+                            ],
+                            "threshold": 0.3
+                        }
+                    }
+                },
+                "BagelSpamAndroidOpenCameraFallback": {
+                    "desc": "手机菜单相机按钮兜底（模板未命中时固定点）",
+                    "recognition": {
+                        "type": "And",
+                        "param": {
+                            "all_of": [
+                                "InEscMenu"
+                            ]
+                        }
+                    },
+                    "action": "Click",
+                    "target": [
+                        911,
+                        636
+                    ],
+                    "post_delay": 1800,
+                    "next": [
+                        "BagelSpamAndroidTakeShot"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "打开相机（兜底）"
+                    }
+                },
+                "BagelSpamAndroidClosePreviewFallback": {
+                    "desc": "关闭拍照预览兜底（固定点 1197,55）",
+                    "recognition": "DirectHit",
+                    "action": "Click",
+                    "target": [
+                        1197,
+                        55
+                    ],
+                    "post_delay": 1500,
+                    "next": [
+                        "BagelSpamAndroidCloseCamera",
+                        "BagelSpamAndroidCloseCameraFallback"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "关闭拍照预览（兜底）"
+                    }
+                },
+                "BagelSpamAndroidCloseCameraFallback": {
+                    "desc": "关闭相机兜底（固定点 1188,41）",
+                    "recognition": "DirectHit",
+                    "action": "Click",
+                    "target": [
+                        1188,
+                        41
+                    ],
+                    "post_delay": 1500,
+                    "next": [
+                        "BagelSpamAndroidOpenBagel",
+                        "BagelSpamAndroidOpenBagelFallback"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "关闭相机（兜底）"
+                    }
+                },
+                "BagelSpamAndroidOpenBagelFallback": {
+                    "desc": "手机菜单贝果图标兜底（固定点 1083,410）",
+                    "recognition": {
+                        "type": "And",
+                        "param": {
+                            "all_of": [
+                                "InEscMenu"
+                            ]
+                        }
+                    },
+                    "action": "Click",
+                    "target": [
+                        1083,
+                        410
+                    ],
+                    "post_wait_freezes": 500,
+                    "post_delay": 2500,
+                    "next": [
+                        "BagelSpamAndroidClickRelease"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "打开贝果（兜底）"
+                    }
+                },
+                "BagelSpamAndroidClickPublishContentFallback": {
+                    "desc": "选择发布内容兜底（固定点 270,380）",
+                    "recognition": "DirectHit",
+                    "action": "Click",
+                    "target": [
+                        270,
+                        380
+                    ],
+                    "pre_delay": 1000,
+                    "post_wait_freezes": 500,
+                    "post_delay": 1500,
+                    "next": [
+                        "BagelSpamAndroidConfirmPublish"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "选择发布图片（兜底）"
+                    }
+                },
+                "BagelSpamAndroidFocusTitleFallback": {
+                    "desc": "标题输入框兜底：OCR 标题标签 + target_offset 点到输入框",
+                    "recognition": {
+                        "type": "OCR",
+                        "param": {
+                            "roi": [
+                                905,
+                                98,
+                                95,
+                                45
+                            ],
+                            "expected": [
+                                "标题",
+                                "標題",
+                                "(?i)Title",
+                                "タイトル",
+                                "제목"
+                            ],
+                            "threshold": 0.3
+                        }
+                    },
+                    "action": "Click",
+                    "target": true,
+                    "target_offset": [
+                        110,
+                        45,
+                        0,
+                        0
+                    ],
+                    "post_delay": 1200,
+                    "next": [
+                        "BagelSpamAndroidInputTitle"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "聚焦标题输入框（标签偏移）"
+                    }
+                },
+                "BagelSpamAndroidFocusBodyFallback": {
+                    "desc": "正文输入框兜底：OCR 正文标签 + target_offset 点到输入框",
+                    "recognition": {
+                        "type": "OCR",
+                        "param": {
+                            "roi": [
+                                905,
+                                235,
+                                95,
+                                45
+                            ],
+                            "expected": [
+                                "正文",
+                                "本文",
+                                "(?i)Body",
+                                "(?i)Content",
+                                "내용"
+                            ],
+                            "threshold": 0.3
+                        }
+                    },
+                    "action": "Click",
+                    "target": true,
+                    "target_offset": [
+                        110,
+                        135,
+                        0,
+                        0
+                    ],
+                    "post_delay": 1200,
+                    "next": [
+                        "BagelSpamAndroidInputContent"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "聚焦正文输入框（标签偏移）"
+                    }
+                },
+                "BagelSpamAndroidSubmitPostFallback": {
+                    "desc": "发布按钮兜底（固定点 1173,644）",
+                    "recognition": "DirectHit",
+                    "action": "Click",
+                    "target": [
+                        1173,
+                        644
+                    ],
+                    "pre_delay": 500,
+                    "post_wait_freezes": 500,
+                    "post_delay": 1000,
+                    "next": [
+                        "BagelSpamAndroidRepeatPublishDelay"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "发布帖子（兜底）"
                     }
                 }
             }
@@ -520,6 +850,7 @@
                         "BagelSpamAndroidEntrance": {
                             "next": [
                                 "BagelSpamAndroidOpenBagel",
+                                "BagelSpamAndroidOpenBagelFallback",
                                 "[JumpBack]SceneAnyEnterEscMenu"
                             ]
                         }

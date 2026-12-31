@@ -469,10 +469,10 @@
             "type": "TemplateMatch",
             "param": {
                 "roi": [
-                    0,
-                    0,
-                    80,
-                    80
+                    20,
+                    10,
+                    90,
+                    60
                 ],
                 "template": [
                     "Fish/FishFishingTackleShop.png"
@@ -523,7 +523,7 @@
         ]
     },
     "FishNewStoreChooseGeneralBait": {
-        "desc": "扫描候选并通过详情名称确认万能鱼饵",
+        "desc": "OCR 万能鱼饵+价格5后点击，详情名称与贝壳消耗确认",
         "recognition": "And",
         "all_of": [
             "FishNewOnStore"
@@ -597,7 +597,7 @@
         "roi": [
             26,
             81,
-            418,
+            440,
             585
         ],
         "template": [
@@ -714,10 +714,10 @@
             "type": "TemplateMatch",
             "param": {
                 "roi": [
-                    1200,
-                    617,
-                    36,
-                    36
+                    1170,
+                    610,
+                    56,
+                    42
                 ],
                 "template": [
                     "Fish/FishStoreMax.png",
@@ -740,10 +740,10 @@
             {
                 "recognition": "TemplateMatch",
                 "roi": [
-                    1135,
-                    616,
-                    38,
-                    38
+                    1095,
+                    610,
+                    60,
+                    42
                 ],
                 "template": [
                     "Fish/FishStoreSlider.png"
@@ -752,9 +752,9 @@
             {
                 "recognition": "OCR",
                 "roi": [
-                    1029,
-                    115,
-                    164,
+                    1005,
+                    110,
+                    210,
                     60
                 ],
                 "expected": [
@@ -763,6 +763,18 @@
                     "(?i)Universal\\s*Bait",
                     "万能釣り餌",
                     "만능 미끼"
+                ]
+            },
+            {
+                "recognition": "OCR",
+                "roi": [
+                    945,
+                    575,
+                    85,
+                    34
+                ],
+                "expected": [
+                    "99"
                 ]
             }
         ],

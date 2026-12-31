@@ -1,23 +1,27 @@
 {
     "claim_rewards": {
         "ClaimRewardsActivitySwitchToPage2": {
-            "desc": "Android: 探索指南左侧第二项=活跃度奖励，固定点切换；随后循环领取任务奖励与活跃度礼盒",
-            "recognition": "OCR",
-            "roi": [
-                0,
-                0,
-                300,
-                80
-            ],
-            "expected": [
-                "探索指南"
-            ],
-            "threshold": 0.6,
+            "desc": "Android: 探索指南左侧第 2 项=活跃度奖励（模板识别未选中图标；兼容无红点/带红点两种未选中态），点击后进入领取循环",
+            "recognition": {
+                "type": "TemplateMatch",
+                "param": {
+                    "roi": [
+                        40,
+                        94,
+                        90,
+                        532
+                    ],
+                    "template": [
+                        "ClaimRewards/ExplorationGuidePage2Tab.png",
+                        "Common/Scene/ExplorationGuide/Page2WithRedDot.png",
+                        "Common/Scene/ExplorationGuide/Page2.png"
+                    ],
+                    "threshold": 0.7,
+                    "order_by": "Score"
+                }
+            },
             "action": "Click",
-            "target": [
-                96,
-                222
-            ],
+            "target": true,
             "post_delay": 1000,
             "next": [
                 "[JumpBack]ClaimRewardsActivityClaimTasks",
@@ -65,24 +69,25 @@
             "post_delay": 1000
         },
         "ClaimRewardsBattlePassBackToPage1": {
-            "desc": "Android: 环期任务页 OCR 标题，点左侧第一项回历练奖赏",
-            "recognition": "OCR",
-            "roi": [
-                0,
-                0,
-                300,
-                80
-            ],
-            "expected": [
-                "环期任务",
-                "環期任務"
-            ],
-            "threshold": 0.6,
+            "desc": "Android: 环期赏令/环期任务页左侧第 1 项=历练奖赏（模板识别图标框）",
+            "recognition": {
+                "type": "TemplateMatch",
+                "param": {
+                    "roi": [
+                        40,
+                        130,
+                        90,
+                        243
+                    ],
+                    "template": [
+                        "ClaimRewards/BattlePassPage1Tab.png"
+                    ],
+                    "threshold": 0.7,
+                    "order_by": "Score"
+                }
+            },
             "action": "Click",
-            "target": [
-                97,
-                167
-            ],
+            "target": true,
             "post_delay": 1000,
             "next": [
                 "[JumpBack]ClaimRewardsBattlePassRewards",
@@ -124,27 +129,96 @@
             "post_delay": 800
         },
         "ClaimRewardsActivityRewardPopupClose": {
-            "desc": "Android: 活跃度礼盒获得物品弹窗，点空白区域关闭",
-            "recognition": "OCR",
-            "roi": [
-                240,
-                280,
-                800,
-                380
-            ],
-            "expected": [
-                "获得物品",
-                "点击空白区域关闭",
-                "點擊空白區域關閉",
-                "点击空白处关闭"
-            ],
-            "threshold": 0.5,
+            "desc": "Android: 活跃度礼盒获得物品弹窗：OCR 识别底部「点击空白区域关闭」提示文字，MaaFW Click 自带随机点击该 OCR 框",
+            "recognition": {
+                "type": "OCR",
+                "param": {
+                    "roi": [
+                        440,
+                        625,
+                        400,
+                        55
+                    ],
+                    "expected": [
+                        "点击空白区域关闭",
+                        "點擊空白區域關閉",
+                        "点击空白处关闭",
+                        "点击空白处關閉",
+                        "點擊空白处關閉",
+                        "點擊空白處關閉",
+                        "(?i)Press\\s*empty\\s*area\\s*to\\s*close",
+                        "空白を押して閉じる",
+                        "빈 곳을 터치해 닫기"
+                    ],
+                    "threshold": 0.5,
+                    "only_rec": true
+                }
+            },
             "action": "Click",
-            "target": [
-                640,
-                620
-            ],
+            "target": true,
             "post_delay": 700
+        },
+        "ClaimRewardsActivity": {
+            "next": [
+                "ClaimRewardsActivitySwitchToPage2",
+                "ClaimRewardsActivityAlreadyOnPage2",
+                "[JumpBack]SceneAnyEnterExplorationGuideMenu"
+            ]
+        },
+        "ClaimRewardsActivityAlreadyOnPage2": {
+            "desc": "Android: 已在探索指南活跃度奖励页（白色选中页签模板 或 OCR 活跃度），直接进入领取循环",
+            "recognition": {
+                "type": "Or",
+                "param": {
+                    "any_of": [
+                        {
+                            "recognition": {
+                                "type": "TemplateMatch",
+                                "param": {
+                                    "roi": [
+                                        40,
+                                        94,
+                                        90,
+                                        532
+                                    ],
+                                    "template": [
+                                        "Common/Scene/ExplorationGuide/Page2White.png",
+                                        "Common/Scene/ExplorationGuide/Page2WhiteWithRedDot.png"
+                                    ],
+                                    "threshold": 0.8
+                                }
+                            }
+                        },
+                        {
+                            "recognition": {
+                                "type": "OCR",
+                                "param": {
+                                    "roi": [
+                                        180,
+                                        130,
+                                        220,
+                                        90
+                                    ],
+                                    "expected": [
+                                        "活跃度",
+                                        "活躍度"
+                                    ],
+                                    "threshold": 0.5
+                                }
+                            }
+                        }
+                    ]
+                }
+            },
+            "action": "DoNothing",
+            "post_delay": 500,
+            "next": [
+                "[JumpBack]ClaimRewardsActivityClaimTasks",
+                "[JumpBack]ClaimRewardsActivityGiftBox",
+                "[JumpBack]ClaimRewardsActivityRewardPopupClose",
+                "[JumpBack]ClaimRewardsConfirmPopup",
+                "ClaimRewardsBattlePass"
+            ]
         }
     },
     "furniture": {
@@ -157,17 +231,15 @@
             ]
         },
         "FurnitureClickHousePropertyFixed": {
-            "desc": "点击房产（Android 固定坐标兜底）",
+            "desc": "点击房产（Android 固定点 (375,260) 兜底，不随机）",
             "recognition": "And",
             "all_of": [
                 "InCityTycoonMenu"
             ],
             "action": "Click",
             "target": [
-                340,
-                225,
-                70,
-                70
+                375,
+                260
             ],
             "pre_wait_freezes": 200,
             "next": [
@@ -299,17 +371,15 @@
             ]
         },
         "WithdrawMoneyClickCafeFixed": {
-            "desc": "长按一咖舍（Android 固定坐标兜底；目标缩到中心一半安全区，避免平行四边形边缘点空）",
+            "desc": "长按一咖舍（Android 固定坐标兜底）",
             "recognition": "And",
             "all_of": [
                 "InCityTycoonMenu"
             ],
             "action": "LongPress",
             "target": [
-                382,
-                417,
-                45,
-                45
+                404,
+                439
             ],
             "duration": 100,
             "post_delay": 800,
@@ -319,7 +389,7 @@
             ]
         },
         "WithdrawMoneyClickCafe": {
-            "desc": "长按一咖舍（Android: OCR 确认 + 中心一半安全区长按）",
+            "desc": "长按一咖舍（Android: 放宽 ROI；「舍」为风格化招牌 OCR 兜底）",
             "recognition": {
                 "type": "OCR",
                 "param": {
@@ -339,12 +409,6 @@
                 }
             },
             "action": "LongPress",
-            "target": [
-                382,
-                417,
-                45,
-                45
-            ],
             "duration": 100,
             "post_delay": 800,
             "next": [
@@ -658,132 +722,132 @@
             }
         },
         "MakeCoffeeLiteDish1_SelectIngredient1": {
-            "desc": "Android: 牛角包 选料1 蓝框内缩矩形（PC 487,656）",
+            "desc": "Android: 牛角包 选料1 蓝框中心一半安全区（PC 487,656）",
             "action": {
                 "type": "Click",
                 "param": {
                     "target": [
-                        445,
-                        630,
-                        96,
-                        71
+                        469,
+                        647,
+                        48,
+                        36
                     ]
                 }
             }
         },
         "MakeCoffeeLiteDish1_SelectIngredient2": {
-            "desc": "Android: 牛角包 选料2 蓝框内缩矩形（PC 420,520）；后台低帧率下切片动画偏慢，拉长等待",
+            "desc": "Android: 牛角包 选料2 蓝框中心一半安全区（PC 420,520）；后台低帧率下切片动画偏慢，拉长等待",
             "action": {
                 "type": "Click",
                 "param": {
                     "target": [
-                        357,
-                        499,
-                        157,
-                        74
+                        396,
+                        517,
+                        78,
+                        37
                     ]
                 }
             },
             "pre_delay": 1600
         },
         "MakeCoffeeLiteDish1_Confirm": {
-            "desc": "Android: 牛角包 确认 蓝框内缩矩形（PC 260,425）",
+            "desc": "Android: 牛角包 确认 蓝框中心一半安全区（PC 260,425）",
             "action": {
                 "type": "Click",
                 "param": {
                     "target": [
-                        225,
-                        400,
-                        75,
-                        71
+                        243,
+                        417,
+                        38,
+                        36
                     ]
                 }
             },
             "pre_delay": 1100
         },
         "MakeCoffeeLiteDish2_SelectIngredient1": {
-            "desc": "Android: 小蛋糕 选料1 蓝框内缩矩形（PC 639,644）",
+            "desc": "Android: 小蛋糕 选料1 蓝框中心一半安全区（PC 639,644）",
             "action": {
                 "type": "Click",
                 "param": {
                     "target": [
-                        595,
-                        618,
-                        126,
-                        95
+                        626,
+                        641,
+                        63,
+                        48
                     ]
                 }
             }
         },
         "MakeCoffeeLiteDish2_SelectIngredient2": {
-            "desc": "Android: 小蛋糕 选料2 蓝框内缩矩形（PC 829,668）；拉长等蛋糕胚出炉",
+            "desc": "Android: 小蛋糕 选料2 蓝框中心一半安全区（PC 829,668）；拉长等蛋糕胚出炉",
             "action": {
                 "type": "Click",
                 "param": {
                     "target": [
-                        764,
-                        633,
-                        176,
-                        79
+                        808,
+                        652,
+                        88,
+                        40
                     ]
                 }
             },
             "pre_delay": 1400
         },
         "MakeCoffeeLiteDish2_Confirm": {
-            "desc": "Android: 小蛋糕 确认 蓝框内缩矩形（PC 677,410）",
+            "desc": "Android: 小蛋糕 确认 蓝框中心一半安全区（PC 677,410）",
             "action": {
                 "type": "Click",
                 "param": {
                     "target": [
-                        652,
-                        399,
-                        89,
-                        69
+                        674,
+                        416,
+                        44,
+                        34
                     ]
                 }
             },
             "pre_delay": 1000
         },
         "MakeCoffeeLiteDish3_SelectIngredient1": {
-            "desc": "Android: 面包 选料1 蓝框内缩矩形（PC 83,647）",
+            "desc": "Android: 面包 选料1 蓝框中心一半安全区（PC 83,647）",
             "action": {
                 "type": "Click",
                 "param": {
                     "target": [
-                        35,
-                        631,
-                        109,
-                        73
+                        62,
+                        649,
+                        54,
+                        36
                     ]
                 }
             }
         },
         "MakeCoffeeLiteDish3_SelectIngredient2": {
-            "desc": "Android: 面包 选料2 蓝框内缩矩形（PC 60,513）；拉长等面包切片",
+            "desc": "Android: 面包 选料2 蓝框中心一半安全区（PC 60,513）；拉长等面包切片",
             "action": {
                 "type": "Click",
                 "param": {
                     "target": [
-                        20,
-                        501,
-                        142,
-                        69
+                        55,
+                        518,
+                        71,
+                        34
                     ]
                 }
             },
             "pre_delay": 1400
         },
         "MakeCoffeeLiteDish3_Confirm": {
-            "desc": "Android: 面包 确认 蓝框内缩矩形（PC 139,425）",
+            "desc": "Android: 面包 确认 蓝框中心一半安全区（PC 139,425）",
             "action": {
                 "type": "Click",
                 "param": {
                     "target": [
-                        114,
-                        399,
-                        67,
-                        77
+                        130,
+                        418,
+                        34,
+                        38
                     ]
                 }
             },
@@ -802,6 +866,22 @@
                     ],
                     "template": "auto_make_coffee/star.png",
                     "threshold": 0.85
+                }
+            }
+        },
+        "MakeCoffeeAndroidExitButton": {
+            "desc": "Android: 营业界面左上角退出按钮模板识别（auto_make_coffee_lite 调用；命中后点识别框中心一半安全区随机×3，未命中回退 EXIT_ROI 固定中心不随机）",
+            "recognition": {
+                "type": "TemplateMatch",
+                "param": {
+                    "roi": [
+                        41,
+                        19,
+                        30,
+                        34
+                    ],
+                    "template": "auto_make_coffee/exit_button_android.png",
+                    "threshold": 0.8
                 }
             }
         },

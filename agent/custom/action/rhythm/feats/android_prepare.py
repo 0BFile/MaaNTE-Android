@@ -211,14 +211,21 @@ def _is_world_hud(context: Context) -> bool:
 
 
 def _ensure_world_view(context: Context) -> None:
-    """尽量从地图/其它全屏界面退回大世界（手机菜单/时间系统留给时间流程处理）。"""
+    """尽量从地图/其它全屏界面退回大世界（手机菜单/时间系统留给时间流程处理）。
+
+    通过公共 SceneAnyEnterWorld 退出（其 SceneExitDefault 已支持圆形关闭 X 模板），
+    不再固定点右上角 (1219,44)；地图索引/列表面板的关闭 X 在 (1197,87)，固定点会点空。
+    """
     if _is_world_hud(context):
         return
     for _ in range(2):
         if context.tasker.stopping:
             return
-        _tap(context, 1219, 44)
-        time.sleep(1.0)
+        try:
+            context.run_task("SceneAnyEnterWorld")
+        except Exception:
+            logger.exception("rhythm: SceneAnyEnterWorld failed")
+        time.sleep(0.8)
         if _is_world_hud(context):
             return
 

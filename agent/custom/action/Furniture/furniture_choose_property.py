@@ -1,4 +1,5 @@
 import json
+import random
 import sys
 import time
 
@@ -8,14 +9,21 @@ from maa.custom_action import CustomAction
 
 from utils.logger import logger
 
+from ..Common.utils import click_rect_random
+
 _TOP_RESET_COUNT = 1
 _MAX_SCROLL_COUNT = 3
 _SWIPE_DURATION_MS = 500
 _SWIPE_DELAY_SEC = 0.1
-_TOP_SWIPE_BEGIN = (40, 170)
-_TOP_SWIPE_END = (160, 470)
-_NEXT_SWIPE_BEGIN = (40, 470)
-_NEXT_SWIPE_END = (160, 170)
+# 起落横坐标在原来最左/最右 40..160 之间随机；抬手的纵向距离可随机更长
+_SWIPE_X_MIN = 40.0
+_SWIPE_X_MAX = 160.0
+_TOP_SWIPE_Y = 170.0
+_TOP_SWIPE_END_Y_MIN = 470.0
+_TOP_SWIPE_END_Y_MAX = 590.0
+_NEXT_SWIPE_Y = 470.0
+_NEXT_SWIPE_END_Y_MIN = 50.0
+_NEXT_SWIPE_END_Y_MAX = 170.0
 
 
 def _screencap(controller):
@@ -30,21 +38,39 @@ def _box_to_rect(box):
     return [box.x, box.y, box.w, box.h]
 
 
-def _click_rect(controller, rect):
-    cx = rect[0] + rect[2] // 2
-    cy = rect[1] + rect[3] // 2
-    controller.post_touch_move(cx, cy).wait()
-    controller.post_touch_down(cx, cy).wait()
-    time.sleep(0.05)
-    controller.post_touch_up().wait()
-    time.sleep(0.05)
-
-
 def _swipe(controller, begin, end):
     controller.post_swipe(
-        begin[0], begin[1], end[0], end[1], duration=_SWIPE_DURATION_MS
+        int(round(begin[0])),
+        int(round(begin[1])),
+        int(round(end[0])),
+        int(round(end[1])),
+        duration=_SWIPE_DURATION_MS,
     ).wait()
     time.sleep(_SWIPE_DELAY_SEC)
+
+
+def _swipe_top(controller) -> None:
+    begin = (
+        random.uniform(_SWIPE_X_MIN, _SWIPE_X_MAX),
+        _TOP_SWIPE_Y,
+    )
+    end = (
+        random.uniform(_SWIPE_X_MIN, _SWIPE_X_MAX),
+        random.uniform(_TOP_SWIPE_END_Y_MIN, _TOP_SWIPE_END_Y_MAX),
+    )
+    _swipe(controller, begin, end)
+
+
+def _swipe_next(controller) -> None:
+    begin = (
+        random.uniform(_SWIPE_X_MIN, _SWIPE_X_MAX),
+        _NEXT_SWIPE_Y,
+    )
+    end = (
+        random.uniform(_SWIPE_X_MIN, _SWIPE_X_MAX),
+        random.uniform(_NEXT_SWIPE_END_Y_MIN, _NEXT_SWIPE_END_Y_MAX),
+    )
+    _swipe(controller, begin, end)
 
 
 def _parse_target(custom_action_param) -> str | None:
@@ -83,18 +109,16 @@ class FurnitureChooseProperty(CustomAction):
             logger.warning("furniture_choose_property missing target: %s", argv)
             return CustomAction.RunResult(success=False)
 
-        controller = context.tasker.controller
-
         for _ in range(_TOP_RESET_COUNT):
             if context.tasker.stopping:
                 return CustomAction.RunResult(success=False)
-            _swipe(controller, _TOP_SWIPE_BEGIN, _TOP_SWIPE_END)
+            _swipe_top(context.tasker.controller)
 
         for scroll_index in range(_MAX_SCROLL_COUNT + 1):
             if context.tasker.stopping:
                 return CustomAction.RunResult(success=False)
 
-            image = _screencap(controller)
+            image = _screencap(context.tasker.controller)
             result = context.run_recognition(target, image)
             if result and result.hit and result.box is not None:
                 rect = _box_to_rect(result.box)
@@ -103,7 +127,8 @@ class FurnitureChooseProperty(CustomAction):
                     target,
                     rect,
                 )
-                _click_rect(controller, rect)
+                # 走统一触摸层：TAP_CONTACT + 点击限速 + 识别框中心安全区随机
+                click_rect_random(context.tasker.controller, rect, scale=0.5)
                 return CustomAction.RunResult(success=True)
 
             if scroll_index >= _MAX_SCROLL_COUNT:
@@ -114,7 +139,7 @@ class FurnitureChooseProperty(CustomAction):
                 target,
                 scroll_index + 1,
             )
-            _swipe(controller, _NEXT_SWIPE_BEGIN, _NEXT_SWIPE_END)
+            _swipe_next(context.tasker.controller)
 
         logger.warning("furniture_choose_property target not found: %s", target)
         if sys.platform == "android":
@@ -123,7 +148,7 @@ class FurnitureChooseProperty(CustomAction):
             # 避免把界面异常或滑动失败当成未解锁房产静默吞掉。
             try:
                 list_state = context.run_recognition(
-                    "FurnitureChooseApartments", _screencap(controller)
+                    "FurnitureChooseApartments", _screencap(context.tasker.controller)
                 )
             except Exception as exc:
                 logger.warning(

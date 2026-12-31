@@ -102,17 +102,13 @@
                     ],
                     "threshold": 0.6,
                     "action": "Click",
-                    "target": [
-                        945,
-                        480
-                    ],
                     "post_delay": 1000,
                     "next": [
                         "FishNaviSeaAnglerToFishMarket"
                     ]
                 },
                 "BidKingNavClickHobbies": {
-                    "desc": "OCR 都市闲趣确认，点击中心一半安全区 [650,270,60,40]",
+                    "desc": "OCR 都市闲趣确认，固定点卡片中心",
                     "recognition": "OCR",
                     "roi": [
                         600,
@@ -126,12 +122,6 @@
                     ],
                     "threshold": 0.7,
                     "action": "Click",
-                    "target": [
-                        650,
-                        270,
-                        60,
-                        40
-                    ],
                     "post_delay": 2000,
                     "next": [
                         "FishNaviHethereauHobbiesToSeaAngler",
@@ -143,10 +133,11 @@
                     "pre_wait_freezes": {
                         "time": 600,
                         "timeout": 6000
-                    }
+                    },
+                    "target": true
                 },
                 "BidKingNavClickHobbiesFixed": {
-                    "desc": "Android: OCR 都市闲趣后点中心一半安全区（等待地图动画静止）",
+                    "desc": "Android: OCR 都市闲趣后点固定卡片中心（等待地图动画静止）",
                     "recognition": "OCR",
                     "roi": [
                         600,
@@ -163,10 +154,8 @@
                     "threshold": 0.5,
                     "action": "Click",
                     "target": [
-                        650,
-                        270,
-                        60,
-                        40
+                        680,
+                        290
                     ],
                     "pre_wait_freezes": {
                         "time": 600,
@@ -229,7 +218,8 @@
                 "FishNaviFishMarketToRecommend": {
                     "next": [
                         "FishNaviActivateRecommendRoute"
-                    ]
+                    ],
+                    "action": "Click"
                 },
                 "FishNaviTrackAlready": {
                     "desc": "Android: 面板已是「取消追踪」，无需再点",
@@ -891,26 +881,18 @@
                     ]
                 },
                 "BidKingNavEnsureCityTycoon": {
-                    "desc": "Android: 大世界点击都市大亨图标安全区（替代 F5），固定等待开场动画结束",
+                    "desc": "Android: 大世界按 F5 打开都市大亨，固定等待开场动画结束",
                     "recognition": {
                         "type": "And",
                         "param": {
                             "all_of": [
-                                "InWorld"
-                            ]
+                                "InWorld",
+                                "CityTycoonHudButton"
+                            ],
+                            "box_index": 1
                         }
                     },
-                    "action": {
-                        "type": "Click",
-                        "param": {
-                            "target": [
-                                224,
-                                32,
-                                18,
-                                18
-                            ]
-                        }
-                    },
+                    "action": "Click",
                     "post_delay": 3500,
                     "next": [
                         "BidKingNavHobbiesWait"
@@ -1056,6 +1038,309 @@
                     "pre_delay": 0,
                     "post_delay": 0,
                     "rate_limit": 0
+                },
+                "FishNewCast": {
+                    "recognition": {
+                        "type": "And",
+                        "param": {
+                            "all_of": [
+                                "FishSceneOnFishGame",
+                                "FishSceneHookButton"
+                            ],
+                            "box_index": 1
+                        }
+                    },
+                    "action": "Click"
+                },
+                "FishNewFishHooked": {
+                    "action": "Click"
+                },
+                "FishNewClickBaitChoose": {
+                    "recognition": {
+                        "type": "And",
+                        "param": {
+                            "all_of": [
+                                "FishSceneOnFishGame",
+                                "FishSceneBaitButton"
+                            ],
+                            "box_index": 1
+                        }
+                    },
+                    "action": "Click"
+                },
+                "FishNewGameResult": {
+                    "action": "Click",
+                    "target": true
+                },
+                "FishControlLeft": {
+                    "desc": "Android: 二阶段左控条箭头按钮（绿色掩码模板识别）",
+                    "recognition": {
+                        "type": "TemplateMatch",
+                        "param": {
+                            "roi": [
+                                40,
+                                470,
+                                300,
+                                240
+                            ],
+                            "template": [
+                                "Fish/FishControlLeft.png"
+                            ],
+                            "threshold": 0.6,
+                            "green_mask": true
+                        }
+                    }
+                },
+                "FishControlRight": {
+                    "desc": "Android: 二阶段右控条箭头按钮（绿色掩码模板识别）",
+                    "recognition": {
+                        "type": "TemplateMatch",
+                        "param": {
+                            "roi": [
+                                950,
+                                470,
+                                300,
+                                240
+                            ],
+                            "template": [
+                                "Fish/FishControlRight.png"
+                            ],
+                            "threshold": 0.6,
+                            "green_mask": true
+                        }
+                    }
+                },
+                "FishSceneShopButton": {
+                    "desc": "Android: 钓鱼界面右下四按钮之一「渔具商店」（绿色掩码模板）",
+                    "recognition": {
+                        "type": "TemplateMatch",
+                        "param": {
+                            "roi": [
+                                860,
+                                600,
+                                120,
+                                100
+                            ],
+                            "template": [
+                                "Fish/FishShopButton.png"
+                            ],
+                            "threshold": 0.6,
+                            "green_mask": true
+                        }
+                    }
+                },
+                "FishSceneFishMarketButton": {
+                    "desc": "Android: 钓鱼界面右下四按钮之一「渔获市场」（绿色掩码模板）",
+                    "recognition": {
+                        "type": "TemplateMatch",
+                        "param": {
+                            "roi": [
+                                945,
+                                600,
+                                110,
+                                100
+                            ],
+                            "template": [
+                                "Fish/FishMarketButton.png"
+                            ],
+                            "threshold": 0.6,
+                            "green_mask": true
+                        }
+                    }
+                },
+                "FishNewOpenFishMaster": {
+                    "desc": "在钓鱼界面打开海上钓客以卖鱼",
+                    "recognition": {
+                        "type": "And",
+                        "param": {
+                            "all_of": [
+                                "FishSceneOnFishGame",
+                                "FishSceneFishMarketButton"
+                            ],
+                            "box_index": 1
+                        }
+                    },
+                    "action": "Click"
+                },
+                "FishNaviSeaAnglerToFishMarket": {
+                    "action": "Click"
+                },
+                "FishMenuCloseX": {
+                    "desc": "Android: 右上角关闭按钮 X（OCR 识别×/x）",
+                    "recognition": {
+                        "type": "OCR",
+                        "param": {
+                            "roi": [
+                                1150,
+                                0,
+                                130,
+                                100
+                            ],
+                            "expected": [
+                                "×",
+                                "✕",
+                                "✖",
+                                "╳",
+                                "^\\s*[xX]\\s*$",
+                                "关闭",
+                                "關閉"
+                            ],
+                            "threshold": 0.3
+                        }
+                    }
+                },
+                "FishNewBaitDetail": {
+                    "recognition": {
+                        "type": "And",
+                        "param": {
+                            "all_of": [
+                                {
+                                    "recognition": {
+                                        "type": "OCR",
+                                        "param": {
+                                            "roi": [
+                                                603,
+                                                163,
+                                                170,
+                                                40
+                                            ],
+                                            "expected": [
+                                                "万能鱼饵",
+                                                "萬能魚餌",
+                                                "(?i)Universal\\s*Bait",
+                                                "万能釣り餌",
+                                                "만능 미끼"
+                                            ]
+                                        }
+                                    }
+                                },
+                                "FishMenuCloseX"
+                            ],
+                            "box_index": 1
+                        }
+                    },
+                    "action": "Click"
+                },
+                "FishNewBaitExit": {
+                    "recognition": {
+                        "type": "And",
+                        "param": {
+                            "all_of": [
+                                {
+                                    "recognition": {
+                                        "type": "OCR",
+                                        "param": {
+                                            "roi": [
+                                                663,
+                                                449,
+                                                237,
+                                                44
+                                            ],
+                                            "expected": [
+                                                "购买",
+                                                "購買",
+                                                "(?i)Purchase",
+                                                "購入",
+                                                "구매"
+                                            ]
+                                        }
+                                    }
+                                },
+                                "FishBaitDialogCloseX"
+                            ],
+                            "box_index": 1
+                        }
+                    },
+                    "action": "Click"
+                },
+                "FishNewExitStore": {
+                    "recognition": {
+                        "type": "And",
+                        "param": {
+                            "all_of": [
+                                "FishNewOnStore",
+                                "FishMenuCloseX"
+                            ],
+                            "box_index": 1
+                        }
+                    },
+                    "action": "Click",
+                    "next": [
+                        "FishNewUseBait",
+                        "[Anchor]FishNewRestart"
+                    ]
+                },
+                "FishNewExitStoreSellFish": {
+                    "recognition": {
+                        "type": "And",
+                        "param": {
+                            "all_of": [
+                                "FishNewOnStore",
+                                "FishMenuCloseX"
+                            ],
+                            "box_index": 1
+                        }
+                    },
+                    "action": "Click"
+                },
+                "FishNewFishingMasterExit": {
+                    "recognition": {
+                        "type": "And",
+                        "param": {
+                            "all_of": [
+                                "FishSceneFishMasterTitle",
+                                "FishMenuCloseX"
+                            ],
+                            "box_index": 1
+                        }
+                    },
+                    "action": "Click"
+                },
+                "FishSceneFishMasterTitle": {
+                    "desc": "Android: 海上钓客界面左上角标题 OCR（替代桌面 FishSeaAngler 模板）",
+                    "recognition": {
+                        "type": "OCR",
+                        "param": {
+                            "roi": [
+                                28,
+                                16,
+                                210,
+                                58
+                            ],
+                            "expected": [
+                                "海上钓客",
+                                "海上釣客",
+                                "(?i)Sea\\s*Angler",
+                                "シーアングラー",
+                                "바다 낚시꾼"
+                            ],
+                            "threshold": 0.3
+                        }
+                    }
+                },
+                "FishBaitDialogCloseX": {
+                    "desc": "Android: 更换鱼饵弹窗右上角关闭按钮 X（OCR 识别×/x，弹窗内约 927,252）",
+                    "recognition": {
+                        "type": "OCR",
+                        "param": {
+                            "roi": [
+                                895,
+                                225,
+                                80,
+                                60
+                            ],
+                            "expected": [
+                                "×",
+                                "✕",
+                                "✖",
+                                "╳",
+                                "^\\s*[xX]\\s*$",
+                                "关闭",
+                                "關閉"
+                            ],
+                            "threshold": 0.3
+                        }
+                    }
                 }
             }
         }
@@ -1303,6 +1588,13 @@
                             "custom_action_param": {
                                 "found_bait_threshold": 0.8
                             }
+                        },
+                        "FishNewStoreChooseGeneralBait": {
+                            "custom_action_param": {
+                                "candidate_threshold": 0.8,
+                                "max_candidates": 8,
+                                "detail_timeout_ms": 1200
+                            }
                         }
                     }
                 },
@@ -1312,6 +1604,13 @@
                         "AutoBuyFishBait": {
                             "custom_action_param": {
                                 "found_bait_threshold": 0.7
+                            }
+                        },
+                        "FishNewStoreChooseGeneralBait": {
+                            "custom_action_param": {
+                                "candidate_threshold": 0.7,
+                                "max_candidates": 8,
+                                "detail_timeout_ms": 1200
                             }
                         }
                     }
@@ -1323,6 +1622,13 @@
                             "custom_action_param": {
                                 "found_bait_threshold": 0.6
                             }
+                        },
+                        "FishNewStoreChooseGeneralBait": {
+                            "custom_action_param": {
+                                "candidate_threshold": 0.6,
+                                "max_candidates": 8,
+                                "detail_timeout_ms": 1200
+                            }
                         }
                     }
                 },
@@ -1333,6 +1639,13 @@
                             "custom_action_param": {
                                 "found_bait_threshold": 0.5
                             }
+                        },
+                        "FishNewStoreChooseGeneralBait": {
+                            "custom_action_param": {
+                                "candidate_threshold": 0.5,
+                                "max_candidates": 8,
+                                "detail_timeout_ms": 1200
+                            }
                         }
                     }
                 },
@@ -1342,6 +1655,13 @@
                         "AutoBuyFishBait": {
                             "custom_action_param": {
                                 "found_bait_threshold": 0.4
+                            }
+                        },
+                        "FishNewStoreChooseGeneralBait": {
+                            "custom_action_param": {
+                                "candidate_threshold": 0.4,
+                                "max_candidates": 8,
+                                "detail_timeout_ms": 1200
                             }
                         }
                     }

@@ -1,6 +1,8 @@
 {
     "task_start_game_label": "ゲーム起動",
     "task_start_game_desc": "『Neverness to Everness』を起動して読み込みを待つ",
+    "task_close_game_label": "ゲーム終了",
+    "task_close_game_desc": "対象アプリを終了（『Neverness to Everness』を強制停止）",
     "controller_android_label": "Android",
     "description": "異環アシスタント、MaaFrameworkにより駆動！",
     "scene_check_osd_failed_focus": "<span style=\"color: red; font-weight: bold;\">画面が遮られています。フレームレート表示をオフにしてください</span>",

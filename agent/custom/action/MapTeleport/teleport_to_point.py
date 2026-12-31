@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import ctypes
 import json
+import math
+import random
+import re
 import sys
 import time
 from dataclasses import dataclass
@@ -25,7 +28,7 @@ except ImportError:
     JRecognitionType = None
 
 from ..Common.logger import get_logger
-from ..Common.utils import match_template_in_region, wait_tap_interval
+from ..Common.utils import click_point, inner_rect, match_template_in_region, wait_tap_interval
 from .check_teleport_required import (
     DEFAULT_COORDINATE_TYPE,
     find_named_record,
@@ -41,6 +44,11 @@ MAP_INDEX_ICON_TEMPLATE = "image/map_teleport/map_index_icon.png"
 AREA_NEXT_BTN_TEMPLATE = "image/map_teleport/area_next_btn.png"
 SUB_SELECTION_BTN_TEMPLATE = "image/map_teleport/sub_seletion_btn.png"
 ZOOM_CONTROL_BTN_TEMPLATE = "image/map_teleport/Zoom_control_button.png"
+CENTER_MARKER_TEMPLATE = "image/map_teleport/MapTeleportCenterMarker.png"
+ROW_ARROW_TEMPLATE = "image/map_teleport/MapTeleportRowArrow.png"
+ROW_ARROW_DOWN_TEMPLATE = "image/map_teleport/MapTeleportRowArrowDown.png"
+MAP_INDEX_ANDROID_TEMPLATE = "image/map_teleport/MapTeleportIndexIcon.png"
+AREA_NEXT_ANDROID_TEMPLATE = "image/map_teleport/MapTeleportAreaNext.png"
 
 # 所有 ROI 都基于 1280x720；这些区域只覆盖地图索引和传送确认流程中需要看的小块。
 MAP_INDEX_ICON_ROI = [1069, 626, 89, 74]
@@ -220,6 +228,17 @@ def _click_rect_action(context: Context, rect: list[int]) -> bool:
     return result is not None
 
 
+def _click_recognized_rect(
+    context: Context,
+    rect: list[int] | tuple[int, int, int, int],
+    *,
+    scale: float = 0.5,
+) -> bool:
+    """点击识别到的 OCR/模板框：缩到中心安全区后交给 MaaFW Click 随机。"""
+    safe_rect = inner_rect(list(rect), scale=scale)
+    return _click_rect_action(context, safe_rect)
+
+
 def _swipe_up_in_roi(context: Context, roi: list[int], *, duration: int) -> bool:
     x, y, w, h = roi
     start_x = int(x + w / 2)
@@ -378,6 +397,81 @@ def _find_template_matches(
         sy2 = min(result.shape[0], max_loc[1] + suppress_y)
         result[sy1:sy2, sx1:sx2] = -1.0
 
+    matches.sort(key=lambda item: (item[1], item[0]))
+    return matches
+
+
+def _match_template_greenmask(
+    frame: Any,
+    roi: list[int],
+    template: Any,
+    threshold: float = 0.7,
+) -> tuple[list[int], float] | None:
+    if frame is None or not isinstance(frame, np.ndarray) or template is None:
+        return None
+    x, y, w, h = roi
+    frame_h, frame_w = frame.shape[:2]
+    x1 = max(0, int(x))
+    y1 = max(0, int(y))
+    x2 = min(frame_w, int(x + w))
+    y2 = min(frame_h, int(y + h))
+    if x2 <= x1 or y2 <= y1:
+        return None
+    region = frame[y1:y2, x1:x2]
+    template_h, template_w = template.shape[:2]
+    if region.shape[0] < template_h or region.shape[1] < template_w:
+        return None
+    green = np.array([0, 255, 0], dtype=np.uint8)
+    mask = cv2.bitwise_not(cv2.inRange(template, green, green))
+    result = cv2.matchTemplate(region, template, cv2.TM_CCOEFF_NORMED, mask=mask)
+    result = np.nan_to_num(result, nan=-1.0, posinf=-1.0, neginf=-1.0)
+    _, max_val, _, max_loc = cv2.minMaxLoc(result)
+    if max_val < threshold:
+        return None
+    return [x1 + max_loc[0], y1 + max_loc[1], template_w, template_h], float(max_val)
+
+
+def _find_template_matches_greenmask(
+    frame: Any,
+    roi: list[int],
+    template: Any,
+    *,
+    threshold: float = 0.8,
+    max_results: int = 12,
+) -> list[tuple[int, int, int, int, float]]:
+    if frame is None or not isinstance(frame, np.ndarray) or template is None:
+        return []
+    x, y, w, h = roi
+    frame_h, frame_w = frame.shape[:2]
+    x1 = max(0, int(x))
+    y1 = max(0, int(y))
+    x2 = min(frame_w, int(x + w))
+    y2 = min(frame_h, int(y + h))
+    if x2 <= x1 or y2 <= y1:
+        return []
+    region = frame[y1:y2, x1:x2]
+    template_h, template_w = template.shape[:2]
+    if region.shape[0] < template_h or region.shape[1] < template_w:
+        return []
+    green = np.array([0, 255, 0], dtype=np.uint8)
+    mask = cv2.bitwise_not(cv2.inRange(template, green, green))
+    result = cv2.matchTemplate(region, template, cv2.TM_CCOEFF_NORMED, mask=mask)
+    result = np.nan_to_num(result, nan=-1.0, posinf=-1.0, neginf=-1.0)
+    matches: list[tuple[int, int, int, int, float]] = []
+    suppress_x = max(1, template_w)
+    suppress_y = max(1, template_h)
+    while len(matches) < max_results:
+        _, max_val, _, max_loc = cv2.minMaxLoc(result)
+        if max_val < threshold:
+            break
+        match_x = x1 + max_loc[0]
+        match_y = y1 + max_loc[1]
+        matches.append((match_x, match_y, template_w, template_h, float(max_val)))
+        sx1 = max(0, max_loc[0] - suppress_x)
+        sy1 = max(0, max_loc[1] - suppress_y)
+        sx2 = min(result.shape[1], max_loc[0] + suppress_x)
+        sy2 = min(result.shape[0], max_loc[1] + suppress_y)
+        result[sy1:sy2, sx1:sx2] = -1.0
     matches.sort(key=lambda item: (item[1], item[0]))
     return matches
 
@@ -616,15 +710,6 @@ def _drag_zoom_control(
     template_threshold: float = DEFAULT_TEMPLATE_THRESHOLD,
 ) -> bool:
     """拖动缩放调节按钮。识别按钮后向上拖拽放大地图视图。"""
-    if sys.platform == "android":
-        # Android 地图缩放是左侧竖直滑条：默认缩放时白色手柄约在 (100,380)，
-        # 向上拖到 (100,280) 即可放大。桌面模板在该 ROI 上匹配不到手机滑条。
-        controller = context.tasker.controller
-        controller.post_swipe(100, 380, 100, 280, 600).wait()
-        time.sleep(0.6)
-        logger.info("MapTeleport android zoom slider dragged")
-        return True
-
     frame = _wait_screen_still(context, max_wait=3.0)
     template = _load_template(ZOOM_CONTROL_BTN_TEMPLATE)
 
@@ -805,29 +890,35 @@ def _wait_teleport_loading(context: Context) -> bool:
 
 
 # Android 1280x720 地图索引/传送 UI 坐标（与桌面端布局不同，2026-12 实测）
-_ANDROID_INDEX_BTN = [1076, 651, 18, 18]       # 圆形 r≈18，中心(1085,660)
+_ANDROID_INDEX_ICON_ROI = [1040, 620, 140, 80]
+_ANDROID_AREA_NEXT_ROI = [1160, 125, 100, 60]
+_ANDROID_INDEX_CLOSE_X_ROI = [1150, 50, 120, 70]
+# 地图索引/地图面板右上角的圆形关闭 X 图标：OCR 对这类纯图标常识别成噪声（实测返回 "8"），
+# 用截图裁剪模板兜底（与全局 SceneExitDefault 共用）。
+CLOSE_X_ANDROID_TEMPLATE = "image/map_teleport/MapTeleportCloseX.png"
+_CLOSE_X_TEXTS = ["×", "✕", "✖", "╳", "^\\s*[xX]\\s*$", "关闭", "關閉"]
+_ANDROID_MAP_ICON_CENTER = (145, 115)
+_ANDROID_MAP_ICON_RADIUS = 70.0
 _ANDROID_INDEX_TITLE_ROI = [860, 60, 300, 60]
 _ANDROID_AREA_NAME_ROI = [925, 128, 270, 50]
-_ANDROID_AREA_NEXT_BTN = [1188, 145, 16, 16]   # 圆形 r≈14，中心(1196,153)
 _ANDROID_SELECTION_ROI = [880, 165, 350, 480]
 _ANDROID_SUB_LIST_ROI = [885, 185, 340, 460]
-_ANDROID_INDEX_CLOSE_BTN = [1190, 79, 16, 16]  # 圆形 r≈13，中心(1198,87)
-_ANDROID_MAP_CENTER = (640, 360)
-# 地图索引折叠状态下四个主选项的固定行坐标（OCR 偶发识别不到时兜底）
-_ANDROID_SELECTION_FALLBACKS = {
-    "异象追猎": (990, 227),
-    "推荐地点": (990, 287),
-    "都市店铺": (990, 347),
-    "特殊地点": (990, 407),
+# 地图索引折叠状态下四个主选项行顺序（OCR 识别失败时按行箭头图标兜底）
+_ANDROID_SELECTION_ROW_INDEX = {
+    "异象追猎": 0,
+    "推荐地点": 1,
+    "都市店铺": 2,
+    "特殊地点": 3,
 }
-# 多个兴趣点重叠时，点中心只弹出右侧标签列表，需再点第一个标签打开传送面板
-_ANDROID_POI_LABEL_BTN = (835, 330)
+# 多个兴趣点重叠时，点中心会弹出右侧标签列表；OCR 该区域并只点击与目标地点匹配的标签
+_ANDROID_POI_LABEL_ROI = [760, 250, 300, 320]
 _ANDROID_TELEPORT_BTN_ROI = [880, 590, 360, 80]
-_ANDROID_TELEPORT_BTN_FALLBACK = [940, 618, 110, 38]
-
-
-def _android_tap(context: Context, x: float, y: float) -> bool:
-    return _click_rect_action(context, [int(round(x)) - 1, int(round(y)) - 1, 2, 2])
+# 右侧地点详情面板的标题区（标题 + 类别），用于传送前确认当前选中的确实是目标地点
+_ANDROID_PANEL_TITLE_ROI = [890, 20, 350, 120]
+_POI_NAME_STRIP_RE = re.compile(r"[\s「」『』《》〈〉()（）\[\]【】\"'“”‘’·・:：,，.。!！?？\-—_/\\]+")
+# 子列表滚动：X 在 900..1200 随机起落，Y 在 205..600 内向上滚动
+_ANDROID_LIST_SCROLL_X_RANGE = (900.0, 1200.0)
+_ANDROID_LIST_SCROLL_Y_RANGE = (205.0, 600.0)
 
 
 @dataclass(frozen=True)
@@ -1031,14 +1122,36 @@ def _click_android_teleport_icon(
             None,
         )
         if target_row is not None:
-            _android_tap(context, 1000, target_row.center_y)
+            icon_match = None
+            for match in matches:
+                if (
+                    icon_match is None
+                    or abs((match[1] + match[3] / 2.0) - target_row.center_y)
+                    < abs((icon_match[1] + icon_match[3] / 2.0) - target_row.center_y)
+                ):
+                    icon_match = match
+            if icon_match is None:
+                logger.warning(
+                    "MapTeleport android teleport icon current box missing: "
+                    "target=%s index=%s rows=%s",
+                    target_id,
+                    target_index,
+                    target_row.center_y,
+                )
+                return False
+            icon_box = [icon_match[0], icon_match[1], icon_match[2], icon_match[3]]
+            if not _click_recognized_rect(context, icon_box, scale=0.5):
+                return False
             time.sleep(0.9)
             logger.info(
                 "MapTeleport android teleport icon clicked: target=%s index=%s "
-                "pos=(1000,%.1f) rows=%s shift=%s",
+                "box=%s center=(%.1f,%.1f) score=%.3f rows=%s shift=%s",
                 target_id,
                 target_index,
-                target_row.center_y,
+                icon_box,
+                icon_box[0] + icon_box[2] / 2.0,
+                icon_box[1] + icon_box[3] / 2.0,
+                icon_match[4],
                 next_row_id,
                 shift,
             )
@@ -1056,7 +1169,7 @@ def _click_android_teleport_icon(
             break
         previous_frame = frame
         # 列表不够长：向下滚动露出更多子项
-        context.tasker.controller.post_swipe(1040, 560, 1040, 400, 300).wait()
+        _android_scroll_sub_list(context)
         time.sleep(0.5)
 
     logger.error(
@@ -1066,6 +1179,439 @@ def _click_android_teleport_icon(
         next_row_id,
     )
     return False
+
+
+def _android_scroll_sub_list(context: Context) -> None:
+    """随机滚动右侧传送子列表：X 在 900..1200，Y 在 205..600 内向上滑。"""
+    x_low, x_high = _ANDROID_LIST_SCROLL_X_RANGE
+    y_low, y_high = _ANDROID_LIST_SCROLL_Y_RANGE
+    x1 = random.uniform(x_low, x_high)
+    x2 = random.uniform(x_low, x_high)
+    span = y_high - y_low
+    min_dist = min(180.0, span * 0.5)
+    y_start = random.uniform(y_low + min_dist, y_high)
+    y_end = random.uniform(y_low, min(y_start - min_dist, y_high))
+    context.tasker.controller.post_swipe(
+        int(round(x1)),
+        int(round(y_start)),
+        int(round(x2)),
+        int(round(y_end)),
+        300,
+    ).wait()
+    logger.debug(
+        "MapTeleport android sub-list scroll: (%.0f,%.0f)->(%.0f,%.0f)",
+        x1,
+        y_start,
+        x2,
+        y_end,
+    )
+
+
+def _android_click_map_center(context: Context) -> bool:
+    """模板识别地图准星/选中标记，再点击其中心安全区。
+
+    选中传送点后准星固定在屏幕中心 (640,360) 附近；只接受中心 ±80px 内的匹配，
+    避免模板偶然匹配到其它地图图标时点错位置。
+    """
+    template = _load_template(CENTER_MARKER_TEMPLATE)
+    deadline = time.monotonic() + 2.5
+    match = None
+    while time.monotonic() < deadline:
+        if _is_stopping(context):
+            return False
+        frame = _wait_screen_still(context, max_wait=1.5)
+        if frame is None:
+            time.sleep(0.2)
+            continue
+        candidate = _match_template_greenmask(
+            frame,
+            [0, 0, 1280, 720],
+            template,
+            threshold=0.7,
+        )
+        if candidate is not None:
+            box, score = candidate
+            cx = box[0] + box[2] / 2.0
+            cy = box[1] + box[3] / 2.0
+            if abs(cx - 640.0) <= 80.0 and abs(cy - 360.0) <= 80.0:
+                match = (box, score)
+                break
+            logger.warning(
+                "MapTeleport android center marker far from screen center: "
+                "box=%s center=(%.1f,%.1f) score=%.3f",
+                box,
+                cx,
+                cy,
+                score,
+            )
+        time.sleep(0.2)
+    if match is None:
+        logger.warning("MapTeleport android center marker not found near center")
+        return False
+    box, score = match
+    logger.info(
+        "MapTeleport android center marker matched: box=%s score=%.3f",
+        box,
+        score,
+    )
+    return _click_recognized_rect(context, box, scale=0.5)
+
+
+def _android_click_selection_row(
+    context: Context,
+    selection_name: str,
+    frame: Any | None = None,
+) -> bool:
+    """OCR 失败时用行箭头图标定位主选项行；collapse/expand 两种箭头都识别。"""
+    row_index = _ANDROID_SELECTION_ROW_INDEX.get(selection_name)
+    if row_index is None:
+        logger.warning(
+            "MapTeleport android selection row index unknown: %s",
+            selection_name,
+        )
+        return False
+    if frame is None:
+        frame = _wait_screen_still(context, max_wait=3.0)
+    if frame is None:
+        return False
+    right_tpl = _load_template(ROW_ARROW_TEMPLATE)
+    down_tpl = _load_template(ROW_ARROW_DOWN_TEMPLATE)
+    matches = _find_template_matches_greenmask(
+        frame,
+        _ANDROID_SELECTION_ROI,
+        right_tpl,
+        threshold=0.8,
+        max_results=8,
+    )
+    matches += _find_template_matches_greenmask(
+        frame,
+        _ANDROID_SELECTION_ROI,
+        down_tpl,
+        threshold=0.8,
+        max_results=8,
+    )
+    rows: list[tuple[float, tuple[int, int, int, int, float]]] = []
+    for item in sorted(matches, key=lambda m: m[1] + m[3] / 2.0):
+        center_y = item[1] + item[3] / 2.0
+        if rows and abs(center_y - rows[-1][0]) < 15.0:
+            continue
+        rows.append((center_y, item))
+    if row_index >= len(rows):
+        logger.warning(
+            "MapTeleport android selection arrows insufficient: name=%s need=%d found=%d",
+            selection_name,
+            row_index,
+            len(rows),
+        )
+        return False
+    _, item = rows[row_index]
+    box = [item[0], item[1], item[2], item[3]]
+    logger.info(
+        "MapTeleport android selection arrow matched: name=%s row=%d box=%s score=%.3f",
+        selection_name,
+        row_index,
+        box,
+        item[4],
+    )
+    return _click_recognized_rect(context, box, scale=0.5)
+
+
+def _normalize_poi_label(text: str) -> str:
+    return _POI_NAME_STRIP_RE.sub("", str(text or "")).lower()
+
+
+def _poi_target_names(teleport_point: TeleportPoint | None) -> list[str]:
+    """目标地点在游戏地图上可能显示的名称（配置名不总与游戏内简称一致）。"""
+    if teleport_point is None:
+        return []
+    names: list[str] = []
+
+    def add(value: str) -> None:
+        normalized = _normalize_poi_label(value)
+        if normalized and normalized not in names:
+            names.append(normalized)
+
+    add(teleport_point.name)
+    icon_name = teleport_point.icon_path.replace("\\", "/").rsplit("/", 1)[-1].lower()
+    if icon_name == "tower.png":
+        add("维特海默塔")
+    elif icon_name == "phone_booth.png":
+        add("ReroRero电话亭")
+        add("电话亭")
+    return names
+
+
+def _poi_name_matches(text: str, target_names: list[str]) -> bool:
+    normalized = _normalize_poi_label(text)
+    if len(normalized) < 2:
+        return False
+    for name in target_names:
+        if normalized == name:
+            return True
+        if len(normalized) >= 3 and (normalized in name or name in normalized):
+            return True
+    return False
+
+
+def _ocr_detail_items(detail: Any) -> list[tuple[list[int], str]]:
+    items: list[tuple[list[int], str]] = []
+    seen: set[tuple[int, ...]] = set()
+    for attr in ("filtered_results", "all_results"):
+        for item in getattr(detail, attr, None) or []:
+            rect = _box_to_rect(getattr(item, "box", None))
+            text = str(getattr(item, "text", "") or "").strip()
+            if rect is None or not text:
+                continue
+            key = tuple(rect)
+            if key in seen:
+                continue
+            seen.add(key)
+            items.append((rect, text))
+    items.sort(key=lambda pair: (pair[0][1], pair[0][0]))
+    return items
+
+
+def _android_poi_label_box(
+    context: Context,
+    frame: Any,
+    teleport_point: TeleportPoint | None = None,
+) -> list[int] | None:
+    """OCR 重叠兴趣点弹出的标签列表，只返回与目标地点名称匹配的标签框。
+
+    列表附近有地图图标（如「音霸魔王」的方形图标），OCR 在低阈值下可能把图标
+    误认成文本且排序在标签之上；绝不能盲目点击最上方结果，否则会传送到错误地点。
+    """
+    if frame is None:
+        return None
+    try:
+        detail = context.run_recognition_direct(
+            JRecognitionType.OCR,
+            JOCR(roi=tuple(_ANDROID_POI_LABEL_ROI), threshold=0.3),
+            frame,
+        )
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("MapTeleport android poi label OCR failed: %s", exc)
+        return None
+    if detail is None or not getattr(detail, "hit", False):
+        return None
+    items = _ocr_detail_items(detail)
+    if not items:
+        return None
+
+    target_names = _poi_target_names(teleport_point)
+    best: tuple[tuple[Any, ...], list[int], str] | None = None
+    for rect, text in items:
+        width, height = rect[2], rect[3]
+        # 标签是横向文字条；方形/近方形框多为地图图标误识别
+        is_label_shape = width >= max(24, int(height * 1.4)) and height <= 36
+        if not is_label_shape:
+            continue
+        if target_names and not _poi_name_matches(text, target_names):
+            continue
+        normalized = _normalize_poi_label(text)
+        exact = normalized in target_names
+        rank = (0 if exact else 1, -len(normalized), rect[1], rect[0])
+        if best is None or rank < best[0]:
+            best = (rank, rect, text)
+
+    if best is not None:
+        _, rect, text = best
+        logger.info(
+            "MapTeleport android poi label matched: target=%s text=%s box=%s",
+            teleport_point.name if teleport_point else "",
+            text,
+            rect,
+        )
+        return rect
+
+    logger.warning(
+        "MapTeleport android poi label target not matched: target=%s names=%s candidates=%s",
+        teleport_point.name if teleport_point else "",
+        target_names,
+        [(rect, text) for rect, text in items[:8]],
+    )
+    if not target_names:
+        # 兼容没有传入目标地点的旧调用：只接受横向文字标签，绝不点方形图标框
+        labels = [
+            (rect, text)
+            for rect, text in items
+            if rect[2] >= max(24, int(rect[3] * 1.4)) and rect[3] <= 36
+        ]
+        if labels:
+            return labels[0][0]
+    return None
+
+
+def _android_click_poi_label(
+    context: Context,
+    frame: Any | None = None,
+    teleport_point: TeleportPoint | None = None,
+) -> bool:
+    if frame is None:
+        frame = _wait_screen_still(context, max_wait=2.0)
+    box = _android_poi_label_box(context, frame, teleport_point)
+    if box is None:
+        logger.warning("MapTeleport android poi label OCR missed")
+        return False
+    return _click_recognized_rect(context, box, scale=0.5)
+
+
+def _android_panel_title_matches(
+    context: Context,
+    frame: Any,
+    teleport_point: TeleportPoint | None,
+) -> bool:
+    """点击传送前确认右侧详情面板标题是目标地点，防止停留在错误兴趣点面板。"""
+    target_names = _poi_target_names(teleport_point)
+    if not target_names or frame is None:
+        return True
+    try:
+        detail = context.run_recognition_direct(
+            JRecognitionType.OCR,
+            JOCR(roi=tuple(_ANDROID_PANEL_TITLE_ROI), threshold=0.3),
+            frame,
+        )
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("MapTeleport android panel title OCR failed: %s", exc)
+        return False
+    if detail is None or not getattr(detail, "hit", False):
+        logger.warning(
+            "MapTeleport android panel title OCR missed: target=%s",
+            teleport_point.name if teleport_point else "",
+        )
+        return False
+    texts = [text for _rect, text in _ocr_detail_items(detail)]
+    if any(_poi_name_matches(text, target_names) for text in texts):
+        return True
+    logger.warning(
+        "MapTeleport android panel title mismatch: target=%s names=%s texts=%s",
+        teleport_point.name if teleport_point else "",
+        target_names,
+        texts[:8],
+    )
+    return False
+
+
+def _android_click_map_icon(context: Context) -> bool:
+    """在小地图圆形区域（中心 145,115，半径 70）内随机取点点击打开地图。"""
+    angle = random.uniform(0.0, math.tau)
+    distance = math.sqrt(random.random()) * _ANDROID_MAP_ICON_RADIUS
+    x = _ANDROID_MAP_ICON_CENTER[0] + math.cos(angle) * distance
+    y = _ANDROID_MAP_ICON_CENTER[1] + math.sin(angle) * distance
+    try:
+        click_point(context.tasker.controller, x, y, delay=0.01)
+    except Exception as exc:  # noqa: BLE001
+        logger.error("MapTeleport android map icon click failed: %s", exc)
+        return False
+    logger.info(
+        "MapTeleport android map icon clicked: center=%s radius=%.1f point=(%.1f,%.1f)",
+        _ANDROID_MAP_ICON_CENTER,
+        _ANDROID_MAP_ICON_RADIUS,
+        x,
+        y,
+    )
+    return True
+
+
+def _android_click_map_index_button(context: Context) -> bool:
+    """模板识别右下角地图索引按钮（地图+放大镜图标）并点击。"""
+    frame = _wait_screen_still(context, max_wait=3.0)
+    if frame is None:
+        return False
+    template = _load_template(MAP_INDEX_ANDROID_TEMPLATE)
+    match = _match_template_greenmask(
+        frame,
+        _ANDROID_INDEX_ICON_ROI,
+        template,
+        threshold=0.7,
+    )
+    if match is None:
+        logger.warning("MapTeleport android map index icon not found")
+        return False
+    box, score = match
+    logger.info(
+        "MapTeleport android map index icon matched: box=%s score=%.3f",
+        box,
+        score,
+    )
+    return _click_recognized_rect(context, box, scale=0.5)
+
+
+def _android_click_area_next(
+    context: Context,
+    frame: Any | None = None,
+) -> bool:
+    """模板识别切换地区按钮的向右三角（排除向左的折叠箭头）。"""
+    if frame is None:
+        frame = _wait_screen_still(context, max_wait=3.0)
+    if frame is None:
+        return False
+    template = _load_template(AREA_NEXT_ANDROID_TEMPLATE)
+    match = _match_template_greenmask(
+        frame,
+        _ANDROID_AREA_NEXT_ROI,
+        template,
+        threshold=0.75,
+    )
+    if match is None:
+        logger.warning("MapTeleport android area next triangle not found")
+        return False
+    box, score = match
+    logger.info(
+        "MapTeleport android area next triangle matched: box=%s score=%.3f",
+        box,
+        score,
+    )
+    return _click_recognized_rect(context, box, scale=0.5)
+
+
+def _android_click_index_close_x(context: Context) -> bool:
+    """地图索引面板右上角关闭「×」：优先 OCR，失败后用圆形 X 模板兜底。"""
+    frame = _wait_screen_still(context, max_wait=2.0)
+    if frame is None:
+        return False
+    rect = None
+    try:
+        detail = context.run_recognition_direct(
+            JRecognitionType.OCR,
+            JOCR(
+                roi=tuple(_ANDROID_INDEX_CLOSE_X_ROI),
+                expected=_CLOSE_X_TEXTS,
+                threshold=0.3,
+            ),
+            frame,
+        )
+        if detail is not None and getattr(detail, "hit", False):
+            rect = _detail_box(detail)
+        else:
+            logger.debug("MapTeleport android index close X OCR missed, try template")
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("MapTeleport android index close X OCR failed: %s", exc)
+
+    if rect is not None:
+        logger.info("MapTeleport android index close X OCR box=%s", rect)
+        return _click_recognized_rect(context, rect, scale=0.5)
+
+    template = _load_template(CLOSE_X_ANDROID_TEMPLATE)
+    matched, score, x, y = _match_template(
+        frame,
+        _ANDROID_INDEX_CLOSE_X_ROI,
+        template,
+        threshold=0.9,
+    )
+    if not matched:
+        logger.warning(
+            "MapTeleport android index close X OCR missed and template missed: score=%.3f",
+            score,
+        )
+        return False
+    box = [x, y, int(template.shape[1]), int(template.shape[0])]
+    logger.info(
+        "MapTeleport android index close X template matched: box=%s score=%.3f",
+        box,
+        score,
+    )
+    return _click_recognized_rect(context, box, scale=0.5)
 
 
 def _run_android_map_teleport_flow(
@@ -1081,14 +1627,13 @@ def _run_android_map_teleport_flow(
         _notify(context, "地图传送失败：当前未确认处于大世界界面")
         return False
 
-    # Android 不再走按键 M，直接通过 MaaFW Click 点击小地图中心安全区
-    if not _click_rect_action(context, [110, 97, 18, 18]):
+    if not _android_click_map_icon(context):
         _notify(context, "地图传送失败：点击地图图标失败")
         return False
     time.sleep(1.2)
     _wait_screen_still(context, max_wait=4.0)
 
-    if not _click_rect_action(context, _ANDROID_INDEX_BTN):
+    if not _android_click_map_index_button(context):
         _notify(context, "地图传送失败：点击地图索引失败")
         return False
     time.sleep(0.9)
@@ -1116,7 +1661,9 @@ def _run_android_map_teleport_flow(
         ) is not None:
             area_found = True
             break
-        _click_rect_action(context, _ANDROID_AREA_NEXT_BTN)
+        if not _android_click_area_next(context, frame):
+            _notify(context, "地图传送失败：未识别到切换地区按钮")
+            return False
         time.sleep(action_delay)
     if not area_found:
         _notify(context, "地图传送失败：未找到地区 %s" % teleport_point.area_name)
@@ -1128,26 +1675,29 @@ def _run_android_map_teleport_flow(
         context, frame, teleport_point.selection_name, _ANDROID_SELECTION_ROI,
         threshold=min(ocr_threshold, 0.35),
     )
-    if detail is None:
-        # OCR 偶发识别不到折叠行标题时按固定行坐标点击兜底
-        fallback = _ANDROID_SELECTION_FALLBACKS.get(teleport_point.selection_name)
-        if fallback is None:
-            _notify(context, "地图传送失败：未找到主选项")
-            return False
-        logger.warning(
-            "MapTeleport android selection OCR missed, tap fallback: %s %s",
-            teleport_point.selection_name,
-            fallback,
-        )
-        _android_tap(context, *fallback)
-        time.sleep(0.9)
-    else:
+    selection_clicked = False
+    if detail is not None:
         rect = _detail_box(detail)
         if rect is not None:
-            _android_tap(context, rect[0] + rect[2] / 2, rect[1] + rect[3] / 2)
+            selection_clicked = _click_recognized_rect(context, rect, scale=0.5)
         else:
-            _android_tap(context, 960, 228)
-        time.sleep(0.9)
+            logger.warning(
+                "MapTeleport android selection OCR box missing: %s",
+                teleport_point.selection_name,
+            )
+    if not selection_clicked:
+        logger.warning(
+            "MapTeleport android selection OCR missed, use row arrow recognition: %s",
+            teleport_point.selection_name,
+        )
+        if not _android_click_selection_row(
+            context,
+            teleport_point.selection_name,
+            frame,
+        ):
+            _notify(context, "地图传送失败：未找到主选项")
+            return False
+    time.sleep(0.9)
 
     icon_template = _load_template(teleport_point.icon_path)
     target_index = max(1, int(teleport_point.icon_index))
@@ -1160,26 +1710,37 @@ def _run_android_map_teleport_flow(
         _notify(context, "地图传送失败：未找到第 %s 个传送图标" % target_index)
         return False
 
-    _click_rect_action(context, _ANDROID_INDEX_CLOSE_BTN)
+    if not _android_click_index_close_x(context):
+        _notify(context, "地图传送失败：未识别到关闭地图索引按钮")
+        return False
     time.sleep(0.7)
-    _android_tap(context, *_ANDROID_MAP_CENTER)
+    if not _android_click_map_center(context):
+        _notify(context, "地图传送失败：未识别到地图中心标记")
+        return False
     time.sleep(0.8)
     detail = _wait_ocr_text(
         context, "传送", _ANDROID_TELEPORT_BTN_ROI,
         threshold=ocr_threshold, max_wait=1.8,
     )
     if detail is None:
-        # 重叠兴趣点：再点右侧第一个标签（即所选传送点）打开详情面板
-        _android_tap(context, *_ANDROID_POI_LABEL_BTN)
+        # 重叠兴趣点：从弹出的标签列表中选择与目标地点匹配的标签（不能盲点最上方，
+        # 否则低阈值 OCR 会把旁边的地图图标当文本点中，传送到「音霸魔王」等错误地点）
+        if not _android_click_poi_label(context, teleport_point=teleport_point):
+            _notify(context, "地图传送失败：未识别到右侧兴趣点标签")
+            return False
         time.sleep(0.8)
         detail = _wait_ocr_text(
             context, "传送", _ANDROID_TELEPORT_BTN_ROI,
             threshold=ocr_threshold, max_wait=2.5,
         )
     if detail is None:
-        _android_tap(context, *_ANDROID_MAP_CENTER)
+        if not _android_click_map_center(context):
+            _notify(context, "地图传送失败：未识别到地图中心标记")
+            return False
         time.sleep(0.5)
-        _android_tap(context, *_ANDROID_POI_LABEL_BTN)
+        if not _android_click_poi_label(context, teleport_point=teleport_point):
+            _notify(context, "地图传送失败：未识别到右侧兴趣点标签")
+            return False
         time.sleep(0.8)
         detail = _wait_ocr_text(
             context, "传送", _ANDROID_TELEPORT_BTN_ROI,
@@ -1194,8 +1755,34 @@ def _run_android_map_teleport_flow(
         _notify(context, "地图传送失败：未找到传送按钮")
         return False
 
-    rect = _detail_box(detail) or _ANDROID_TELEPORT_BTN_FALLBACK
-    _android_tap(context, rect[0] + rect[2] / 2, rect[1] + rect[3] / 2)
+    rect = _detail_box(detail)
+    if rect is None:
+        frame = _wait_screen_still(context, max_wait=2.0)
+        if frame is not None:
+            for text_candidate in ("传送", "傳送"):
+                retry = _ocr_match(
+                    context,
+                    frame,
+                    text_candidate,
+                    _ANDROID_TELEPORT_BTN_ROI,
+                    threshold=min(ocr_threshold, 0.3),
+                )
+                if retry is not None:
+                    rect = _detail_box(retry)
+                    if rect is not None:
+                        break
+    if rect is None:
+        _notify(context, "地图传送失败：未获取到传送按钮识别框")
+        return False
+    title_frame = _wait_screen_still(context, max_wait=1.5)
+    if title_frame is not None and not _android_panel_title_matches(
+        context, title_frame, teleport_point
+    ):
+        _notify(context, "地图传送失败：目标地点校验不一致")
+        return False
+    if not _click_recognized_rect(context, rect, scale=0.5):
+        _notify(context, "地图传送失败：点击传送按钮失败")
+        return False
     time.sleep(1.2)
     _notify(context, "地图传送已触发：%s" % teleport_point.name)
     return True
@@ -1235,13 +1822,22 @@ def run_map_teleport_flow(
         return False
 
     if sys.platform == "android":
-        return _run_android_map_teleport_flow(
+        ok = _run_android_map_teleport_flow(
             context,
             teleport_point,
             ocr_threshold=ocr_threshold,
             action_delay=action_delay,
             max_area_switches=max_area_switches,
         )
+        if not ok and not _is_stopping(context):
+            # 失败时不要停留在打开的地图/索引/列表界面，交给公共场景退出流程
+            # （SceneExitDefault 已支持圆形 X 模板）退回大世界，避免后续任务卡死。
+            logger.warning("MapTeleport android flow failed, recovering to world")
+            try:
+                _ensure_in_world(context)
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("MapTeleport android recovery failed: %s", exc)
+        return ok
 
     controller = context.tasker.controller
     map_index_icon_template = _load_template(MAP_INDEX_ICON_TEMPLATE)

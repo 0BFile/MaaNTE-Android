@@ -1,6 +1,8 @@
 {
     "task_start_game_label": "게임 시작",
     "task_start_game_desc": "Neverness to Everness를 실행하고 로딩을 기다립니다",
+    "task_close_game_label": "게임 종료",
+    "task_close_game_desc": "대상 앱 종료(Neverness to Everness 강제 중지)",
     "controller_android_label": "Android",
     "description": "NTE 어시스턴트, MaaFramework 기반 구동!",
     "scene_check_osd_failed_focus": "<span style=\"color: red; font-weight: bold;\">화면이 가려져 있습니다. 프레임 레이트 표시를 비활성화하세요</span>",

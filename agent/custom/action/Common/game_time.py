@@ -29,7 +29,7 @@ from maa.pipeline import JOCR, JRecognitionType
 from utils.logger import logger
 from utils.maafocus import PrintT
 
-from .utils import click_rect, get_image, load_params
+from .utils import click_rect, click_rect_random, get_image, load_params
 from ..Navi.resource_paths import resource_base_path
 
 # 时间系统界面中央的「当前时间 > 目标时间」文本
@@ -46,7 +46,8 @@ CONFIRM_ROI = [960, 635, 300, 80]
 PHONE_ICON = (1219, 44)
 TIME_APP_ICON = (1164, 409)
 TIME_CLOSE_X = (1196, 47)
-PHONE_OUTSIDE = (300, 360)
+# 手机面板占右侧，面板外左侧任意位置（X < 850、Y 任意）都能点掉手机菜单
+PHONE_OUTSIDE_RECT = [0, 0, 850, 720]
 # 表盘圆心/默认半径（实测 1280x720：圆心 y=340，滑块轨道半径约 161.5px）
 DIAL_CENTER = (639, 340)
 DIAL_DEFAULT_RADIUS = 161.5
@@ -289,7 +290,10 @@ def close_time_system(context: Context) -> bool:
             continue
         if on_phone:
             clean_checks = 0
-            _tap(context, *PHONE_OUTSIDE)
+            # 面板外 X < 850、Y 任意整块区域随机，不固定单点
+            click_rect_random(
+                _fresh_controller(context), PHONE_OUTSIDE_RECT, scale=1.0
+            )
             time.sleep(CLOSE_SETTLE_DELAY)
             continue
         # 既不是时间系统也不是手机菜单：已回到大世界；连续确认两次避免过渡帧误判

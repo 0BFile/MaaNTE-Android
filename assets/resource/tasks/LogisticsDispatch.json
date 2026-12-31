@@ -27,17 +27,17 @@
                 },
                 "LogisticsDispatchOpenCityTycoon": {
                     "desc": "大世界按 F5 打开都市大亨，等待开场动画结束",
-                    "recognition": "And",
-                    "all_of": [
-                        "InWorld"
-                    ],
+                    "recognition": {
+                        "type": "And",
+                        "param": {
+                            "all_of": [
+                                "InWorld",
+                                "CityTycoonHudButton"
+                            ],
+                            "box_index": 1
+                        }
+                    },
                     "action": "Click",
-                    "target": [
-                        224,
-                        32,
-                        18,
-                        18
-                    ],
                     "post_delay": 3500,
                     "max_hit": 1,
                     "next": [
@@ -76,10 +76,6 @@
                     ],
                     "threshold": 0.6,
                     "action": "Click",
-                    "target": [
-                        680,
-                        290
-                    ],
                     "pre_wait_freezes": {
                         "time": 600,
                         "timeout": 6000
@@ -123,10 +119,6 @@
                     ],
                     "threshold": 0.6,
                     "action": "Click",
-                    "target": [
-                        335,
-                        300
-                    ],
                     "pre_wait_freezes": {
                         "time": 500,
                         "timeout": 5000
@@ -181,16 +173,10 @@
                             "count": 500
                         }
                     ],
-                    "action": "Click",
-                    "target": [
-                        192,
-                        637
-                    ],
+                    "action": "DoNothing",
                     "post_delay": 1800,
                     "next": [
-                        "LogisticsDispatchClaimAll",
-                        "LogisticsDispatchClaimAllFixed",
-                        "LogisticsDispatchAfterClaim"
+                        "LogisticsDispatchOpenManageClick"
                     ],
                     "focus": {
                         "Node.Action.Succeeded": "打开派遣管理"
@@ -274,10 +260,6 @@
                     ],
                     "threshold": 0.5,
                     "action": "Click",
-                    "target": [
-                        1035,
-                        617
-                    ],
                     "post_delay": 2200,
                     "next": [
                         "LogisticsDispatchOrderDoneConfirm",
@@ -332,10 +314,6 @@
                     ],
                     "threshold": 0.6,
                     "action": "Click",
-                    "target": [
-                        704,
-                        598
-                    ],
                     "post_delay": 2200,
                     "next": [
                         "LogisticsDispatchOrderDoneConfirm",
@@ -355,24 +333,36 @@
                     ]
                 },
                 "LogisticsDispatchCloseManage": {
-                    "desc": "关闭派遣管理面板（右上角 X）",
-                    "recognition": "OCR",
-                    "roi": [
-                        100,
-                        90,
-                        280,
-                        70
-                    ],
-                    "expected": [
-                        "派遣管理",
-                        "派遣管理"
-                    ],
-                    "threshold": 0.6,
+                    "desc": "关闭派遣管理面板（OCR 派遣管理标题 + OCR 右上角 ×）",
+                    "recognition": {
+                        "type": "And",
+                        "param": {
+                            "all_of": [
+                                {
+                                    "recognition": {
+                                        "type": "OCR",
+                                        "param": {
+                                            "roi": [
+                                                100,
+                                                90,
+                                                280,
+                                                70
+                                            ],
+                                            "expected": [
+                                                "派遣管理",
+                                                "派遣管理"
+                                            ],
+                                            "threshold": 0.6
+                                        }
+                                    }
+                                },
+                                "LogisticsDispatchCloseX"
+                            ],
+                            "box_index": 1
+                        }
+                    },
                     "action": "Click",
-                    "target": [
-                        1196,
-                        47
-                    ],
+                    "target": true,
                     "post_delay": 1500,
                     "next": [
                         "LogisticsDispatchAfterClaim"
@@ -498,48 +488,72 @@
                     ]
                 },
                 "LogisticsDispatchExitSameCityMap": {
-                    "desc": "同城派送地图：点击右上角 X",
-                    "recognition": "OCR",
-                    "roi": [
-                        60,
-                        75,
-                        190,
-                        50
-                    ],
-                    "expected": [
-                        "今日派送",
-                        "今日派送"
-                    ],
-                    "threshold": 0.6,
+                    "desc": "同城派送地图：OCR 今日派送标题 + OCR 右上角 × 退出",
+                    "recognition": {
+                        "type": "And",
+                        "param": {
+                            "all_of": [
+                                {
+                                    "recognition": {
+                                        "type": "OCR",
+                                        "param": {
+                                            "roi": [
+                                                60,
+                                                75,
+                                                190,
+                                                50
+                                            ],
+                                            "expected": [
+                                                "今日派送",
+                                                "今日派送"
+                                            ],
+                                            "threshold": 0.6
+                                        }
+                                    }
+                                },
+                                "LogisticsDispatchCloseX"
+                            ],
+                            "box_index": 1
+                        }
+                    },
                     "action": "Click",
-                    "target": [
-                        1203,
-                        49
-                    ],
+                    "target": true,
                     "post_delay": 1500,
                     "next": [
                         "LogisticsDispatchMapExit"
                     ]
                 },
                 "LogisticsDispatchExitMainMap": {
-                    "desc": "大地图界面（右下异象委托）：点击右上角 X 回大世界",
-                    "recognition": "OCR",
-                    "roi": [
-                        1115,
-                        640,
-                        150,
-                        50
-                    ],
-                    "expected": [
-                        "异象委托",
-                        "異象委託"
-                    ],
-                    "threshold": 0.5,
+                    "desc": "大地图界面：OCR 异象委托标题 + OCR 右上角 × 回大世界",
+                    "recognition": {
+                        "type": "And",
+                        "param": {
+                            "all_of": [
+                                {
+                                    "recognition": {
+                                        "type": "OCR",
+                                        "param": {
+                                            "roi": [
+                                                1115,
+                                                640,
+                                                150,
+                                                50
+                                            ],
+                                            "expected": [
+                                                "异象委托",
+                                                "異象委託"
+                                            ],
+                                            "threshold": 0.5
+                                        }
+                                    }
+                                },
+                                "LogisticsDispatchCloseX"
+                            ],
+                            "box_index": 1
+                        }
+                    },
                     "action": "Click",
-                    "target": [
-                        1203,
-                        49
-                    ],
+                    "target": true,
                     "post_delay": 1500,
                     "next": [
                         "LogisticsDispatchMapExit"
@@ -551,6 +565,55 @@
                     "action": "DoNothing",
                     "focus": {
                         "Node.Action.Succeeded": "自动物流派遣：完成"
+                    }
+                },
+                "LogisticsDispatchOpenManageClick": {
+                    "desc": "同城派送地图：OCR 派遣管理并点击 OCR 识别框",
+                    "recognition": "OCR",
+                    "roi": [
+                        60,
+                        605,
+                        270,
+                        65
+                    ],
+                    "expected": [
+                        "派遣管理",
+                        "派遣管理"
+                    ],
+                    "threshold": 0.6,
+                    "action": "Click",
+                    "post_delay": 1800,
+                    "next": [
+                        "LogisticsDispatchClaimAll",
+                        "LogisticsDispatchClaimAllFixed",
+                        "LogisticsDispatchAfterClaim"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "打开派遣管理"
+                    }
+                },
+                "LogisticsDispatchCloseX": {
+                    "desc": "Android: 物流/地图界面右上角关闭按钮 ×（OCR）",
+                    "recognition": {
+                        "type": "OCR",
+                        "param": {
+                            "roi": [
+                                1150,
+                                0,
+                                130,
+                                100
+                            ],
+                            "expected": [
+                                "×",
+                                "✕",
+                                "✖",
+                                "╳",
+                                "^\\s*[xX]\\s*$",
+                                "关闭",
+                                "關閉"
+                            ],
+                            "threshold": 0.3
+                        }
                     }
                 }
             }

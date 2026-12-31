@@ -131,6 +131,7 @@
     "import": [
         // group:Daily
         "resource/tasks/StartGame.json",
+        "resource/tasks/CloseGame.json",
         "resource/tasks/ClaimRewards.json",
         // group:CityTycoon
         "resource/tasks/Furniture.json",
