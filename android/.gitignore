@@ -3,6 +3,8 @@
 .maafw/
 agent-dist/
 pi/
+.pi.staging/
+.build.lock
 *.log
 
 # MaaFwApp host fetched at build time (build_android.py)

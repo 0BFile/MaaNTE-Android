@@ -26,12 +26,14 @@ and models.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import shutil
 import subprocess
 import sys
 import tarfile
+import urllib.parse
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -54,6 +56,26 @@ HOST_PATCH = ANDROID / "host-patches" / "maafwapp-1736e50dee.patch"
 DEFAULT_VERSION_CODE = "1"
 DEFAULT_VERSION_NAME = "0.1.0-android"
 DEFAULT_PROXY = os.environ.get("GH_PROXY", "https://ghfast.top/")
+SKIP_DOWNLOAD = False
+
+REQUIRED_MAA_LIBS = (
+    "libfastdeploy_ppocr.so",
+    "libMaaAdbControlUnit.so",
+    "libMaaAgentClient.so",
+    "libMaaAgentServer.so",
+    "libMaaAndroidNativeControlUnit.so",
+    "libMaaCustomControlUnit.so",
+    "libMaaFramework.so",
+    "libMaaIOSControlUnit.so",
+    "libMaaRecordControlUnit.so",
+    "libMaaReplayControlUnit.so",
+    "libMaaToolkit.so",
+    "libMaaUtils.so",
+    "libncnn.so",
+    "libonnxruntime.so",
+    "libopencv_world4.so",
+    "libxdb_client.so",
+)
 
 MAAFW_URL = (
     "https://github.com/MaaXYZ/MaaFramework/releases/download/"
@@ -103,6 +125,95 @@ def log(message: str) -> None:
     print(f"[android] {message}", flush=True)
 
 
+def _redact_url(url: str) -> str:
+    """Strip credentials, query and fragment before logging a URL."""
+    try:
+        parts = urllib.parse.urlsplit(url)
+        if not parts.scheme or not parts.netloc:
+            return "<url>"
+        host = parts.hostname or ""
+        if parts.port:
+            host = f"{host}:{parts.port}"
+        query = "<redacted>" if parts.query else ""
+        return urllib.parse.urlunsplit((parts.scheme, host, parts.path, query, ""))
+    except Exception:
+        return "<url>"
+
+
+def _safe_extract_tar(archive: Path, dest: Path) -> None:
+    """Extract a tar archive after rejecting path traversal and links."""
+    dest = dest.resolve()
+    with tarfile.open(archive, "r:gz") as tf:
+        members = []
+        for member in tf.getmembers():
+            if member.issym() or member.islnk():
+                raise SystemExit(
+                    f"unsafe link in archive: {member.name} -> {member.linkname}"
+                )
+            name = member.name.replace("\\", "/")
+            if name.startswith("/") or ":" in name.split("/")[0]:
+                raise SystemExit(f"unsafe absolute path in archive: {member.name}")
+            target = (dest / member.name).resolve()
+            try:
+                target.relative_to(dest)
+            except ValueError:
+                raise SystemExit(f"unsafe path traversal in archive: {member.name}")
+            members.append(member)
+        try:
+            tf.extractall(dest, members=members, filter="data")
+        except TypeError:  # Python < 3.12 has no filter argument
+            tf.extractall(dest, members=members)
+
+
+@contextlib.contextmanager
+def build_lock():
+    """Prevent concurrent builds sharing android/host, android/pi and outputs."""
+    lock_path = ANDROID / ".build.lock"
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    handle = lock_path.open("a+b")
+    locked = False
+    try:
+        handle.seek(0)
+        handle.write(b"\0")
+        handle.flush()
+        handle.seek(0)
+        if os.name == "nt":
+            import msvcrt
+
+            try:
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            except OSError:
+                raise SystemExit(
+                    f"another android build is already running (lock: {lock_path})"
+                )
+        else:
+            import fcntl
+
+            try:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                raise SystemExit(
+                    f"another android build is already running (lock: {lock_path})"
+                )
+        locked = True
+        yield
+    finally:
+        if locked:
+            try:
+                handle.seek(0)
+                if os.name == "nt":
+                    import msvcrt
+
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+                else:
+                    import fcntl
+
+                    fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+            except OSError:
+                pass
+        handle.close()
+
+
 def run(cmd: list[str], cwd: Path | None = None) -> None:
     log("RUN: " + " ".join(str(part) for part in cmd))
     result = subprocess.run(cmd, cwd=cwd)
@@ -115,12 +226,15 @@ def download(url: str, dest: Path) -> None:
     if dest.is_file() and dest.stat().st_size > 1024:
         log(f"cached {dest.name}")
         return
+    if SKIP_DOWNLOAD:
+        raise SystemExit(f"--skip-download: cached file is missing: {dest}")
     candidates = [url]
     if ("github.com/" in url or "githubusercontent.com/" in url) and DEFAULT_PROXY:
         candidates.insert(0, DEFAULT_PROXY.rstrip("/") + "/" + url)
     last: Exception | None = None
     for candidate in candidates:
-        log(f"download {candidate}")
+        shown = _redact_url(candidate)
+        log(f"download {shown}")
         part = dest.with_suffix(dest.suffix + ".part")
         try:
             request = urllib.request.Request(candidate, headers={"User-Agent": "MaaNTE-Android"})
@@ -131,8 +245,9 @@ def download(url: str, dest: Path) -> None:
         except Exception as exc:  # noqa: BLE001 - try the next mirror
             last = exc
             part.unlink(missing_ok=True)
-            log(f"  failed: {exc}")
-    raise SystemExit(f"could not download {url}: {last}")
+            detail = str(exc).replace(candidate, shown)
+            log(f"  failed: {detail}")
+    raise SystemExit(f"could not download {_redact_url(url)}: {last}")
 
 
 def sdk_dir() -> Path:
@@ -169,11 +284,7 @@ def fetch_host() -> None:
     archive = CACHE / f"MaaFwApp-{MAAFWAPP_COMMIT[:10]}.tar.gz"
     download(MAAFWAPP_ARCHIVE_URL, archive)
     log("extracting MaaFwApp host")
-    with tarfile.open(archive, "r:gz") as tf:
-        try:
-            tf.extractall(CACHE, filter="data")
-        except TypeError:  # Python < 3.12 has no filter argument
-            tf.extractall(CACHE)
+    _safe_extract_tar(archive, CACHE)
     extracted = CACHE / f"MaaFwApp-{MAAFWAPP_COMMIT}"
     if not extracted.is_dir():
         raise SystemExit(f"MaaFwApp archive did not unpack to {extracted}")
@@ -208,34 +319,78 @@ def prepare_project() -> None:
         download("https://raw.githubusercontent.com/" + remote, ROOT / relative)
 
     log("staging PI assets")
+    staging = ANDROID / ".pi.staging"
+    if staging.exists():
+        shutil.rmtree(staging)
+    staging.mkdir(parents=True)
+    try:
+        shutil.copy2(ROOT / "assets" / "interface.json", staging / "interface.json")
+        shutil.copy2(ROOT / "assets" / "logo.png", staging / "logo.png")
+        ignore = shutil.ignore_patterns("__pycache__", "*.pyc", ".git", ".venv")
+        shutil.copytree(ROOT / "assets" / "resource", staging / "resource", ignore=ignore)
+        shutil.copytree(ROOT / "agent", staging / "agent", ignore=ignore)
+    except Exception:
+        shutil.rmtree(staging, ignore_errors=True)
+        raise
     if PI.exists():
         shutil.rmtree(PI)
-    PI.mkdir(parents=True)
-    shutil.copy2(ROOT / "assets" / "interface.json", PI / "interface.json")
-    shutil.copy2(ROOT / "assets" / "logo.png", PI / "logo.png")
-    ignore = shutil.ignore_patterns("__pycache__", "*.pyc", ".git", ".venv")
-    shutil.copytree(ROOT / "assets" / "resource", PI / "resource", ignore=ignore)
-    shutil.copytree(ROOT / "agent", PI / "agent", ignore=ignore)
+    staging.rename(PI)
+
+
+def validate_staged_pi() -> None:
+    required = [
+        PI / "interface.json",
+        PI / "logo.png",
+        PI / "resource" / "base",
+        PI / "agent" / "main.py",
+    ]
+    missing = [str(p) for p in required if not p.exists()]
+    if missing:
+        raise SystemExit(
+            "--skip-prepare requires a complete android/pi staging; missing: "
+            + ", ".join(missing)
+        )
 
 
 def deploy_maa_framework() -> None:
     archive = CACHE / f"MAA-android-aarch64-{MAAFW_VERSION}.zip"
-    download(MAAFW_URL, archive)
     dest = HOST / "app" / "src" / "main" / "jniLibs" / "arm64-v8a"
-    if dest.is_dir() and any(dest.glob("libMaaFramework.so")):
+    version_file = HOST / ".maafwversion"
+    deployed_version = (
+        version_file.read_text(encoding="utf-8").strip()
+        if version_file.is_file()
+        else ""
+    )
+    deployed_complete = (
+        dest.is_dir()
+        and deployed_version == MAAFW_VERSION
+        and all(
+            (dest / name).is_file() and (dest / name).stat().st_size > 0
+            for name in REQUIRED_MAA_LIBS
+        )
+    )
+    if deployed_complete:
         log("MaaFramework native libraries already deployed")
-    else:
-        log("deploying MaaFramework native libraries")
-        dest.mkdir(parents=True, exist_ok=True)
-        with zipfile.ZipFile(archive) as zf:
-            for info in zf.infolist():
-                parts = Path(info.filename).parts
-                if info.is_dir() or not info.filename.endswith(".so"):
-                    continue
-                if "plugins" in parts[:-1] or parts[-1] == "libc++_shared.so":
-                    continue
-                (dest / parts[-1]).write_bytes(zf.read(info))
-    (HOST / ".maafwversion").write_text(MAAFW_VERSION + "\n", encoding="utf-8")
+        return
+    download(MAAFW_URL, archive)
+    log("deploying MaaFramework native libraries")
+    dest.mkdir(parents=True, exist_ok=True)
+    found: set[str] = set()
+    with zipfile.ZipFile(archive) as zf:
+        for info in zf.infolist():
+            parts = Path(info.filename).parts
+            if info.is_dir() or not info.filename.endswith(".so"):
+                continue
+            if "plugins" in parts[:-1] or parts[-1] == "libc++_shared.so":
+                continue
+            if parts[-1] not in REQUIRED_MAA_LIBS:
+                continue
+            (dest / parts[-1]).write_bytes(zf.read(info))
+            found.add(parts[-1])
+    missing = [name for name in REQUIRED_MAA_LIBS if name not in found]
+    if missing:
+        raise SystemExit(f"MaaFramework archive missing libraries: {missing}")
+    version_file.write_text(MAAFW_VERSION + "\n", encoding="utf-8")
 
 
 WHEEL_FILES = [
@@ -363,27 +518,33 @@ def main() -> None:
     )
     args = parser.parse_args()
 
+    global SKIP_DOWNLOAD
+    SKIP_DOWNLOAD = bool(args.skip_download)
     CACHE.mkdir(parents=True, exist_ok=True)
-    fetch_host()
-    if not args.skip_prepare:
-        prepare_project()
-    deploy_maa_framework()
-    if not (HOST / "app" / "src" / "main" / "jniLibs" / "arm64-v8a" / "libMaaFramework.so").is_file():
-        raise SystemExit("MaaFramework deployment failed")
-    if not args.skip_agent:
-        build_agent()
-    prepare_agent_libs()
-    if not (AGENT_DIST / "arm64-v8a" / "bundle" / "bin" / "python3").is_file():
-        raise SystemExit(f"agent runtime missing: {AGENT_DIST / 'arm64-v8a' / 'bundle' / 'bin' / 'python3'}")
-    configure_host(args.version_code, args.version_name)
-    apk = build_apk()
+    with build_lock():
+        fetch_host()
+        if not args.skip_prepare:
+            prepare_project()
+        else:
+            validate_staged_pi()
+        deploy_maa_framework()
+        jni_dir = HOST / "app" / "src" / "main" / "jniLibs" / "arm64-v8a"
+        if not all((jni_dir / name).is_file() for name in REQUIRED_MAA_LIBS):
+            raise SystemExit("MaaFramework deployment failed")
+        if not args.skip_agent:
+            build_agent()
+        prepare_agent_libs()
+        if not (AGENT_DIST / "arm64-v8a" / "bundle" / "bin" / "python3").is_file():
+            raise SystemExit(f"agent runtime missing: {AGENT_DIST / 'arm64-v8a' / 'bundle' / 'bin' / 'python3'}")
+        configure_host(args.version_code, args.version_name)
+        apk = build_apk()
 
-    out_dir = Path(args.output_dir).expanduser().resolve()
-    out_dir.mkdir(parents=True, exist_ok=True)
-    out = out_dir / "MaaNTE-Android-debug.apk"
-    shutil.copy2(apk, out)
-    log(f"APK: {out} ({out.stat().st_size / (1024 * 1024):.1f} MiB)")
-    print(json.dumps({"apk": str(out), "size": out.stat().st_size}, ensure_ascii=False))
+        out_dir = Path(args.output_dir).expanduser().resolve()
+        out_dir.mkdir(parents=True, exist_ok=True)
+        out = out_dir / "MaaNTE-Android-debug.apk"
+        shutil.copy2(apk, out)
+        log(f"APK: {out} ({out.stat().st_size / (1024 * 1024):.1f} MiB)")
+        print(json.dumps({"apk": str(out), "size": out.stat().st_size}, ensure_ascii=False))
 
 
 if __name__ == "__main__":

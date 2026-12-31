@@ -13,6 +13,8 @@ from .maa_keyboard import MaaKeyboardBridge
 from .midi_processor import MidiProcessor
 from . import key_mapping
 
+IS_ANDROID = sys.platform == "android" or hasattr(sys, "getandroidapilevel")
+
 DEFAULT_SPEED = 1.0
 DEFAULT_TRANSPOSE = 0
 DEFAULT_COUNTDOWN = 1
@@ -96,7 +98,7 @@ class AutoPianoPlayer:
             return 0
 
         self.sleep_interruptibly(context, DEFAULT_COUNTDOWN)
-        use_controller = settings.instrument == "guitar" or sys.platform == "android"
+        use_controller = settings.instrument == "guitar" or IS_ANDROID
         # Android 没有 Win32 消息循环，钢琴同样走 Maa 控制器的按键注入。
         if use_controller:
             # 吉他使用当前控制器的键盘输入方式，避免固定 PostMessage 忽略 Seize 配置。

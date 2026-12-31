@@ -579,8 +579,8 @@ def main():
     if sys.platform.startswith("win"):
         _check_admin_privilege()
 
-    # 如果是Linux系统或开发模式，启动虚拟环境
-    if sys.platform.startswith("linux") or is_dev_mode:
+    # 如果是Linux系统或开发模式，启动虚拟环境；Android 使用打包内置运行时，不进入 venv
+    if not IS_ANDROID and (sys.platform.startswith("linux") or is_dev_mode):
         ensure_venv_and_relaunch_if_needed()
 
     if IS_ANDROID:
