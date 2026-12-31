@@ -339,5 +339,7 @@
     "task_new_volleyball_after_match": "試合後の行動",
     "task_new_volleyball_after_match_desc": "各試合終了後に再開するか離脱するか選択",
     "task_new_volleyball_after_match_restart": "再開",
-    "task_new_volleyball_after_match_leave": "離脱"
+    "task_new_volleyball_after_match_leave": "離脱",
+    "task_logistics_dispatch_label": "物流派遣自動化",
+    "task_logistics_dispatch_desc": "都市ホビー → 同城派送 → 派遣管理：まず一括精算し、星の多い注文から優先してドライバーを派遣、派遣可能な注文がなければ更新を試して大世界へ戻ります。"
 }

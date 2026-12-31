@@ -339,5 +339,7 @@
     "task_new_volleyball_after_match": "赛后行为",
     "task_new_volleyball_after_match_desc": "每场比赛结束后选择重新开始刷货币或直接离开",
     "task_new_volleyball_after_match_restart": "重新开始",
-    "task_new_volleyball_after_match_leave": "离开"
+    "task_new_volleyball_after_match_leave": "离开",
+    "task_logistics_dispatch_label": "自动物流派遣",
+    "task_logistics_dispatch_desc": "都市闲趣 → 同城派送 → 派遣管理：优先全部结算；按订单星数从高到低自动派遣司机；没有可派遣订单时尝试刷新；结束回大世界。"
 }

@@ -339,5 +339,7 @@
     "task_new_volleyball_after_match": "After Match",
     "task_new_volleyball_after_match_desc": "Choose to restart or leave after each match",
     "task_new_volleyball_after_match_restart": "Restart",
-    "task_new_volleyball_after_match_leave": "Leave"
+    "task_new_volleyball_after_match_leave": "Leave",
+    "task_logistics_dispatch_label": "Auto logistics dispatch",
+    "task_logistics_dispatch_desc": "City Hobbies → Same-City Delivery → Dispatch Management: settle all first, dispatch drivers to highest-star orders first, try refreshing when no dispatchable order remains, then return to the open world."
 }

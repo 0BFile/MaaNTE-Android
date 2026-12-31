@@ -41,6 +41,7 @@ from .auto_volleyball_play import *
 from .lucky_star_round import *
 from .PickWalletRunAll import *
 from .Common.platform_overrides import *
+from .LogisticsDispatch.auto_dispatch import *
 
 __all__ = [
     "AutoMakeCoffee",
@@ -115,4 +116,5 @@ __all__ = [
     "LuckyStarRoundGate",
     "LuckyStarRetryOrFinish",
     "PickWalletRunAll",
+    "LogisticsAutoDispatch",
 ]

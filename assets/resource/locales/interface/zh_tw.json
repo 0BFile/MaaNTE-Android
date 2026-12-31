@@ -339,5 +339,7 @@
     "task_new_volleyball_after_match": "賽後行為",
     "task_new_volleyball_after_match_desc": "每場比賽結束後選擇重新開始刷貨幣或直接離開",
     "task_new_volleyball_after_match_restart": "重新開始",
-    "task_new_volleyball_after_match_leave": "離開"
+    "task_new_volleyball_after_match_leave": "離開",
+    "task_logistics_dispatch_label": "自動物流派遣",
+    "task_logistics_dispatch_desc": "都市閒趣 → 同城派送 → 派遣管理：優先全部結算；按訂單星數從高到低自動派遣司機；沒有可派遣訂單時嘗試刷新；結束回大世界。"
 }
