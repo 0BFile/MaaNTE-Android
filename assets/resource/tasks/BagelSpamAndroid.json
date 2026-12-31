@@ -219,7 +219,6 @@
                     "next": [
                         "BagelSpamAndroidCheckDailyPublishCount",
                         "BagelSpamAndroidClickPublishContent",
-                        "BagelSpamAndroidClickPublishContentFallback",
                         "BagelSpamAndroidExitTask"
                     ],
                     "focus": {
@@ -466,7 +465,7 @@
                     }
                 },
                 "BagelSpamAndroidSubmitPost": {
-                    "desc": "点击右下角发布按钮（OCR 发布）",
+                    "desc": "点击右下角发布按钮（OCR 发布；target_offset 上移并缩短，避开正文输入后屏幕底部 y>=652 的白色输入条，实测 OCR 框 y630..655 随机点 y654 会点到白条导致不发布）",
                     "recognition": {
                         "type": "OCR",
                         "param": {
@@ -488,6 +487,12 @@
                     },
                     "action": "Click",
                     "target": true,
+                    "target_offset": [
+                        0,
+                        -2,
+                        0,
+                        -10
+                    ],
                     "pre_delay": 500,
                     "post_wait_freezes": 500,
                     "post_delay": 1000,
@@ -499,13 +504,53 @@
                     }
                 },
                 "BagelSpamAndroidRepeatPublishDelay": {
-                    "desc": "等待发布动画结束回贝果主页后继续下一轮",
+                    "desc": "等待发布动画结束回贝果主页后继续下一轮；若 3.5s 后仍在发布页（发布未生效）则走 OCR 重试点击",
                     "recognition": "DirectHit",
                     "action": "DoNothing",
                     "post_delay": 3500,
                     "next": [
-                        "BagelSpamAndroidClickRelease"
+                        "BagelSpamAndroidClickRelease",
+                        "BagelSpamAndroidSubmitPostRetry"
                     ]
+                },
+                "BagelSpamAndroidSubmitPostRetry": {
+                    "desc": "发布后仍在发布页时的重试点击（OCR 发布框安全区上移，避开底部白色输入条；max_hit=2 限次）",
+                    "recognition": {
+                        "type": "OCR",
+                        "param": {
+                            "roi": [
+                                1080,
+                                620,
+                                185,
+                                50
+                            ],
+                            "expected": [
+                                "发布",
+                                "發佈",
+                                "(?i)Publish",
+                                "投稿",
+                                "게시"
+                            ],
+                            "threshold": 0.3
+                        }
+                    },
+                    "max_hit": 2,
+                    "action": "Click",
+                    "target": true,
+                    "target_offset": [
+                        0,
+                        -2,
+                        0,
+                        -10
+                    ],
+                    "post_wait_freezes": 500,
+                    "post_delay": 1000,
+                    "next": [
+                        "BagelSpamAndroidRepeatPublishDelay"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "发布帖子（重试）"
+                    }
                 },
                 "BagelSpamAndroidExitTask": {
                     "desc": "退出任务：先用贝果关闭 X 模板逐层关闭发布页/主页，再交 SceneAnyEnterWorld 从手机菜单回大世界（避免通用 SceneExitDefault Esc 兜底）",
@@ -837,7 +882,7 @@
                     }
                 },
                 "BagelSpamAndroidClickPublishContentFallback": {
-                    "desc": "选择发布内容兜底（固定点 270,380）",
+                    "desc": "选择发布内容兜底（固定点 270,380；已从 ClickRelease.next 移除：发布次数=max_hit 用尽后会误走此 DirectHit 兜底并继续发帖，现由 ExitTask 正常退出）",
                     "recognition": "DirectHit",
                     "action": {
                         "type": "Custom",
@@ -965,7 +1010,7 @@
                     }
                 },
                 "BagelSpamAndroidSubmitPostFallback": {
-                    "desc": "发布按钮兜底（固定点 1173,644）",
+                    "desc": "发布按钮兜底（固定点 1173,644，位于底部白色输入条 y>=652 之上）",
                     "recognition": "DirectHit",
                     "action": {
                         "type": "Custom",
