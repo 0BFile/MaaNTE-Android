@@ -339,5 +339,7 @@
     "task_new_volleyball_after_match": "賽後行為",
     "task_new_volleyball_after_match_desc": "每場比賽結束後選擇重新開始刷貨幣或直接離開",
     "task_new_volleyball_after_match_restart": "重新開始",
-    "task_new_volleyball_after_match_leave": "離開"
+    "task_new_volleyball_after_match_leave": "離開",
+    "task_close_game_label": "關閉遊戲",
+    "task_close_game_desc": "關閉目標應用（強制停止《異環》遊戲用戶端）"
 }

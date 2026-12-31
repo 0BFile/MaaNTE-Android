@@ -339,5 +339,7 @@
     "task_new_volleyball_after_match": "After Match",
     "task_new_volleyball_after_match_desc": "Choose to restart or leave after each match",
     "task_new_volleyball_after_match_restart": "Restart",
-    "task_new_volleyball_after_match_leave": "Leave"
+    "task_new_volleyball_after_match_leave": "Leave",
+    "task_close_game_label": "Close game",
+    "task_close_game_desc": "Close the target app (force-stop Neverness to Everness)"
 }

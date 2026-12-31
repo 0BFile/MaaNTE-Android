@@ -339,5 +339,7 @@
     "task_new_volleyball_after_match": "경기 후 행동",
     "task_new_volleyball_after_match_desc": "매 경기 종료 후 재시작 또는 종료 선택",
     "task_new_volleyball_after_match_restart": "재시작",
-    "task_new_volleyball_after_match_leave": "종료"
+    "task_new_volleyball_after_match_leave": "종료",
+    "task_close_game_label": "게임 종료",
+    "task_close_game_desc": "대상 앱 종료(Neverness to Everness 강제 중지)"
 }
