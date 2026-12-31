@@ -202,7 +202,8 @@
                 "BidKingHammerEntrance": {
                     "desc": "自动即刻落槌入口：导航到大厅后切 0 入场费会场",
                     "recognition": "DirectHit",
-                    "action": "DoNothing",
+                    "action": "Custom",
+                    "custom_action": "bidking_loop_reset",
                     "next": [
                         "[JumpBack]BidKingNavEnsureCityTycoon",
                         "BidKingHammerSelectRoom"
@@ -342,8 +343,7 @@
                         "BidKingHammerBidOpen",
                         "BidKingHammerExit",
                         "BidKingHammerSkip",
-                        "BidKingHammerStart",
-                        "BidKingHammerLoopDone"
+                        "BidKingHammerExitGate"
                     ]
                 },
                 "BidKingHammerBidOpen": {
@@ -466,8 +466,7 @@
                         "BidKingHammerExit",
                         "BidKingHammerSkip",
                         "BidKingHammerBidOpen",
-                        "BidKingHammerStart",
-                        "BidKingHammerLoopDone"
+                        "BidKingHammerExitGate"
                     ]
                 },
                 "BidKingHammerSkip": {
@@ -509,8 +508,7 @@
                         "BidKingHammerExit",
                         "BidKingHammerExitFallback",
                         "BidKingHammerBidOpen",
-                        "BidKingHammerStart",
-                        "BidKingHammerLoopDone"
+                        "BidKingHammerExitGate"
                     ]
                 },
                 "BidKingHammerExit": {
@@ -559,6 +557,29 @@
                     "focus": {
                         "Node.Action.Succeeded": "达到循环次数，任务结束"
                     }
+                },
+                "BidKingHammerExitGate": {
+                    "desc": "大厅「开始匹配」出现时按成功退出（退出→大厅）次数计次：未达上限继续开始匹配，达到上限进入 LoopDone 结束（不再按点击入场次数计次）",
+                    "recognition": "OCR",
+                    "roi": [
+                        900,
+                        620,
+                        300,
+                        80
+                    ],
+                    "expected": [
+                        "开始匹配",
+                        "開始匹配"
+                    ],
+                    "threshold": 0.6,
+                    "action": "Custom",
+                    "custom_action": "bidking_exit_gate",
+                    "custom_action_param": {
+                        "count": 9999
+                    },
+                    "next": [
+                        "BidKingHammerLoopDone"
+                    ]
                 },
                 "BidKingHammerExitFallback": {
                     "desc": "结算第二阶段「退出」按钮兜底（OCR「退出.*」低阈值 0.5 或第二阶段独有「分享到呗果」任一命中 → 点不随机固定点 [1139,662]；第一阶段只有「跳过动画」两者均不会命中；fallback_click 记录 FALLBACK_CLICK）",
@@ -667,11 +688,10 @@
                 }
             ],
             "pipeline_override": {
-                "BidKingGiveUpStart": {
-                    "max_hit": "{count}"
-                },
-                "BidKingHammerStart": {
-                    "max_hit": "{count}"
+                "BidKingHammerExitGate": {
+                    "custom_action_param": {
+                        "count": "{count}"
+                    }
                 }
             }
         }
