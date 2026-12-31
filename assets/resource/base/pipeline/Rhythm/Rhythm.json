@@ -104,15 +104,9 @@
         ]
     },
     "RhythmDismissResults": {
-        "desc": "退出结算界面",
-        "action": {
-            "type": "ClickKey",
-            "param": {
-                "key": [
-                    27
-                ]
-            }
-        },
+        "desc": "退出结算界面（Android: scene_exit_default 先 OCR/模板识别关闭 X，失败才 Esc 兜底并记录 FALLBACK_CLICK；桌面端仍为 Esc）",
+        "action": "Custom",
+        "custom_action": "scene_exit_default",
         "post_delay": 800,
         "next": [
             "RhythmRepeatCheck"

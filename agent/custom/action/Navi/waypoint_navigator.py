@@ -31,6 +31,10 @@ _SLOW_UPDATE_SECONDS = 0.40
 # 仅用于视觉模式原地对齐转向；正常行走转向仍用 turn_pixels_per_degree 的保守换算，
 # 避免改动已跑通的其他路线的手感。
 _ANDROID_VISION_ALIGN_PPD = 2.7
+# 视觉模式下距目标很近时，若朝向偏差仍很大，继续按住 W 边转边前进会绕目标兜圈
+# （小地图坐标量化 + 箭头朝向反馈慢，实测在 (3524,5223) 连续 33 次 moving 不收敛）。
+# 此距离内大偏差先松开 W 原地对正 + 短脉冲刷新箭头，再继续走。
+_VISUAL_CLOSE_ALIGN_DISTANCE = 12.0
 # 持续卡住多久后执行一次绕障动作（后退 + 侧向斜走），替代单纯后退。
 _STUCK_ESCAPE_SECONDS = 3.0
 _STUCK_ESCAPE_INTERVAL = 3.0
@@ -539,6 +543,43 @@ class WaypointNavigator:
                         return False
                     self.sleep_remaining(started)
                     continue
+            # 视觉模式近距离大角度偏差：不能继续按住 W 边转镜头（会绕近处目标兜圈）。
+            # 与 vision_align 相同，先松开 W 原地转镜头，再短脉冲前进刷新小地图箭头。
+            if (
+                location.camera_heading is None
+                and not self.vision_align_before_move
+                and distance <= _VISUAL_CLOSE_ALIGN_DISTANCE
+                and abs(angle_delta) > self.vision_align_threshold
+            ):
+                turn_degrees = self.turn_pid.update(
+                    angle_delta, now_stuck, heading=angle.angle
+                )
+                turn_dx = int(round(turn_degrees * _ANDROID_VISION_ALIGN_PPD))
+                logger.info(
+                    "WaypointNavigator close visual align turn: target=%s current=%s "
+                    "distance=%.1f heading=%.1f angle_delta=%.1f turn=%.1f dx=%d",
+                    target,
+                    location.point,
+                    distance,
+                    angle.angle,
+                    angle_delta,
+                    turn_degrees,
+                    turn_dx,
+                )
+                self.release_forward()
+                if turn_dx != 0:
+                    look_relative(
+                        self.controller, turn_dx, 0, steps=8, duration=0.12
+                    )
+                self.pulse_forward(self.vision_align_pulse)
+                progress_anchor = None
+                progress_since = time.monotonic()
+                if not self.sleep_interruptible(self.vision_align_settle):
+                    self.release()
+                    self.last_stop_reason = "stopped"
+                    return False
+                self.sleep_remaining(started)
+                continue
             # 原地转身后多对准一点再恢复前进，避免在 35° 附近反复松按 W。
             move_threshold = (
                 self.resume_forward_degrees if turn_in_place else self.max_turn_degrees

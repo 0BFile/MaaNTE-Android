@@ -18,13 +18,16 @@
             ],
             "pipeline_override": {
                 "BagelSpamAndroidEntrance": {
-                    "desc": "贝果灌水入口：确保进入手机菜单后打开相机/贝果",
+                    "desc": "贝果灌水入口：已在手机菜单则直接打开相机/贝果；在大世界用手机图标模板进菜单；先清残留贝果页，其余界面交 SceneAnyEnterWorld 清层（不再用 SceneAnyEnterEscMenu 的 Esc 兜底开菜单）",
                     "recognition": "DirectHit",
                     "action": "DoNothing",
                     "next": [
                         "BagelSpamAndroidOpenCamera",
                         "BagelSpamAndroidOpenCameraFallback",
-                        "[JumpBack]SceneAnyEnterEscMenu"
+                        "BagelSpamAndroidOpenPhoneMenu",
+                        "BagelSpamAndroidOpenPhoneMenuFallback",
+                        "BagelSpamAndroidEntryCloseBagelPage",
+                        "[JumpBack]SceneAnyEnterWorld"
                     ],
                     "focus": {
                         "Node.Action.Succeeded": "贝果灌水：开始"
@@ -129,7 +132,7 @@
                     }
                 },
                 "BagelSpamAndroidClosePreview": {
-                    "desc": "关闭拍照预览页（OCR 右上角 ×）",
+                    "desc": "关闭拍照预览页（模板识别右上角深色圆形关闭 X）",
                     "recognition": {
                         "type": "And",
                         "param": {
@@ -150,7 +153,7 @@
                     }
                 },
                 "BagelSpamAndroidCloseCamera": {
-                    "desc": "关闭相机界面回手机菜单（OCR 右上角 ×）",
+                    "desc": "关闭相机界面回手机菜单（模板识别右上角深色圆形关闭 X）",
                     "recognition": {
                         "type": "And",
                         "param": {
@@ -505,15 +508,45 @@
                     ]
                 },
                 "BagelSpamAndroidExitTask": {
-                    "desc": "退出任务，返回大世界",
+                    "desc": "退出任务：先用贝果关闭 X 模板逐层关闭发布页/主页，再交 SceneAnyEnterWorld 从手机菜单回大世界（避免通用 SceneExitDefault Esc 兜底）",
                     "recognition": "DirectHit",
                     "action": "DoNothing",
                     "next": [
+                        "BagelSpamAndroidExitCloseBagelPage",
                         "SceneAnyEnterWorld"
                     ],
                     "focus": {
                         "Node.Action.Succeeded": "贝果灌水：完成"
                     }
+                },
+                "BagelSpamAndroidExitCloseBagelPage": {
+                    "desc": "退出前关闭贝果发布页/主页/选图页右上角 X（模板：浅灰圆 X + 深色圆 X）；无 X 后交 SceneAnyEnterWorld 关闭手机菜单回大世界",
+                    "recognition": {
+                        "type": "TemplateMatch",
+                        "param": {
+                            "roi": [
+                                1150,
+                                0,
+                                130,
+                                100
+                            ],
+                            "template": [
+                                "BagelSpam/bagel_close.png",
+                                "BagelSpam/close_dark_x.png"
+                            ],
+                            "green_mask": true,
+                            "threshold": 0.8,
+                            "order_by": "Score"
+                        }
+                    },
+                    "action": "Click",
+                    "target": true,
+                    "post_wait_freezes": 500,
+                    "post_delay": 1200,
+                    "next": [
+                        "BagelSpamAndroidExitCloseBagelPage",
+                        "SceneAnyEnterWorld"
+                    ]
                 },
                 "BagelSpamAndroidCameraButton": {
                     "desc": "Android: 手机菜单底部相机图标（模板取自安卓 1280x720 截图）",
@@ -550,10 +583,87 @@
                         }
                     }
                 },
-                "BagelSpamAndroidCloseX": {
-                    "desc": "Android: 右上角关闭按钮 ×（OCR，覆盖相机/拍照预览/发布/选图页）",
+                "BagelSpamAndroidPhoneButton": {
+                    "desc": "Android 大世界右上角手机菜单图标（green_mask 模板，复用 Common/Button/InWorld/PhoneAndroid.png；实测世界画面 0.99+，贝果/手机菜单 <0.33）",
                     "recognition": {
-                        "type": "OCR",
+                        "type": "TemplateMatch",
+                        "param": {
+                            "roi": [
+                                1160,
+                                15,
+                                120,
+                                70
+                            ],
+                            "template": "Common/Button/InWorld/PhoneAndroid.png",
+                            "green_mask": true,
+                            "threshold": 0.75,
+                            "order_by": "Score"
+                        }
+                    }
+                },
+                "BagelSpamAndroidOpenPhoneMenu": {
+                    "desc": "大世界右上角手机菜单图标（模板识别框点击，替代 SceneExitDefault Esc 兜底开手机菜单）",
+                    "recognition": {
+                        "type": "And",
+                        "param": {
+                            "all_of": [
+                                "InWorld",
+                                "BagelSpamAndroidPhoneButton"
+                            ],
+                            "box_index": 1
+                        }
+                    },
+                    "action": "Click",
+                    "target": true,
+                    "post_delay": 1500,
+                    "next": [
+                        "BagelSpamAndroidOpenCamera",
+                        "BagelSpamAndroidOpenCameraFallback"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "打开手机菜单"
+                    }
+                },
+                "BagelSpamAndroidOpenPhoneMenuFallback": {
+                    "desc": "大世界打开手机菜单兜底（手机图标模板未命中时固定点 1219,44，记录 FALLBACK_CLICK）",
+                    "recognition": {
+                        "type": "And",
+                        "param": {
+                            "all_of": [
+                                "InWorld"
+                            ]
+                        }
+                    },
+                    "action": {
+                        "type": "Custom",
+                        "param": {
+                            "custom_action": "fallback_click",
+                            "custom_action_param": {
+                                "action": {
+                                    "type": "Click",
+                                    "param": {
+                                        "target": [
+                                            1219,
+                                            44
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "post_delay": 1500,
+                    "next": [
+                        "BagelSpamAndroidOpenCamera",
+                        "BagelSpamAndroidOpenCameraFallback"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "打开手机菜单（兜底）"
+                    }
+                },
+                "BagelSpamAndroidEntryCloseBagelPage": {
+                    "desc": "入口清理残留贝果页：模板识别贝果/相机/预览页右上角关闭 X，逐层点掉后回入口（避免入口走 SceneExitDefault Esc 兜底）",
+                    "recognition": {
+                        "type": "TemplateMatch",
                         "param": {
                             "roi": [
                                 1150,
@@ -561,16 +671,39 @@
                                 130,
                                 100
                             ],
-                            "expected": [
-                                "×",
-                                "✕",
-                                "✖",
-                                "╳",
-                                "^\\s*[xX]\\s*$",
-                                "关闭",
-                                "關閉"
+                            "template": [
+                                "BagelSpam/bagel_close.png",
+                                "BagelSpam/close_dark_x.png"
                             ],
-                            "threshold": 0.3
+                            "green_mask": true,
+                            "threshold": 0.8,
+                            "order_by": "Score"
+                        }
+                    },
+                    "action": "Click",
+                    "target": true,
+                    "post_wait_freezes": 500,
+                    "post_delay": 1200,
+                    "next": [
+                        "BagelSpamAndroidEntryCloseBagelPage",
+                        "BagelSpamAndroidEntrance"
+                    ]
+                },
+                "BagelSpamAndroidCloseX": {
+                    "desc": "Android: 拍照预览/相机右上角深色圆形关闭 X 模板（替代 OCR；实测相机 1.000、预览/保存 0.945，其它页面最高 0.31）",
+                    "recognition": {
+                        "type": "TemplateMatch",
+                        "param": {
+                            "roi": [
+                                1150,
+                                0,
+                                130,
+                                100
+                            ],
+                            "template": "BagelSpam/close_dark_x.png",
+                            "green_mask": true,
+                            "threshold": 0.8,
+                            "order_by": "Score"
                         }
                     }
                 },
@@ -584,11 +717,23 @@
                             ]
                         }
                     },
-                    "action": "Click",
-                    "target": [
-                        911,
-                        636
-                    ],
+                    "action": {
+                        "type": "Custom",
+                        "param": {
+                            "custom_action": "fallback_click",
+                            "custom_action_param": {
+                                "action": {
+                                    "type": "Click",
+                                    "param": {
+                                        "target": [
+                                            911,
+                                            636
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    },
                     "post_delay": 1800,
                     "next": [
                         "BagelSpamAndroidTakeShot"
@@ -600,11 +745,23 @@
                 "BagelSpamAndroidClosePreviewFallback": {
                     "desc": "关闭拍照预览兜底（固定点 1197,55）",
                     "recognition": "DirectHit",
-                    "action": "Click",
-                    "target": [
-                        1197,
-                        55
-                    ],
+                    "action": {
+                        "type": "Custom",
+                        "param": {
+                            "custom_action": "fallback_click",
+                            "custom_action_param": {
+                                "action": {
+                                    "type": "Click",
+                                    "param": {
+                                        "target": [
+                                            1197,
+                                            55
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    },
                     "post_delay": 1500,
                     "next": [
                         "BagelSpamAndroidCloseCamera",
@@ -617,11 +774,23 @@
                 "BagelSpamAndroidCloseCameraFallback": {
                     "desc": "关闭相机兜底（固定点 1188,41）",
                     "recognition": "DirectHit",
-                    "action": "Click",
-                    "target": [
-                        1188,
-                        41
-                    ],
+                    "action": {
+                        "type": "Custom",
+                        "param": {
+                            "custom_action": "fallback_click",
+                            "custom_action_param": {
+                                "action": {
+                                    "type": "Click",
+                                    "param": {
+                                        "target": [
+                                            1188,
+                                            41
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    },
                     "post_delay": 1500,
                     "next": [
                         "BagelSpamAndroidOpenBagel",
@@ -641,11 +810,23 @@
                             ]
                         }
                     },
-                    "action": "Click",
-                    "target": [
-                        1083,
-                        410
-                    ],
+                    "action": {
+                        "type": "Custom",
+                        "param": {
+                            "custom_action": "fallback_click",
+                            "custom_action_param": {
+                                "action": {
+                                    "type": "Click",
+                                    "param": {
+                                        "target": [
+                                            1083,
+                                            410
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    },
                     "post_wait_freezes": 500,
                     "post_delay": 2500,
                     "next": [
@@ -658,11 +839,23 @@
                 "BagelSpamAndroidClickPublishContentFallback": {
                     "desc": "选择发布内容兜底（固定点 270,380）",
                     "recognition": "DirectHit",
-                    "action": "Click",
-                    "target": [
-                        270,
-                        380
-                    ],
+                    "action": {
+                        "type": "Custom",
+                        "param": {
+                            "custom_action": "fallback_click",
+                            "custom_action_param": {
+                                "action": {
+                                    "type": "Click",
+                                    "param": {
+                                        "target": [
+                                            270,
+                                            380
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    },
                     "pre_delay": 1000,
                     "post_wait_freezes": 500,
                     "post_delay": 1500,
@@ -694,14 +887,26 @@
                             "threshold": 0.3
                         }
                     },
-                    "action": "Click",
-                    "target": true,
-                    "target_offset": [
-                        110,
-                        45,
-                        0,
-                        0
-                    ],
+                    "action": {
+                        "type": "Custom",
+                        "param": {
+                            "custom_action": "fallback_click",
+                            "custom_action_param": {
+                                "action": {
+                                    "type": "Click",
+                                    "param": {
+                                        "target": true,
+                                        "target_offset": [
+                                            110,
+                                            45,
+                                            0,
+                                            0
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    },
                     "post_delay": 1200,
                     "next": [
                         "BagelSpamAndroidInputTitle"
@@ -731,14 +936,26 @@
                             "threshold": 0.3
                         }
                     },
-                    "action": "Click",
-                    "target": true,
-                    "target_offset": [
-                        110,
-                        135,
-                        0,
-                        0
-                    ],
+                    "action": {
+                        "type": "Custom",
+                        "param": {
+                            "custom_action": "fallback_click",
+                            "custom_action_param": {
+                                "action": {
+                                    "type": "Click",
+                                    "param": {
+                                        "target": true,
+                                        "target_offset": [
+                                            110,
+                                            135,
+                                            0,
+                                            0
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    },
                     "post_delay": 1200,
                     "next": [
                         "BagelSpamAndroidInputContent"
@@ -750,11 +967,23 @@
                 "BagelSpamAndroidSubmitPostFallback": {
                     "desc": "发布按钮兜底（固定点 1173,644）",
                     "recognition": "DirectHit",
-                    "action": "Click",
-                    "target": [
-                        1173,
-                        644
-                    ],
+                    "action": {
+                        "type": "Custom",
+                        "param": {
+                            "custom_action": "fallback_click",
+                            "custom_action_param": {
+                                "action": {
+                                    "type": "Click",
+                                    "param": {
+                                        "target": [
+                                            1173,
+                                            644
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    },
                     "pre_delay": 500,
                     "post_wait_freezes": 500,
                     "post_delay": 1000,
@@ -851,7 +1080,22 @@
                             "next": [
                                 "BagelSpamAndroidOpenBagel",
                                 "BagelSpamAndroidOpenBagelFallback",
-                                "[JumpBack]SceneAnyEnterEscMenu"
+                                "BagelSpamAndroidOpenPhoneMenu",
+                                "BagelSpamAndroidOpenPhoneMenuFallback",
+                                "BagelSpamAndroidEntryCloseBagelPage",
+                                "[JumpBack]SceneAnyEnterWorld"
+                            ]
+                        },
+                        "BagelSpamAndroidOpenPhoneMenu": {
+                            "next": [
+                                "BagelSpamAndroidOpenBagel",
+                                "BagelSpamAndroidOpenBagelFallback"
+                            ]
+                        },
+                        "BagelSpamAndroidOpenPhoneMenuFallback": {
+                            "next": [
+                                "BagelSpamAndroidOpenBagel",
+                                "BagelSpamAndroidOpenBagelFallback"
                             ]
                         }
                     }

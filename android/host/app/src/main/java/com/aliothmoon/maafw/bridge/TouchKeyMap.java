@@ -41,12 +41,14 @@ public final class TouchKeyMap {
     private static final int JOY_RADIUS = 90;
     private static final int JOY_CONTACT = 0;
     // Floating joystick start point is randomized in a compact bottom-left
-    // thumb zone (X 130..310, Y 480..620); can still be clamped per direction
-    // so the 90px direction point stays on screen.
+    // thumb zone (X 130..310, Y 480..620); each next press jitters ±5px from
+    // the previous start, clamped per direction so the 90px direction point
+    // stays on screen.
     private static final int JOY_START_MIN_X = 130;
     private static final int JOY_START_MAX_X = 310;
     private static final int JOY_START_MIN_Y = 480;
     private static final int JOY_START_MAX_Y = 620;
+    private static final int JOY_START_STEP = 5;
 
     // Rhythm lanes: measured drum centers on the Android 1280x720 UI
     // (2026-12-29).  Android rhythm play now posts direct random touches from
@@ -198,6 +200,8 @@ public final class TouchKeyMap {
     private static int lastJoyY = JOY_CENTER_Y;
     private static int joyStartX = JOY_CENTER_X;
     private static int joyStartY = JOY_CENTER_Y;
+    private static int lastJoyStartX = -1;
+    private static int lastJoyStartY = -1;
 
     private static boolean[] laneDown = new boolean[4];
     private static int laneDisplayId;
@@ -533,10 +537,18 @@ public final class TouchKeyMap {
             }
             java.util.concurrent.ThreadLocalRandom random =
                     java.util.concurrent.ThreadLocalRandom.current();
-            double rx = random.nextDouble();
-            double ry = random.nextDouble();
-            joyStartX = minX + (int) Math.round(rx * (maxX - minX));
-            joyStartY = minY + (int) Math.round(ry * (maxY - minY));
+            if (lastJoyStartX < 0) {
+                // 首次在区域内随机；之后每次相对上次起点随机 ±5px（按当前方向约束裁剪）
+                joyStartX = minX + random.nextInt(maxX - minX + 1);
+                joyStartY = minY + random.nextInt(maxY - minY + 1);
+            } else {
+                joyStartX = Math.max(minX, Math.min(maxX,
+                        lastJoyStartX + random.nextInt(JOY_START_STEP * 2 + 1) - JOY_START_STEP));
+                joyStartY = Math.max(minY, Math.min(maxY,
+                        lastJoyStartY + random.nextInt(JOY_START_STEP * 2 + 1) - JOY_START_STEP));
+            }
+            lastJoyStartX = joyStartX;
+            lastJoyStartY = joyStartY;
             joystickDisplayId = displayId;
             inputDown(joyStartX, joyStartY, JOY_CONTACT, displayId);
             joystickActive = true;

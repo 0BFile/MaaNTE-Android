@@ -7,7 +7,9 @@
 * ``scene_click_blank_to_exit``: "点击空白区域关闭" -> tap blank instead of Esc.
 """
 
+import json
 import sys
+import time
 
 import cv2
 
@@ -16,6 +18,7 @@ from .utils import (
     click_rect_random,
     inner_rect,
     load_params,
+    log_fallback_click,
     match_template_in_region,
 )
 from ..Navi.resource_paths import resource_base_path
@@ -29,22 +32,47 @@ from utils.logger import logger
 _CLOSE_X_EXPECTED = ["×", "✕", "✖", "╳", "^\\s*[xX]\\s*$", "关闭", "關閉"]
 # 收入/货币计数与调试角标在 x1120..1150 内可能被 OCR 误认成 ×，ROI 右移到真正关闭按钮区域
 _TOP_RIGHT_CLOSE_X_ROI = (1150, 0, 130, 140)
-_CLOSE_X_TEMPLATE_REL = "image/map_teleport/MapTeleportCloseX.png"
-_CLOSE_X_TEMPLATE = None
+# 右上角圆形关闭 X 有多种样式：地图/索引深色圆底白 X、拍照预览/相机深色圆 X、贝果/商铺浅色圆底灰 X。
+# 模板匹配顺序按覆盖范围从通用到专用；阈值均经截图实测（命中 ≥0.94，非目标画面 ≤0.40）。
+_CLOSE_X_TEMPLATE_SPECS = (
+    ("image/map_teleport/MapTeleportCloseX.png", 0.78, False),
+    ("image/BagelSpam/close_dark_x.png", 0.85, True),
+    ("image/BagelSpam/bagel_close.png", 0.85, True),
+)
+_CLOSE_X_TEMPLATES = None
 
 
-def _load_close_x_template():
-    """加载右上角圆形关闭 X 模板（OCR 对纯图标 X 经常识别成噪声，模板兜底）。"""
-    global _CLOSE_X_TEMPLATE
-    if _CLOSE_X_TEMPLATE is None:
+def _load_close_x_templates():
+    """加载右上角圆形关闭 X 模板列表（OCR 对纯图标 X 经常识别成噪声，模板兜底）。"""
+    global _CLOSE_X_TEMPLATES
+    if _CLOSE_X_TEMPLATES is None:
+        loaded = []
         try:
-            path = resource_base_path() / _CLOSE_X_TEMPLATE_REL
-            _CLOSE_X_TEMPLATE = cv2.imread(str(path), cv2.IMREAD_COLOR)
-            if _CLOSE_X_TEMPLATE is None:
-                logger.warning("SceneExitDefault: close X template load failed: %s", path)
+            base = resource_base_path()
         except Exception as exc:  # noqa: BLE001
-            logger.warning("SceneExitDefault: close X template load error: %s", exc)
-    return _CLOSE_X_TEMPLATE
+            logger.warning("SceneExitDefault: close X template base path error: %s", exc)
+            base = None
+        if base is not None:
+            for rel, threshold, green_mask in _CLOSE_X_TEMPLATE_SPECS:
+                try:
+                    path = base / rel
+                    template = cv2.imread(str(path), cv2.IMREAD_COLOR)
+                    if template is None:
+                        logger.warning(
+                            "SceneExitDefault: close X template load failed: %s", path
+                        )
+                        continue
+                    loaded.append(
+                        (rel.rsplit("/", 1)[-1], template, threshold, green_mask)
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning(
+                        "SceneExitDefault: close X template load error (%s): %s",
+                        rel,
+                        exc,
+                    )
+        _CLOSE_X_TEMPLATES = loaded
+    return _CLOSE_X_TEMPLATES
 
 
 def _ocr_box(detail):
@@ -96,6 +124,59 @@ def _press_esc_action(context: Context) -> bool:
         "__SceneExitEsc",
         {"type": "ClickKey", "param": {"key": [27]}},
     )
+
+
+@AgentServer.custom_action("fallback_click")
+class FallbackClick(CustomAction):
+    """记录一次兜底点击并执行原 MaaFW 动作（统一日志标记 FALLBACK_CLICK）。
+
+    custom_action_param 示例：
+      {"action": {"type": "Click", "param": {"target": [x, y]}}}
+      {"action": {"type": "Click", "param": {"target": [x, y, w, h]}}}
+      {"action": {"type": "LongPress", "param": {"target": [x, y], "duration": 100}}}
+      {"target": [x, y]}  # 省略 action 时默认 Click，带 duration 视为 LongPress
+    """
+
+    def run(self, context: Context, argv: CustomAction.RunArg) -> CustomAction.RunResult:
+        params = load_params(getattr(argv, "custom_action_param", None))
+        source = str(params.get("source") or "").strip()
+        action_spec = params.get("action")
+        if isinstance(action_spec, dict) and isinstance(action_spec.get("type"), str):
+            action_spec = {
+                "type": action_spec["type"],
+                "param": dict(action_spec.get("param") or {}),
+            }
+        elif isinstance(params.get("type"), str):
+            action_spec = {
+                "type": params["type"],
+                "param": dict(params.get("param") or {}),
+            }
+        else:
+            param = {
+                k: v
+                for k, v in params.items()
+                if k not in ("source", "reason", "desc")
+            }
+            atype = "LongPress" if "duration" in param else "Click"
+            action_spec = {"type": atype, "param": param}
+
+        node_name = str(getattr(argv, "node_name", "") or source or "?")
+        try:
+            param_text = json.dumps(
+                action_spec.get("param", {}), ensure_ascii=False, sort_keys=True
+            )
+        except Exception:
+            param_text = str(action_spec.get("param", {}))
+        logger.info(
+            "FALLBACK_CLICK source=pipeline_node node=%s action=%s param=%s",
+            node_name,
+            action_spec.get("type"),
+            param_text,
+        )
+        ok = _run_control_action(context, "__FallbackClickExec", action_spec)
+        if not ok:
+            logger.warning("FALLBACK_CLICK action failed node=%s", node_name)
+        return CustomAction.RunResult(success=ok)
 
 
 @AgentServer.custom_action("click_override")
@@ -211,26 +292,86 @@ class SceneExitDefault(CustomAction):
             _press_esc_action(context)
             return CustomAction.RunResult(success=True)
 
-        rect = None
+        controller = context.tasker.controller
         frame = None
-        try:
-            controller = context.tasker.controller
-            controller.post_screencap().wait()
-            frame = controller.cached_image
+        rect = None
+        source = ""
+        # 界面切换/弹窗关闭后的过渡帧可能短暂没有 X：多截几帧等待稳定再判断，
+        # 避免刚点完上层 X 立刻对下一帧误判“无 X”走 Esc 兜底（实机偶发）。
+        wait_attempts = 3
+        wait_interval = 0.35
+        for attempt in range(wait_attempts):
+            if getattr(context.tasker, "stopping", False):
+                return CustomAction.RunResult(success=False)
+            try:
+                controller.post_screencap().wait()
+                frame = controller.cached_image
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("SceneExitDefault screencap failed: %s", exc)
+                frame = None
+            rect = None
             if frame is not None and frame.size > 0:
-                detail = context.run_recognition_direct(
-                    JRecognitionType.OCR,
-                    JOCR(
-                        roi=_TOP_RIGHT_CLOSE_X_ROI,
-                        expected=_CLOSE_X_EXPECTED,
-                        threshold=0.3,
-                    ),
-                    frame,
+                try:
+                    detail = context.run_recognition_direct(
+                        JRecognitionType.OCR,
+                        JOCR(
+                            roi=_TOP_RIGHT_CLOSE_X_ROI,
+                            expected=_CLOSE_X_EXPECTED,
+                            threshold=0.3,
+                        ),
+                        frame,
+                    )
+                    if detail is not None and getattr(detail, "hit", False):
+                        rect = _ocr_box(detail)
+                        source = "OCR"
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning("SceneExitDefault OCR close X failed: %s", exc)
+                if rect is None:
+                    # OCR 对圆形关闭 X 图标常识别成噪声（地图索引实测返回 "8"），
+                    # 按优先级尝试模板匹配右上角圆形 X（覆盖深色/浅色多种样式）。
+                    best_miss = 0.0
+                    for name, template, threshold, green_mask in _load_close_x_templates():
+                        try:
+                            found, score, x, y = match_template_in_region(
+                                frame,
+                                list(_TOP_RIGHT_CLOSE_X_ROI),
+                                template,
+                                min_similarity=threshold,
+                                green_mask=green_mask,
+                            )
+                        except Exception as exc:  # noqa: BLE001
+                            logger.warning(
+                                "SceneExitDefault template close X failed (%s): %s",
+                                name,
+                                exc,
+                            )
+                            continue
+                        if found:
+                            rect = [
+                                int(x),
+                                int(y),
+                                int(template.shape[1]),
+                                int(template.shape[0]),
+                            ]
+                            source = "template %s score=%.3f" % (name, score)
+                            break
+                        if score > best_miss:
+                            best_miss = float(score)
+                    if rect is None:
+                        logger.debug(
+                            "SceneExitDefault: close X template miss attempt=%d best=%.3f",
+                            attempt + 1,
+                            best_miss,
+                        )
+            if rect is not None:
+                break
+            if attempt + 1 < wait_attempts:
+                logger.debug(
+                    "SceneExitDefault: close X not found attempt=%d, wait %.2fs",
+                    attempt + 1,
+                    wait_interval,
                 )
-                if detail is not None and getattr(detail, "hit", False):
-                    rect = _ocr_box(detail)
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("SceneExitDefault OCR close X failed: %s", exc)
+                time.sleep(wait_interval)
 
         if rect is not None:
             safe_rect = inner_rect(rect, scale=0.5)
@@ -239,63 +380,14 @@ class SceneExitDefault(CustomAction):
                 "__SceneExitClickX",
                 {"type": "Click", "param": {"target": safe_rect}},
             ):
-                logger.debug("SceneExitDefault: clicked OCR close X box=%s", rect)
+                logger.debug(
+                    "SceneExitDefault: clicked %s close X box=%s", source, rect
+                )
                 return CustomAction.RunResult(success=True)
             logger.warning(
-                "SceneExitDefault: click OCR close X failed, fallback Esc box=%s",
-                rect,
+                "SceneExitDefault: click %s close X failed box=%s", source, rect
             )
         else:
-            # OCR 对圆形关闭 X 图标常识别成噪声（地图索引实测返回 "8"），
-            # 按优先级先尝试模板匹配右上角圆形 X。
-            template_hit = False
-            if frame is not None and frame.size > 0:
-                try:
-                    template = _load_close_x_template()
-                    if template is not None:
-                        found, score, x, y = match_template_in_region(
-                            frame,
-                            list(_TOP_RIGHT_CLOSE_X_ROI),
-                            template,
-                            # 地图全屏的关闭 X 与索引面板 X 同款但背景略不同，实测 0.83；
-                            # 世界画面最高仅 0.405，0.78 能区分且可覆盖两种 X。
-                            min_similarity=0.78,
-                            green_mask=False,
-                        )
-                        if found:
-                            box = [
-                                int(x),
-                                int(y),
-                                int(template.shape[1]),
-                                int(template.shape[0]),
-                            ]
-                            safe_rect = inner_rect(box, scale=0.5)
-                            if _run_control_action(
-                                context,
-                                "__SceneExitClickX",
-                                {"type": "Click", "param": {"target": safe_rect}},
-                            ):
-                                logger.debug(
-                                    "SceneExitDefault: clicked template close X box=%s score=%.3f",
-                                    box,
-                                    score,
-                                )
-                                return CustomAction.RunResult(success=True)
-                            logger.warning(
-                                "SceneExitDefault: click template close X failed box=%s",
-                                box,
-                            )
-                            template_hit = True
-                        else:
-                            logger.debug(
-                                "SceneExitDefault: close X template miss score=%.3f",
-                                score,
-                            )
-                except Exception as exc:  # noqa: BLE001
-                    logger.warning("SceneExitDefault template close X failed: %s", exc)
-            if template_hit:
-                logger.debug("SceneExitDefault: fallback Esc after template click failure")
-
             # 启动阶段黑屏/Logo/健康忠告过渡帧 OCR 识别不到任何场景时会落到这里。
             # 近全黑画面不执行 Esc 兜底（宿主把 Esc 映射为右上角固定点），
             # 否则启动时会每隔约 2 秒点一次右上角；继续下一轮识别即可。
@@ -310,8 +402,23 @@ class SceneExitDefault(CustomAction):
                         return CustomAction.RunResult(success=True)
             except Exception as exc:  # noqa: BLE001
                 logger.warning("SceneExitDefault brightness check failed: %s", exc)
+            # 已在大世界时没有可关闭的面板；不要按 Esc（(1219,44) 会打开手机菜单并产生一次
+            # 无意义的 FALLBACK_CLICK）。交给上层 SceneAnyEnterWorld 的 InWorld 判定即可。
+            try:
+                if frame is not None and frame.size > 0:
+                    world = context.run_recognition("InWorld", frame)
+                    if world is not None and getattr(world, "hit", False):
+                        logger.debug(
+                            "SceneExitDefault: already in world (InWorld hit), skip exit click"
+                        )
+                        return CustomAction.RunResult(success=True)
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("SceneExitDefault InWorld check failed: %s", exc)
             logger.debug("SceneExitDefault: OCR/template close X not found, fallback Esc")
 
+        log_fallback_click(
+            "SceneExitDefault", "OCR/template close X unavailable, fallback Esc -> host tap (1219,44)"
+        )
         _press_esc_action(context)
         return CustomAction.RunResult(success=True)
 
@@ -363,6 +470,9 @@ class PhoneMenuExit(CustomAction):
             ):
                 logger.warning(
                     "PhoneMenuExit: MaaFW Click failed, fallback random tap"
+                )
+                log_fallback_click(
+                    "phone_menu_exit", "MaaFW Click failed, fallback random tap [0,0,850,720]"
                 )
                 click_rect_random(
                     context.tasker.controller, _PHONE_MENU_EXIT_RECT, scale=1.0

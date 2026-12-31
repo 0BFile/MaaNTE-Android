@@ -223,31 +223,44 @@
     },
     "furniture": {
         "FurnitureEntrance": {
-            "desc": "家具收取任务入口（Android: 增加固定坐标点击房产兜底）",
+            "desc": "家具收取任务入口（Android: 房产 OCR 未命中时先等待画面稳定重试 OCR，仍失败才固定点兜底）",
             "next": [
                 "FurnitureClickHouseProperty",
+                "FurnitureClickHousePropertyWait",
                 "FurnitureClickHousePropertyFixed",
                 "[JumpBack]SceneAnyEnterCityTycoonsMenu"
             ]
         },
         "FurnitureClickHousePropertyFixed": {
-            "desc": "点击房产（Android 固定点 (375,260) 兜底，不随机）",
+            "desc": "点击房产（Android 固定点 (375,260) 兜底，不随机；fallback_click 记录 FALLBACK_CLICK）",
             "recognition": "And",
             "all_of": [
                 "InCityTycoonMenu"
             ],
-            "action": "Click",
-            "target": [
-                375,
-                260
-            ],
+            "action": {
+                "type": "Custom",
+                "param": {
+                    "custom_action": "fallback_click",
+                    "custom_action_param": {
+                        "action": {
+                            "type": "Click",
+                            "param": {
+                                "target": [
+                                    375,
+                                    260
+                                ]
+                            }
+                        }
+                    }
+                }
+            },
             "pre_wait_freezes": 200,
             "next": [
                 "FurnitureChooseApartments"
             ]
         },
         "FurnitureClickHouseProperty": {
-            "desc": "点击房产界面（Android: 放宽 ROI 覆盖完整文案）",
+            "desc": "点击房产界面（Android: 放宽 ROI 覆盖完整文案，兼容 OCR 空白/噪声）",
             "recognition": "OCR",
             "roi": [
                 280,
@@ -258,6 +271,8 @@
             "expected": [
                 "房产",
                 "房產",
+                ".*房\\s*产.*",
+                ".*房\\s*產.*",
                 "(?i)Property",
                 "不動産",
                 "부동산"
@@ -359,6 +374,43 @@
             "next": [
                 "FurnitureClaimAction"
             ]
+        },
+        "FurnitureClickHousePropertyWait": {
+            "desc": "Android: 进入都市大亨菜单后 OCR 未命中房产时等待画面稳定并返回入口重试 OCR（最多 2 次），避免菜单入场动画/过渡帧直接触发固定点兜底",
+            "recognition": "And",
+            "all_of": [
+                "InCityTycoonMenu"
+            ],
+            "max_hit": 2,
+            "action": "DoNothing",
+            "pre_delay": 0,
+            "post_delay": 0,
+            "rate_limit": 0,
+            "post_wait_freezes": {
+                "target": [
+                    0,
+                    0,
+                    0,
+                    0
+                ],
+                "time": 600,
+                "timeout": 2500
+            },
+            "next": [
+                "[Anchor]FurnitureNext"
+            ]
+        },
+        "FurnitureClaimAction": {
+            "post_wait_freezes": {
+                "target": [
+                    0,
+                    0,
+                    0,
+                    0
+                ],
+                "time": 800,
+                "timeout": 3000
+            }
         }
     },
     "withdraw_money": {
@@ -371,17 +423,25 @@
             ]
         },
         "WithdrawMoneyClickCafeFixed": {
-            "desc": "长按一咖舍（Android 固定坐标兜底）",
+            "desc": "长按一咖舍（Android 固定坐标兜底；FALLBACK_CLICK 埋点封装，原动作 LongPress target [404,439] duration 100）",
             "recognition": "And",
             "all_of": [
                 "InCityTycoonMenu"
             ],
-            "action": "LongPress",
-            "target": [
-                404,
-                439
-            ],
-            "duration": 100,
+            "action": "Custom",
+            "custom_action": "fallback_click",
+            "custom_action_param": {
+                "action": {
+                    "type": "LongPress",
+                    "param": {
+                        "target": [
+                            404,
+                            439
+                        ],
+                        "duration": 100
+                    }
+                }
+            },
             "post_delay": 800,
             "next": [
                 "WithdrawMoneyWithdraw",

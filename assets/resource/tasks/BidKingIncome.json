@@ -60,6 +60,7 @@
                     "next": [
                         "BidKingNavClickHobbies",
                         "BidKingNavClickHobbiesFixed",
+                        "BidKingNavGameWait",
                         "[JumpBack]SceneAnyEnterCityTycoonsMenu"
                     ],
                     "focus": {
@@ -67,7 +68,7 @@
                     }
                 },
                 "BidKingNavClickHobbies": {
-                    "desc": "OCR 都市闲趣确认，固定点卡片中心",
+                    "desc": "OCR 都市闲趣确认，点击识别框（target: true；覆盖 base 旧矩形 [620,250,120,80]）",
                     "recognition": "OCR",
                     "roi": [
                         600,
@@ -81,6 +82,7 @@
                     ],
                     "threshold": 0.7,
                     "action": "Click",
+                    "target": true,
                     "post_delay": 2000,
                     "next": [
                         "BidKingNavClickAuction",
@@ -92,16 +94,28 @@
                     }
                 },
                 "BidKingNavClickHobbiesFixed": {
-                    "desc": "固定点进入都市闲趣（OCR 失败兜底）",
+                    "desc": "固定点进入都市闲趣（OCR 失败兜底，不随机；fallback_click 记录 FALLBACK_CLICK）",
                     "recognition": "And",
                     "all_of": [
                         "InCityTycoonMenu"
                     ],
-                    "action": "Click",
-                    "target": [
-                        680,
-                        290
-                    ],
+                    "action": {
+                        "type": "Custom",
+                        "param": {
+                            "custom_action": "fallback_click",
+                            "custom_action_param": {
+                                "action": {
+                                    "type": "Click",
+                                    "param": {
+                                        "target": [
+                                            680,
+                                            290
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    },
                     "post_delay": 1000,
                     "next": [
                         "BidKingNavClickAuction",
@@ -125,7 +139,7 @@
                     ]
                 },
                 "BidKingNavScrollMenu": {
-                    "desc": "都市闲趣菜单上滑：640,530 多段拖到 640,218，看到即刻落槌就停",
+                    "desc": "都市闲趣菜单随机滑动翻页（bidking_scroll_hobbies），看到即刻落槌就停",
                     "recognition": "OCR",
                     "roi": [
                         150,
@@ -151,7 +165,7 @@
                     }
                 },
                 "BidKingNavClickAuction": {
-                    "desc": "OCR 即刻落槌",
+                    "desc": "OCR 即刻落槌，点击识别框（target: true，base 无旧 target）",
                     "recognition": "OCR",
                     "roi": [
                         100,
@@ -165,6 +179,7 @@
                     ],
                     "threshold": 0.7,
                     "action": "Click",
+                    "target": true,
                     "post_delay": 1500,
                     "next": [
                         "BidKingNavWaitLobby"

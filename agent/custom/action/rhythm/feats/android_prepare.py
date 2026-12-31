@@ -22,6 +22,8 @@ import sys
 import time
 from pathlib import Path
 
+import cv2
+
 from maa.agent.agent_server import AgentServer
 from maa.custom_action import CustomAction
 from maa.context import Context
@@ -31,11 +33,20 @@ from utils.logger import logger
 from utils.maafocus import PrintT
 
 from ...Common.game_time import ensure_playable_time
-from ...Common.utils import click_rect, get_image, look_relative, match_template_in_region
+from ...Common.utils import (
+    click_rect,
+    get_image,
+    inner_rect,
+    log_fallback_click,
+    look_relative,
+    match_template_in_region,
+    wait_tap_interval,
+)
 from ...MapTeleport.teleport_to_point import run_map_teleport_flow
 from ...Navi.coordinate_position import raw_coordinate_to_map
 from ...Navi.local_route_navigation import LocalRouteNavigation, resolve_route_json_path
 from ...Navi.map_locator import MapLocator
+from ...Navi.resource_paths import resource_base_path
 
 PROMPT_ROI = [730, 345, 330, 95]
 PROMPT_EXPECTED = ["超强音", "超強音"]
@@ -88,6 +99,24 @@ HUD_CHAT_ROI = (30, 640, 50, 60)
 SCAN_DRAG_PX = 120
 SCAN_STEPS = 12
 SONG_SELECT_CLOSE_X = (1197, 47)
+# 右上角圆形关闭 X：OCR 优先，失败后模板兜底（与 SceneExitDefault / MapTeleport 共用）
+CLOSE_X_ROI = [1150, 0, 130, 140]
+CLOSE_X_TEXTS = ["×", "✕", "✖", "╳", "^\\s*[xX]\\s*$", "关闭", "關閉"]
+CLOSE_X_TEMPLATE_REL = "image/map_teleport/MapTeleportCloseX.png"
+_close_x_template_cache = None
+
+
+def _load_close_x_template():
+    global _close_x_template_cache
+    if _close_x_template_cache is None:
+        try:
+            path = resource_base_path() / CLOSE_X_TEMPLATE_REL
+            _close_x_template_cache = cv2.imread(str(path), cv2.IMREAD_COLOR)
+            if _close_x_template_cache is None:
+                logger.warning("rhythm close X template load failed: %s", path)
+        except Exception as exc:
+            logger.warning("rhythm close X template load error: %s", exc)
+    return _close_x_template_cache
 
 
 def _fresh_controller(context: Context):
@@ -104,6 +133,79 @@ def _tap(context: Context, x: float, y: float) -> None:
         [int(round(x)) - 1, int(round(y)) - 1, 2, 2],
         0.005,
     )
+
+
+def _click_rect_maafw(context: Context, rect) -> bool:
+    """把识别框安全区交给 MaaFW Click（矩形内随机），带统一点击限速。"""
+    rect = [int(v) for v in rect]
+    wait_tap_interval(rect[0] + rect[2] / 2.0, rect[1] + rect[3] / 2.0)
+    node_name = "__RhythmClick"
+    try:
+        result = context.run_action(
+            node_name,
+            pipeline_override={
+                node_name: {
+                    "action": {"type": "Click", "param": {"target": rect}},
+                    "pre_delay": 0,
+                    "post_delay": 0,
+                    "rate_limit": 0,
+                }
+            },
+        )
+    except Exception as exc:
+        logger.warning("rhythm click action failed: rect=%s error=%s", rect, exc)
+        return False
+    return result is not None
+
+
+def _close_x_box(context: Context, frame):
+    """OCR/模板识别右上角关闭 X，返回识别框（未命中返回 None）。"""
+    if frame is not None and frame.size > 0:
+        try:
+            detail = context.run_recognition_direct(
+                JRecognitionType.OCR,
+                JOCR(roi=CLOSE_X_ROI, expected=CLOSE_X_TEXTS, threshold=0.3),
+                frame,
+            )
+            if detail is not None and getattr(detail, "hit", False):
+                box = _box_xywh(
+                    getattr(getattr(detail, "best_result", None), "box", None)
+                ) or _box_xywh(getattr(detail, "box", None))
+                if box is not None:
+                    logger.debug("rhythm close X OCR box=%s", box)
+                    return box
+        except Exception as exc:
+            logger.debug("rhythm close X OCR failed: %s", exc)
+
+        template = _load_close_x_template()
+        if template is not None:
+            found, score, x, y = match_template_in_region(
+                frame,
+                CLOSE_X_ROI,
+                template,
+                min_similarity=0.78,
+                green_mask=False,
+            )
+            if found:
+                box = [int(x), int(y), int(template.shape[1]), int(template.shape[0])]
+                logger.debug("rhythm close X template box=%s score=%.3f", box, score)
+                return box
+    return None
+
+
+def _click_close_x_android(context: Context) -> None:
+    """关闭选曲/演奏界面右上角 X：OCR → 模板安全区随机；都失败才固定点不随机兜底。"""
+    frame = _fresh_image(context)
+    box = _close_x_box(context, frame)
+    if box is not None:
+        if _click_rect_maafw(context, inner_rect(box, scale=0.5)):
+            return
+        logger.warning("rhythm click close X failed box=%s, fallback fixed tap", box)
+    log_fallback_click(
+        "rhythm.close_x",
+        "OCR/template missed, fallback fixed tap (%s,%s)" % SONG_SELECT_CLOSE_X,
+    )
+    _tap(context, *SONG_SELECT_CLOSE_X)
 
 
 def _box_xywh(box):
@@ -451,7 +553,7 @@ class RhythmExitAndroid(CustomAction):
                 break
             if not _is_song_select(context):
                 break
-            _tap(context, *SONG_SELECT_CLOSE_X)
+            _click_close_x_android(context)
             time.sleep(1.5)
         return CustomAction.RunResult(success=True)
 
@@ -473,7 +575,7 @@ class RhythmFailAndroid(CustomAction):
                         break
                     if not _is_song_select(context):
                         break
-                    _tap(context, *SONG_SELECT_CLOSE_X)
+                    _click_close_x_android(context)
                     time.sleep(1.2)
             except Exception:
                 logger.exception("rhythm: fail cleanup failed")

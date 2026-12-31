@@ -42,18 +42,30 @@
         }
     },
     "BidKingNavClickHobbiesFixed": {
-        "desc": "固定点进入都市闲趣（OCR 失败兜底）",
+        "desc": "固定点进入都市闲趣（OCR 失败兜底；fallback_click 记录 FALLBACK_CLICK）",
         "recognition": "And",
         "all_of": [
             "InCityTycoonMenu"
         ],
-        "action": "Click",
-        "target": [
-            620,
-            250,
-            120,
-            80
-        ],
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "fallback_click",
+                "custom_action_param": {
+                    "action": {
+                        "type": "Click",
+                        "param": {
+                            "target": [
+                                620,
+                                250,
+                                120,
+                                80
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "post_delay": 1000,
         "next": [
             "BidKingNavClickAuction",
@@ -153,10 +165,53 @@
         "next": [
             "BidKingNavClickHobbies",
             "BidKingNavClickHobbiesFixed",
+            "BidKingNavGameWait",
             "[JumpBack]SceneAnyEnterCityTycoonsMenu"
         ],
         "focus": {
             "Node.Action.Succeeded": "等待都市大亨地图稳定"
         }
+    },
+    "BidKingNavGameWait": {
+        "desc": "即刻落槌游戏进行中（竞拍/结算）：不使用右上角退出（游戏中右上角 X 不可用，仅大厅可用），原地等待回合结束回大厅",
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    {
+                        "recognition": "OCR",
+                        "roi": [950, 80, 300, 60],
+                        "expected": ["当前估价", "當前估價"],
+                        "threshold": 0.6
+                    },
+                    {
+                        "recognition": "OCR",
+                        "roi": [850, 630, 220, 70],
+                        "expected": ["放弃", "放棄", "跳过动画", "跳過動畫"],
+                        "threshold": 0.6
+                    },
+                    {
+                        "recognition": "OCR",
+                        "roi": [1050, 630, 200, 60],
+                        "expected": ["出价", "出價"],
+                        "threshold": 0.6
+                    },
+                    {
+                        "recognition": "OCR",
+                        "roi": [1040, 630, 220, 70],
+                        "expected": ["退出.*", "離開.*"],
+                        "threshold": 0.7
+                    }
+                ]
+            }
+        },
+        "action": "DoNothing",
+        "pre_delay": 0,
+        "post_delay": 1000,
+        "rate_limit": 0,
+        "next": [
+            "BidKingNavGameWait",
+            "BidKingNavHobbiesWait"
+        ]
     }
 }

@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import math
+import random
 import re
 import sys
 import time
@@ -29,7 +30,16 @@ from maa.pipeline import JOCR, JRecognitionType
 from utils.logger import logger
 from utils.maafocus import PrintT
 
-from .utils import click_rect, click_rect_random, get_image, load_params
+from .utils import (
+    click_rect,
+    click_rect_random,
+    get_image,
+    inner_rect,
+    load_params,
+    log_fallback_click,
+    match_template_in_region,
+    wait_tap_interval,
+)
 from ..Navi.resource_paths import resource_base_path
 
 # 时间系统界面中央的「当前时间 > 目标时间」文本
@@ -44,8 +54,15 @@ PHONE_APP_SEARCH_ROI = (1040, 340, 240, 200)
 # 右下角「确认」按钮
 CONFIRM_ROI = [960, 635, 300, 80]
 PHONE_ICON = (1219, 44)
+PHONE_ICON_TEMPLATE = "image/Common/Button/InWorld/PhoneAndroid.png"
+PHONE_ICON_SEARCH_ROI = [1160, 15, 120, 70]
+PHONE_ICON_THRESHOLD = 0.75
 TIME_APP_ICON = (1164, 409)
 TIME_CLOSE_X = (1196, 47)
+# 右上角圆形关闭 X：OCR 优先，失败后模板兜底（与 SceneExitDefault / MapTeleport 共用）
+CLOSE_X_ROI = [1150, 0, 130, 140]
+CLOSE_X_TEXTS = ["×", "✕", "✖", "╳", "^\\s*[xX]\\s*$", "关闭", "關閉"]
+CLOSE_X_TEMPLATE_REL = "image/map_teleport/MapTeleportCloseX.png"
 # 手机面板占右侧，面板外左侧任意位置（X < 850、Y 任意）都能点掉手机菜单
 PHONE_OUTSIDE_RECT = [0, 0, 850, 720]
 # 表盘圆心/默认半径（实测 1280x720：圆心 y=340，滑块轨道半径约 161.5px）
@@ -66,8 +83,11 @@ LOCK_TOAST_EXPECTED = [
     "任务时间已锁定",
     "任務時間已鎖定",
 ]
-# 世界 HUD 左上角任务按钮（打开任务面板取消追踪）与面板右上角关闭 X
+# 世界 HUD 任务按钮（打开任务面板取消追踪）与面板右上角关闭 X
 QUEST_ICON = (45, 155)
+QUEST_ICON_TEMPLATE = "image/Common/Button/InWorld/QuestAndroid.png"
+QUEST_ICON_SEARCH_ROI = [0, 110, 100, 90]
+QUEST_ICON_THRESHOLD = 0.8
 QUEST_CLOSE_X = (1200, 47)
 # 任务面板右下角的「取消追踪 / 任务追踪」按钮
 QUEST_UNTRACK_ROI = [940, 620, 320, 90]
@@ -79,15 +99,23 @@ PLAYABLE_END_HOUR = 11
 TARGET_HOUR = 8
 
 _phone_app_template_cache = None
+_template_cache = {}
+
+
+def _load_template(relative_path: str):
+    if relative_path not in _template_cache:
+        path = resource_base_path() / relative_path
+        template = cv2.imread(str(path), cv2.IMREAD_COLOR)
+        if template is None:
+            logger.warning("adjust_game_time: template not found: %s", path)
+        _template_cache[relative_path] = template
+    return _template_cache[relative_path]
 
 
 def _load_phone_app_template():
     global _phone_app_template_cache
     if _phone_app_template_cache is None:
-        path = resource_base_path() / PHONE_APP_TEMPLATE
-        _phone_app_template_cache = cv2.imread(str(path), cv2.IMREAD_COLOR)
-        if _phone_app_template_cache is None:
-            logger.warning("adjust_game_time: template not found: %s", path)
+        _phone_app_template_cache = _load_template(PHONE_APP_TEMPLATE)
     return _phone_app_template_cache
 
 
@@ -102,6 +130,66 @@ def _fresh_image(context: Context):
 
 def _tap(context: Context, x: int, y: int) -> None:
     click_rect(_fresh_controller(context), [int(x) - 1, int(y) - 1, 2, 2], 0.005)
+
+
+def _click_rect_maafw(context: Context, rect) -> bool:
+    """把识别框安全区交给 MaaFW Click（矩形内随机），带统一点击限速。"""
+    rect = [int(v) for v in rect]
+    wait_tap_interval(rect[0] + rect[2] / 2.0, rect[1] + rect[3] / 2.0)
+    node_name = "__GameTimeClick"
+    try:
+        result = context.run_action(
+            node_name,
+            pipeline_override={
+                node_name: {
+                    "action": {"type": "Click", "param": {"target": rect}},
+                    "pre_delay": 0,
+                    "post_delay": 0,
+                    "rate_limit": 0,
+                }
+            },
+        )
+    except Exception as exc:
+        logger.warning("adjust_game_time click action failed: rect=%s error=%s", rect, exc)
+        return False
+    return result is not None
+
+
+def _match_box(img, roi, template, threshold, green_mask=False):
+    if img is None or img.size == 0 or template is None:
+        return None
+    try:
+        found, score, x, y = match_template_in_region(
+            img,
+            list(roi),
+            template,
+            min_similarity=threshold,
+            green_mask=green_mask,
+        )
+    except Exception as exc:
+        logger.debug("adjust_game_time template match failed: %s", exc)
+        return None
+    if not found:
+        return None
+    return [int(x), int(y), int(template.shape[1]), int(template.shape[0])], float(score)
+
+
+def _click_recognized(context: Context, box, fallback_xy, source: str) -> bool:
+    """识别框命中 → 中心一半安全区 MaaFW Click 随机；未命中/失败才固定点不随机兜底并记日志。"""
+    if box is not None:
+        if _click_rect_maafw(context, inner_rect(box, scale=0.5)):
+            return True
+        logger.warning(
+            "adjust_game_time click recognized failed: source=%s box=%s, fallback fixed tap",
+            source,
+            box,
+        )
+    log_fallback_click(
+        source,
+        "recognition missed/failed, fallback fixed tap (%s,%s)" % tuple(fallback_xy),
+    )
+    _tap(context, *fallback_xy)
+    return False
 
 
 def _ocr_detail(context: Context, img, roi, expected=None, threshold=0.4):
@@ -202,6 +290,94 @@ def is_phone_menu(context: Context, img) -> bool:
     return float(max_val) >= 0.78
 
 
+def _time_app_box(context: Context, img):
+    """手机菜单「时间系统」图标框：模板优先，其次 OCR 文字框，均未命中返回 None。"""
+    template = _load_phone_app_template()
+    matched = _match_box(img, PHONE_APP_SEARCH_ROI, template, 0.78)
+    if matched is not None:
+        return matched[0]
+    best = _ocr_detail(
+        context,
+        img,
+        PHONE_TIME_APP_ROI,
+        expected=["时间系统", "時間系統", "Time System"],
+        threshold=0.35,
+    )
+    if best is not None:
+        return _box_xywh(getattr(best, "box", None))
+    return None
+
+
+def _click_time_app(context: Context, img=None) -> None:
+    if img is None:
+        img = _fresh_image(context)
+    _click_recognized(
+        context,
+        _time_app_box(context, img),
+        TIME_APP_ICON,
+        "game_time.time_app_icon",
+    )
+
+
+def _click_phone_icon(context: Context) -> None:
+    img = _fresh_image(context)
+    matched = _match_box(
+        img,
+        PHONE_ICON_SEARCH_ROI,
+        _load_template(PHONE_ICON_TEMPLATE),
+        PHONE_ICON_THRESHOLD,
+        green_mask=True,
+    )
+    _click_recognized(
+        context,
+        matched[0] if matched is not None else None,
+        PHONE_ICON,
+        "game_time.phone_icon",
+    )
+
+
+def _click_quest_icon(context: Context) -> None:
+    img = _fresh_image(context)
+    matched = _match_box(
+        img,
+        QUEST_ICON_SEARCH_ROI,
+        _load_template(QUEST_ICON_TEMPLATE),
+        QUEST_ICON_THRESHOLD,
+    )
+    _click_recognized(
+        context,
+        matched[0] if matched is not None else None,
+        QUEST_ICON,
+        "game_time.quest_icon",
+    )
+
+
+def _close_x_box(context: Context, img):
+    """右上角关闭 X：OCR 优先，失败后圆形 X 模板兜底。"""
+    best = _ocr_detail(context, img, CLOSE_X_ROI, expected=CLOSE_X_TEXTS, threshold=0.3)
+    if best is not None:
+        box = _box_xywh(getattr(best, "box", None))
+        if box is not None:
+            return box
+    matched = _match_box(
+        img,
+        CLOSE_X_ROI,
+        _load_template(CLOSE_X_TEMPLATE_REL),
+        0.78,
+    )
+    return matched[0] if matched is not None else None
+
+
+def _click_close_x_android(context: Context, fallback_xy, source: str) -> None:
+    img = _fresh_image(context)
+    _click_recognized(
+        context,
+        _close_x_box(context, img),
+        fallback_xy,
+        source,
+    )
+
+
 def find_time_knob(img):
     if img is None or img.size == 0:
         return None
@@ -236,14 +412,14 @@ def ensure_time_screen(context: Context) -> bool:
         if is_time_screen(context, img):
             return True
         if is_phone_menu(context, img):
-            _tap(context, *TIME_APP_ICON)
+            _click_time_app(context, img)
             time.sleep(2.0)
             img = _fresh_image(context)
             if is_time_screen(context, img):
                 return True
             # 手机菜单已打开但没切进时间系统（可能点在动画中），再点一次
             if is_phone_menu(context, img):
-                _tap(context, *TIME_APP_ICON)
+                _click_time_app(context, img)
                 time.sleep(1.8)
                 img = _fresh_image(context)
                 if is_time_screen(context, img):
@@ -254,7 +430,7 @@ def ensure_time_screen(context: Context) -> bool:
             )
             continue
         # 手机菜单未打开：点右上角手机图标打开；若之前处于其它全屏界面则先被这次点击关掉
-        _tap(context, *PHONE_ICON)
+        _click_phone_icon(context)
         time.sleep(1.8)
         img = _fresh_image(context)
         if is_time_screen(context, img):
@@ -285,7 +461,7 @@ def close_time_system(context: Context) -> bool:
         )
         if on_time:
             clean_checks = 0
-            _tap(context, *TIME_CLOSE_X)
+            _click_close_x_android(context, TIME_CLOSE_X, "game_time.time_close_x")
             time.sleep(CLOSE_SETTLE_DELAY)
             continue
         if on_phone:
@@ -324,7 +500,7 @@ def cancel_quest_tracking(context: Context) -> bool:
     img = _fresh_image(context)
     if is_time_screen(context, img) or is_phone_menu(context, img):
         close_time_system(context)
-    _tap(context, *QUEST_ICON)
+    _click_quest_icon(context)
     time.sleep(1.3)
     img = _fresh_image(context)
     detail = _ocr_detail(
@@ -336,16 +512,19 @@ def cancel_quest_tracking(context: Context) -> bool:
     )
     if detail is None:
         logger.warning("adjust_game_time: quest untrack button not found")
-        _tap(context, *QUEST_CLOSE_X)
+        _click_close_x_android(context, QUEST_CLOSE_X, "game_time.quest_close_x")
         time.sleep(0.8)
         return False
     box = _box_xywh(getattr(detail, "box", None))
     if box is not None:
         click_rect(_fresh_controller(context), box, 0.005)
     else:
+        log_fallback_click(
+            "game_time.cancel_quest_tracking", "OCR box missing, fallback fixed tap (1097,663)"
+        )
         _tap(context, 1097, 663)
     time.sleep(1.2)
-    _tap(context, *QUEST_CLOSE_X)
+    _click_close_x_android(context, QUEST_CLOSE_X, "game_time.quest_close_x")
     time.sleep(1.0)
     logger.info("adjust_game_time: quest tracking cancelled")
     return True
@@ -370,6 +549,7 @@ def _drag_knob_arc(
     时间系统只接受手指贴着圆环轨道的拖动，起点到终点的直线/一次性长弧都可能失效。
     这里把弧线拆成每段约 7° 的短 swipe（短弦几乎贴着圆环），每段终点作为下一段起点重新按下，
     相当于连续多次沿圆环把滑块往前拨，实测最稳定。
+    步长/每段 swipe 时长/停顿只做小幅随机抖动，仍严格沿圆环顺时针并收束到目标角度。
     """
     two_pi = 2.0 * math.pi
     # 实测表盘只响应顺时针（角度增大、时间向后拨）的圆环拖动：逆时针拖动时目标会停在当前时间。
@@ -379,8 +559,12 @@ def _drag_knob_arc(
         delta = 0.0 if delta < math.radians(0.2) else delta + two_pi
     if delta == 0.0:
         return
-    step = math.radians(abs(step_deg))
+    # 步长在基准值附近小幅随机（约 ±0.8°），最终一段用 min(delta, ...) 保证落点精确等于目标角度
+    step_deg_jitter = max(3.0, min(9.0, abs(float(step_deg)) + random.uniform(-0.8, 0.8)))
+    step = math.radians(step_deg_jitter)
     count = max(1, int(math.ceil(delta / step)))
+    swipe_base = int(swipe_ms)
+    pause_base = float(pause_sec)
     controller = _fresh_controller(context)
     px = int(round(ccx + radius * math.cos(start_angle)))
     py = int(round(ccy + radius * math.sin(start_angle)))
@@ -390,8 +574,12 @@ def _drag_knob_arc(
         ny = int(round(ccy + radius * math.sin(ang)))
         if nx == px and ny == py:
             continue
-        controller.post_swipe(px, py, nx, ny, swipe_ms).wait()
-        time.sleep(pause_sec)
+        seg_swipe_ms = max(70, min(240, int(round(swipe_base + random.uniform(-18.0, 18.0)))))
+        seg_pause_sec = max(
+            0.015, min(0.08, pause_base + random.uniform(-0.01, 0.01))
+        )
+        controller.post_swipe(px, py, nx, ny, seg_swipe_ms).wait()
+        time.sleep(seg_pause_sec)
         px, py = nx, ny
     time.sleep(0.3)
 
@@ -486,6 +674,9 @@ def set_time_target(
     if box is not None:
         click_rect(_fresh_controller(context), box, 0.005)
     else:
+        log_fallback_click(
+            "game_time.adjust_time_confirm", "OCR box missing, fallback fixed tap (1125,675)"
+        )
         _tap(context, 1125, 675)
     # 点击「确认」后游戏会播放数秒的昼夜快进动画（期间标题栏/底栏隐藏、时间数字滚动），
     # 必须等动画结束回到时间系统界面后再读取时间并关闭界面。

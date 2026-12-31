@@ -15,6 +15,7 @@ from ..Common.utils import (
     click_rect_multiple,
     click_rect_random,
     get_image,
+    log_fallback_click,
     look_relative,
 )
 from .utils import wait_and_claim, press_key_f, make_croissant, make_cake, make_bread
@@ -79,6 +80,13 @@ def click_exit_button(context, controller, img, exit_roi):
         exit_roi,
     )
     # 退出类按钮兜底必须固定中心、不随机
+    cx = exit_roi[0] + exit_roi[2] // 2
+    cy = exit_roi[1] + exit_roi[3] // 2
+    log_fallback_click(
+        "auto_make_coffee_lite.exit_fallback",
+        "click_rect rect=%s center=(%d,%d) reason=exit_button_not_recognized"
+        % (exit_roi, cx, cy),
+    )
     click_rect(controller, exit_roi)
 
 
@@ -94,21 +102,36 @@ class AutoMakeCoffeeLiteFail(CustomAction):
 
 @AgentServer.custom_action("coffee_vault_counter_android")
 class AutoMakeCoffeeLiteVaultCounter(CustomAction):
-    """到达一咖舍店内后，走到柜台前直到看到「店长特供」提示。
+    """到达一咖舍店内后，沿到达朝向小步靠近柜台，直到看到「店长特供」提示。
 
-    之前只按固定朝向往前跳：CoffeeNavigation 的终点和镜头朝向随寻路略有偏差，
-    经常没对准柜台而是撞向座椅/墙，5 次跳完仍看不到提示（时好时坏）。现在改为
-    小步前进 + 45° 转镜头做环形搜索，并在每次移动后 OCR 检查店长特供提示；
-    提示在柜台顾客侧就能出现，不再依赖跳上柜台。
+    实测（2026-12-31/2027-01-01 虚拟屏逐帧抓图）：
+    - CoffeeNavigation 末点 (3576,5207) 到达时角色就在店内柜台顾客侧、镜头朝向
+      柜台，屏幕已有白色交互气泡；只是距离稍差一点（约 1m），提示文字尚未出现；
+    - 旧版每 45° 前进一步 0.55s 的搜索会累积位移走出店外（round3）；
+    - #0 临时版 W 2×0.55s + S 2×0.55s 回退在顶到柜台时反向漂移，且 0.55s 才检查
+      一次容易冲过提示范围（round4）；
+    - 环形绕点搜索会在店门口/玻璃墙边被 W 带出店外或爬墙（round6）。
+    现方案：先检查当前帧；再保持到达朝向做 0.15s 小步前进、每步后立即 OCR（最远
+    1.8s，避免冲过/撞墙）；若仍未出现则用「W 前进 + 点跳跃安全区」再靠近几步
+    （翻上柜台/跨过门槛，每步后 OCR）；仍未出现才原地转一圈（只转镜头不移动）检查，
+    最后再补一小段前进（8×0.15s=1.2s）并复查。全程只在到达朝向上前进，不按 S 回退、
+    不绕圈漂移，不能再把角色带出店外。
     """
 
     PROMPT_NODE = "MakeCoffeeAndroidEnterShop"
-    MAX_ATTEMPTS = 16
-    WALK_PULSE_SECONDS = 0.55
     # 120px ≈ 31.6°；170px ≈ 45°，8 个方向一圈
     TURN_DRAG_PX = 170
     TURN_STEPS = 8
     TURN_DURATION_SECONDS = 0.2
+    # 小步前进：每 0.15s 检查一次，避免跨过约 1m 的交互提示范围
+    APPROACH_PULSE_SECONDS = 0.15
+    APPROACH_STAGE_1_PULSES = 12  # 最多 1.8s
+    APPROACH_STAGE_2_PULSES = 8   # 原地转一圈后最多再补 1.2s
+    # 跳跃按钮：Android 1280x720 右上跳跃键安全区（旧翻柜台方案同一标定）
+    JUMP_RECT = [1119, 509, 17, 17]
+    APPROACH_JUMP_PULSES = 4
+    APPROACH_JUMP_SECONDS = 0.45
+    MAX_SEARCH_SECONDS = 35.0
 
     def run(
         self, context: Context, argv: CustomAction.RunArg
@@ -116,6 +139,15 @@ class AutoMakeCoffeeLiteVaultCounter(CustomAction):
         if sys.platform != "android":
             return CustomAction.RunResult(success=True)
         controller = context.tasker.controller
+        deadline = time.monotonic() + self.MAX_SEARCH_SECONDS
+        logger.info(
+            "coffee_vault_counter_android: search start timeout=%.0fs pulse=%.2fs s1=%d s2=%d jump=%d",
+            self.MAX_SEARCH_SECONDS,
+            self.APPROACH_PULSE_SECONDS,
+            self.APPROACH_STAGE_1_PULSES,
+            self.APPROACH_STAGE_2_PULSES,
+            self.APPROACH_JUMP_PULSES,
+        )
 
         def prompt_visible() -> bool:
             img = get_image(controller)
@@ -137,15 +169,22 @@ class AutoMakeCoffeeLiteVaultCounter(CustomAction):
                 except Exception:
                     pass
 
-        for attempt in range(self.MAX_ATTEMPTS):
-            if context.tasker.stopping:
-                return CustomAction.RunResult(success=False)
-            if prompt_visible():
-                return CustomAction.RunResult(success=True)
-            walk_forward(self.WALK_PULSE_SECONDS)
-            time.sleep(0.15)
-            if prompt_visible():
-                return CustomAction.RunResult(success=True)
+        def walk_forward_jump(seconds: float) -> None:
+            """W 前进同时点击右上跳跃键安全区。"""
+            controller.post_key_down(87).wait()
+            try:
+                time.sleep(0.12)
+                click_rect(controller, self.JUMP_RECT, delay=0.05)
+                remaining = max(0.0, seconds - 0.17)
+                if remaining > 0:
+                    time.sleep(remaining)
+            finally:
+                try:
+                    controller.post_key_up(87).wait()
+                except Exception:
+                    pass
+
+        def turn_45() -> None:
             look_relative(
                 controller,
                 self.TURN_DRAG_PX,
@@ -155,7 +194,106 @@ class AutoMakeCoffeeLiteVaultCounter(CustomAction):
                 contact=7,
             )
             time.sleep(0.25)
-        return CustomAction.RunResult(success=bool(prompt_visible()))
+
+        def should_abort(tag: str) -> bool:
+            if context.tasker.stopping:
+                return True
+            if time.monotonic() >= deadline:
+                logger.warning(
+                    "coffee_vault_counter_android: search timeout tag=%s", tag
+                )
+                return True
+            return False
+
+        def approach(tag: str, max_pulses: int) -> bool:
+            for step in range(max_pulses):
+                if should_abort("%s_step_%d" % (tag, step + 1)):
+                    return False
+                walk_forward(self.APPROACH_PULSE_SECONDS)
+                time.sleep(0.10)
+                if prompt_visible():
+                    logger.info(
+                        "coffee_vault_counter_android: prompt found tag=%s step=%d",
+                        tag,
+                        step + 1,
+                    )
+                    return True
+            return False
+
+        def approach_jump(tag: str, max_pulses: int) -> bool:
+            for step in range(max_pulses):
+                if should_abort("%s_step_%d" % (tag, step + 1)):
+                    return False
+                walk_forward_jump(self.APPROACH_JUMP_SECONDS)
+                time.sleep(0.10)
+                if prompt_visible():
+                    logger.info(
+                        "coffee_vault_counter_android: prompt found tag=%s step=%d",
+                        tag,
+                        step + 1,
+                    )
+                    return True
+            return False
+
+        def scan_in_place(tag: str) -> bool:
+            for i in range(self.TURN_STEPS):
+                if should_abort("%s_turn_%d" % (tag, i)):
+                    return False
+                if prompt_visible():
+                    logger.info(
+                        "coffee_vault_counter_android: prompt found tag=%s turn=%d",
+                        tag,
+                        i,
+                    )
+                    return True
+                turn_45()
+            if prompt_visible():
+                logger.info("coffee_vault_counter_android: prompt found tag=%s end", tag)
+                return True
+            return False
+
+        # 0) 先看当前到达帧是否已经能识别到提示。
+        if prompt_visible():
+            logger.info("coffee_vault_counter_android: prompt found tag=arrival")
+            return CustomAction.RunResult(success=True)
+
+        # 1) 保持到达朝向，小步靠近柜台（每步 OCR，命中立即停，避免冲过提示范围）。
+        if approach("approach_1", self.APPROACH_STAGE_1_PULSES):
+            return CustomAction.RunResult(success=True)
+        if should_abort("after_approach_1"):
+            return CustomAction.RunResult(success=False)
+        logger.debug("coffee_vault_counter_android: approach_1 miss, try forward+jump")
+
+        # 1b) 前进 + 跳（点右上跳跃键安全区），翻上柜台/跨过门槛再检查。
+        if approach_jump("approach_jump", self.APPROACH_JUMP_PULSES):
+            return CustomAction.RunResult(success=True)
+        if should_abort("after_approach_jump"):
+            return CustomAction.RunResult(success=False)
+        logger.debug("coffee_vault_counter_android: approach_jump miss, scan in place")
+
+        # 2) 原地转一圈（只转镜头不位移），排除朝向/镜头角度因素。
+        if scan_in_place("in_place_after_approach_1"):
+            return CustomAction.RunResult(success=True)
+        if should_abort("after_scan"):
+            return CustomAction.RunResult(success=False)
+
+        # 3) 仍未出现，转一圈回到原朝向后，再补一小段前进并复查。
+        if approach("approach_2", self.APPROACH_STAGE_2_PULSES):
+            return CustomAction.RunResult(success=True)
+        if should_abort("after_approach_2"):
+            return CustomAction.RunResult(success=False)
+        if scan_in_place("in_place_after_approach_2"):
+            return CustomAction.RunResult(success=True)
+
+        found = bool(prompt_visible())
+        if not found:
+            logger.warning(
+                "coffee_vault_counter_android: prompt not found after approach(%d+%d+jump%d) + in-place scans",
+                self.APPROACH_STAGE_1_PULSES,
+                self.APPROACH_STAGE_2_PULSES,
+                self.APPROACH_JUMP_PULSES,
+            )
+        return CustomAction.RunResult(success=found)
 
 
 @AgentServer.custom_action("auto_make_coffee_lite")
@@ -197,17 +335,19 @@ class AutoMakeCoffeeLite(CustomAction):
                     while True:
                         if context.tasker.stopping:
                             return CustomAction.RunResult(success=False)
-                        if sys.platform == "android":
-                            _android_scroll_stage_list(controller)
-                        else:
-                            context.run_action("MakeCoffeeScrollToTop")
-                        time.sleep(1)
-                        img = get_image(controller)
                         target_result = context.run_recognition(
                             "MakeCoffeeTargetCoffeeMaster", img
                         )
                         if target_result and target_result.hit:
                             break
+                        if sys.platform == "android":
+                            _android_scroll_stage_list(controller)
+                        else:
+                            context.run_action("MakeCoffeeScrollToTop")
+                        time.sleep(1)
+                        if context.tasker.stopping:
+                            return CustomAction.RunResult(success=False)
+                        img = get_image(controller)
 
                     click_rect_multiple(
                         controller,

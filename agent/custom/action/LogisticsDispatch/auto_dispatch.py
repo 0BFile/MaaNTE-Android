@@ -35,6 +35,7 @@ LIST_GRAY_Y0, LIST_GRAY_Y1 = 114, 538
 LIST_SWIPE_RECT = (55, 120, 320, 525)  # X0, Y0, X1, Y1
 LIST_SWIPE_MIN_DY = 100
 STAR_OFFSET_Y = 55  # 行顶 -> 星星中心 y
+MAX_ORDER_STARS = 5  # 每张订单卡片 5 颗星
 SIG_X0, SIG_X1 = 70, 305
 SIG_DY0, SIG_DY1 = 5, 45  # 行顶 -> 识别签名裁剪
 # 固定按钮标定范围 → Python 自定义动作内用中心一半安全区随机（click_rect_random）
@@ -175,7 +176,7 @@ def _scroll_to_top(controller, img):
     for _ in range(8):
         before = _list_gray(img)
         _random_list_swipe(controller, finger_down=True, duration=500)
-        img = get_image(controller)
+        img = _wait_stable(controller)
         if not _changed(before, _list_gray(img)):
             break
     return img
@@ -195,14 +196,20 @@ def _locate_signature(img, sig):
 
 
 def _scroll_find_order(controller, sig):
-    img = _scroll_to_top(controller, get_image(controller))
+    img = get_image(controller)
+    # 当前屏先识别目标行；找到就直接返回，不先滑动/回顶
+    found = _locate_signature(img, sig)
+    if found is not None:
+        return img, found
+    # 当前屏找不到才回顶，再从顶部逐屏向下查找
+    img = _scroll_to_top(controller, img)
     for _ in range(10):
         found = _locate_signature(img, sig)
         if found is not None:
             return img, found
         before = _list_gray(img)
         _random_list_swipe(controller, finger_down=False, duration=700)
-        img2 = get_image(controller)
+        img2 = _wait_stable(controller)
         if not _changed(before, _list_gray(img2)):
             found = _locate_signature(img2, sig)
             return (img2, found) if found is not None else (None, None)
@@ -278,26 +285,39 @@ def _ensure_dispatch_tab(controller) -> bool:
     return False
 
 
+def _update_best_from_frame(img, best, skip_keys):
+    for row in _find_rows(img):
+        if not row["dispatchable"]:
+            continue
+        sig = row["sig"].copy()
+        if hashlib.md5(sig.tobytes()).hexdigest() in skip_keys:
+            continue
+        if best is None or row["stars"] > best["stars"]:
+            best = {
+                "stars": row["stars"],
+                "sig": sig,
+            }
+    return best
+
+
 def _scan_best_order(controller, context, round_no: int, skip_keys=None):
     PrintT(context, "logistics.dispatch_scan", round_no)
     skip_keys = skip_keys or set()
-    img = _scroll_to_top(controller, get_image(controller))
+    img = get_image(controller)
     best = None
+    # 当前屏先识别，不先无条件回顶；找到最高星（5 星）订单即可直接返回
+    best = _update_best_from_frame(img, best, skip_keys)
+    if best is not None and best["stars"] >= MAX_ORDER_STARS:
+        return best
+    # 当前屏未找到最高星目标时才回顶，再逐屏扫描全列表比较星数
+    img = _scroll_to_top(controller, img)
     for _ in range(10):
-        for row in _find_rows(img):
-            if not row["dispatchable"]:
-                continue
-            sig = row["sig"].copy()
-            if hashlib.md5(sig.tobytes()).hexdigest() in skip_keys:
-                continue
-            if best is None or row["stars"] > best["stars"]:
-                best = {
-                    "stars": row["stars"],
-                    "sig": sig,
-                }
+        best = _update_best_from_frame(img, best, skip_keys)
+        if best is not None and best["stars"] >= MAX_ORDER_STARS:
+            break
         before = _list_gray(img)
         _random_list_swipe(controller, finger_down=False, duration=700)
-        img2 = get_image(controller)
+        img2 = _wait_stable(controller)
         if not _changed(before, _list_gray(img2)):
             break
         img = img2

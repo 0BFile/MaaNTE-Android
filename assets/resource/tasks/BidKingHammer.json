@@ -37,6 +37,7 @@
                     "next": [
                         "BidKingNavClickHobbies",
                         "BidKingNavClickHobbiesFixed",
+                        "BidKingNavGameWait",
                         "[JumpBack]SceneAnyEnterCityTycoonsMenu"
                     ],
                     "focus": {
@@ -44,7 +45,7 @@
                     }
                 },
                 "BidKingNavClickHobbies": {
-                    "desc": "OCR 都市闲趣确认，固定点卡片中心",
+                    "desc": "OCR 都市闲趣确认，点击 OCR 识别框（显式 target:true，覆盖 base 固定矩形）",
                     "recognition": "OCR",
                     "roi": [
                         600,
@@ -58,6 +59,7 @@
                     ],
                     "threshold": 0.7,
                     "action": "Click",
+                    "target": true,
                     "post_delay": 2000,
                     "next": [
                         "BidKingNavClickAuction",
@@ -69,16 +71,28 @@
                     }
                 },
                 "BidKingNavClickHobbiesFixed": {
-                    "desc": "固定点进入都市闲趣（OCR 失败兜底）",
+                    "desc": "固定点进入都市闲趣（OCR 失败兜底，不随机；fallback_click 记录 FALLBACK_CLICK）",
                     "recognition": "And",
                     "all_of": [
                         "InCityTycoonMenu"
                     ],
-                    "action": "Click",
-                    "target": [
-                        680,
-                        290
-                    ],
+                    "action": {
+                        "type": "Custom",
+                        "param": {
+                            "custom_action": "fallback_click",
+                            "custom_action_param": {
+                                "action": {
+                                    "type": "Click",
+                                    "param": {
+                                        "target": [
+                                            680,
+                                            290
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    },
                     "post_delay": 1000,
                     "next": [
                         "BidKingNavClickAuction",
@@ -102,7 +116,7 @@
                     ]
                 },
                 "BidKingNavScrollMenu": {
-                    "desc": "都市闲趣菜单上滑：640,530 多段拖到 640,218，看到即刻落槌就停",
+                    "desc": "都市闲趣菜单随机滑动翻页（区域 X 191..1079 / Y 211..609，随机起止与时长），看到即刻落槌就停",
                     "recognition": "OCR",
                     "roi": [
                         150,
@@ -128,7 +142,7 @@
                     }
                 },
                 "BidKingNavClickAuction": {
-                    "desc": "OCR 即刻落槌",
+                    "desc": "OCR 即刻落槌并点击识别框",
                     "recognition": "OCR",
                     "roi": [
                         100,
@@ -198,7 +212,7 @@
                     }
                 },
                 "BidKingHammerSelectRoom": {
-                    "desc": "大厅：OCR 开始匹配确认，点选择会场",
+                    "desc": "大厅：OCR 选择会场并点击识别框",
                     "recognition": {
                         "type": "OCR",
                         "param": {
@@ -216,6 +230,7 @@
                         }
                     },
                     "action": "Click",
+                    "target": true,
                     "pre_delay": 500,
                     "post_delay": 1000,
                     "next": [
@@ -226,7 +241,7 @@
                     }
                 },
                 "BidKingHammerClickZeroRoom": {
-                    "desc": "会场页：OCR 请选择一个拍卖场，选海贝场",
+                    "desc": "会场页：OCR 海贝场并点击识别框（0 入场费）",
                     "recognition": {
                         "type": "OCR",
                         "param": {
@@ -244,6 +259,7 @@
                         }
                     },
                     "action": "Click",
+                    "target": true,
                     "pre_delay": 500,
                     "post_delay": 1000,
                     "next": [
@@ -254,7 +270,7 @@
                     }
                 },
                 "BidKingHammerStart": {
-                    "desc": "OCR 开始匹配",
+                    "desc": "OCR 开始匹配并点击识别框",
                     "recognition": "OCR",
                     "roi": [
                         900,
@@ -268,6 +284,7 @@
                     ],
                     "threshold": 0.6,
                     "action": "Click",
+                    "target": true,
                     "post_delay": 1000,
                     "next": [
                         "BidKingHammerConfirmMatch"
@@ -282,7 +299,7 @@
                     }
                 },
                 "BidKingHammerConfirmMatch": {
-                    "desc": "匹配确认弹窗：OCR 正文并点确认",
+                    "desc": "匹配确认弹窗：OCR 确认按钮并点击识别框",
                     "recognition": {
                         "type": "OCR",
                         "param": {
@@ -301,6 +318,7 @@
                         }
                     },
                     "action": "Click",
+                    "target": true,
                     "pre_delay": 500,
                     "post_delay": 1000,
                     "next": [
@@ -329,7 +347,7 @@
                     ]
                 },
                 "BidKingHammerBidOpen": {
-                    "desc": "OCR 出价并点开面板（按钮显示金额时本轮不再出价）",
+                    "desc": "OCR 出价并点击识别框打开面板（按钮显示金额时本轮不再出价）",
                     "recognition": "OCR",
                     "roi": [
                         1050,
@@ -343,6 +361,7 @@
                     ],
                     "threshold": 0.6,
                     "action": "Click",
+                    "target": true,
                     "pre_wait_freezes": {
                         "time": 300,
                         "timeout": 3000
@@ -381,7 +400,7 @@
                     }
                 },
                 "BidKingHammerConfirmBid": {
-                    "desc": "OCR 确认出价并点击",
+                    "desc": "OCR 确认出价并点击识别框",
                     "recognition": "OCR",
                     "roi": [
                         780,
@@ -395,6 +414,7 @@
                     ],
                     "threshold": 0.6,
                     "action": "Click",
+                    "target": true,
                     "pre_wait_freezes": {
                         "time": 300,
                         "timeout": 3000
@@ -411,13 +431,13 @@
                     }
                 },
                 "BidKingHammerBidPopup": {
-                    "desc": "高价出价二次确认",
+                    "desc": "高价出价二次确认：OCR 确认按钮并点击识别框（ROI 只覆盖按钮行，避开正文中的「确认出价」）",
                     "recognition": "OCR",
                     "roi": [
-                        550,
-                        400,
-                        480,
-                        150
+                        640,
+                        445,
+                        280,
+                        65
                     ],
                     "expected": [
                         "确认",
@@ -426,6 +446,7 @@
                     ],
                     "threshold": 0.8,
                     "action": "Click",
+                    "target": true,
                     "post_delay": 1000,
                     "next": [
                         "BidKingHammerBidWait"
@@ -450,7 +471,7 @@
                     ]
                 },
                 "BidKingHammerSkip": {
-                    "desc": "OCR 跳过结算动画",
+                    "desc": "OCR 跳过动画并点击识别框",
                     "recognition": "OCR",
                     "roi": [
                         850,
@@ -464,6 +485,7 @@
                     ],
                     "threshold": 0.7,
                     "action": "Click",
+                    "target": true,
                     "post_delay": 1000,
                     "next": [
                         "BidKingHammerSkipWait"
@@ -492,7 +514,7 @@
                     ]
                 },
                 "BidKingHammerExit": {
-                    "desc": "OCR 退出结算页",
+                    "desc": "OCR 退出结算页并点击识别框",
                     "recognition": "OCR",
                     "roi": [
                         1040,
@@ -506,6 +528,7 @@
                     ],
                     "threshold": 0.7,
                     "action": "Click",
+                    "target": true,
                     "post_delay": 1000,
                     "next": [
                         "BidKingHammerWait"
@@ -538,24 +561,61 @@
                     }
                 },
                 "BidKingHammerExitFallback": {
-                    "desc": "退出结算页 OCR 未命中时的固定点兜底（不随机，仅在已跳过动画后的结算页生效）",
-                    "recognition": "OCR",
-                    "roi": [
-                        850,
-                        630,
-                        220,
-                        70
-                    ],
-                    "expected": [
-                        "跳过动画",
-                        "跳過動畫"
-                    ],
-                    "threshold": 0.7,
-                    "action": "Click",
-                    "target": [
-                        1139,
-                        662
-                    ],
+                    "desc": "结算第二阶段「退出」按钮兜底（OCR「退出.*」低阈值 0.5 或第二阶段独有「分享到呗果」任一命中 → 点不随机固定点 [1139,662]；第一阶段只有「跳过动画」两者均不会命中；fallback_click 记录 FALLBACK_CLICK）",
+                    "recognition": {
+                        "type": "Or",
+                        "param": {
+                            "any_of": [
+                                {
+                                    "recognition": "OCR",
+                                    "roi": [
+                                        1040,
+                                        630,
+                                        220,
+                                        70
+                                    ],
+                                    "expected": [
+                                        "退出.*",
+                                        "離開.*"
+                                    ],
+                                    "threshold": 0.5
+                                },
+                                {
+                                    "recognition": "OCR",
+                                    "roi": [
+                                        55,
+                                        635,
+                                        210,
+                                        60
+                                    ],
+                                    "expected": [
+                                        "分享到呗果",
+                                        "分享到唄果",
+                                        "分享到贝果",
+                                        "分享到貝果"
+                                    ],
+                                    "threshold": 0.5
+                                }
+                            ]
+                        }
+                    },
+                    "action": {
+                        "type": "Custom",
+                        "param": {
+                            "custom_action": "fallback_click",
+                            "custom_action_param": {
+                                "action": {
+                                    "type": "Click",
+                                    "param": {
+                                        "target": [
+                                            1139,
+                                            662
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    },
                     "post_delay": 1000,
                     "next": [
                         "BidKingHammerBidWait"

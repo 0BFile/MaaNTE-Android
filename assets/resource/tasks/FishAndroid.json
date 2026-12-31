@@ -137,7 +137,7 @@
                     "target": true
                 },
                 "BidKingNavClickHobbiesFixed": {
-                    "desc": "Android: OCR 都市闲趣后点固定卡片中心（等待地图动画静止）",
+                    "desc": "Android: OCR 都市闲趣后点固定卡片中心兜底（等待地图动画静止；fallback_click 记录 FALLBACK_CLICK）",
                     "recognition": "OCR",
                     "roi": [
                         600,
@@ -152,11 +152,23 @@
                         "閒趣"
                     ],
                     "threshold": 0.5,
-                    "action": "Click",
-                    "target": [
-                        680,
-                        290
-                    ],
+                    "action": {
+                        "type": "Custom",
+                        "param": {
+                            "custom_action": "fallback_click",
+                            "custom_action_param": {
+                                "action": {
+                                    "type": "Click",
+                                    "param": {
+                                        "target": [
+                                            680,
+                                            290
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    },
                     "pre_wait_freezes": {
                         "time": 600,
                         "timeout": 6000
@@ -1340,6 +1352,34 @@
                             ],
                             "threshold": 0.3
                         }
+                    }
+                },
+                "FishNewStoreScrollUp": {
+                    "desc": "Android: 上滚前当前屏已由自动选饵/Verify 检查；滑动后等全屏静止再识别下一帧",
+                    "post_wait_freezes": {
+                        "time": 300,
+                        "target": [
+                            0,
+                            0,
+                            0,
+                            0
+                        ],
+                        "threshold": 0.95,
+                        "timeout": 3000
+                    }
+                },
+                "FishNewStoreScrollUpAfterMiss": {
+                    "desc": "Android: 上滚后等全屏静止再进入下一轮自动选饵 OCR",
+                    "post_wait_freezes": {
+                        "time": 300,
+                        "target": [
+                            0,
+                            0,
+                            0,
+                            0
+                        ],
+                        "threshold": 0.95,
+                        "timeout": 3000
                     }
                 }
             }

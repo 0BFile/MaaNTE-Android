@@ -65,6 +65,7 @@ __all__ = [
     "CloseButtonClick",
     "AndroidScroll",
     "SceneClickBlankToExit",
+    "FallbackClick",
     "PhoneMenuExit",
     "EnableNode",
     "ApplyPlatformPipelineOverrides",

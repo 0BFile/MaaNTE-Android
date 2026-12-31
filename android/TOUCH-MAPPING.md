@@ -13,7 +13,7 @@
 | 类型 | 识别特征 | Android 处理 |
 |---|---|---|
 | 点位 / OCR 点击移动 | `MouseMove` 到绝对坐标、OCR 框中心、`Click` 前的 move、`Alt+Click`、`click_override` | 直接 touch tap 目标点；不要拖拽 |
-| 视角移动 | `post_relative_move`、`dx/dy` 相对移动、`look` / `mouse_move` 管线动作 | `look_relative()` 在 `(640,360)` 拖拽，contact 7；不要变成点击 |
+| 视角移动 | `post_relative_move`、`dx/dy` 相对移动、`look` / `mouse_move` 管线动作 | `look_relative()` 在 `X 640..1000、Y 120..390` 随机起点（相邻两次 ±5px）用 contact 7 拖拽，轨迹裁切到屏内；不要变成点击 |
 | 拖拽 / 滑动 / 滚动 | `Swipe`、`Scroll`、按住移动、滑条、地图拖动 | touch down → move → up；滚轮用 `android_scroll` |
 | 长按 | `LongPress`、按住 duration | touch down → sleep(duration) → up |
 
@@ -250,7 +250,7 @@ PinkPawHeist 当前在 Android 关闭；这些映射留给重新启用时使用�
 | `LongPress` | 触摸长按 | ✅ |
 | `Swipe` | 触摸滑动 | ✅ |
 | `Scroll`（滚轮） | `android_scroll`：按 target 做垂直 swipe | 🔧 |
-| 相对鼠标移动（视角） | `look_relative`：Android 在 `(640,360)` 用触点 7 拖拽；桌面 `post_relative_move` | 🔧 |
+| 相对鼠标移动（视角） | `look_relative`：Android 在 `X 640..1000、Y 120..390` 随机起点（相邻两次 ±5px）用触点 7 拖拽、轨迹裁切屏内；桌面 `post_relative_move` | 🔧 |
 | `Alt+Click` | Alt 忽略，普通点击 | ✅ |
 | Win32 `SendInput`（PinkPawHeist core3） | 未移植，任务已关闭 | ⏸ |
 | Win32 键盘轮询 | AutoFScroll / 数据集，任务关闭 | ⏸ |
@@ -263,7 +263,7 @@ PinkPawHeist 当前在 Android 关闭；这些映射留给重新启用时使用�
 | 桌面输入 | 判断依据 | Android 替代 | 代码入口 |
 |---|---|---|---|
 | 绝对坐标 MouseMove、OCR 文字框、`Click` target、Alt+Click | 有明确 x/y 或识别框，下一步是点击 | 短按目标点 `(x,y)` | `click_rect`、`click_override`、`close_button_click`、`phone_menu_exit` |
-| `post_relative_move(dx,dy)`、`RelativeMove`、视角/转向/看 | 只有 dx/dy，没有绝对目标 | 在 `(640,360)` 用触点 7 拖拽 | `look_relative`、`Movement.mouse_move` |
+| `post_relative_move(dx,dy)`、`RelativeMove`、视角/转向/看 | 只有 dx/dy，没有绝对目标 | 在 `X 640..1000、Y 120..390` 随机起点（相邻两次 ±5px）用触点 7 拖拽，轨迹裁切屏内 | `look_relative`、`Movement.mouse_move` |
 | `Swipe`、滑动条、地图拖动 | 明确 begin/end 或需要按住移动 | touch down → move → up | Maa `Swipe` / `post_swipe` |
 | `Scroll`（滚轮） | 一维 dy，没有 begin/end | 在 target 上做竖直 swipe | `android_scroll` |
 | `LongPress` / 按住 | 需要在同一点保持按下 | touch down → sleep(duration) → up | Maa `LongPress` / `post_touch_down` + 延迟 + `post_touch_up` |

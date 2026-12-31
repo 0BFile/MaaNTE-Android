@@ -109,6 +109,23 @@ class FurnitureChooseProperty(CustomAction):
             logger.warning("furniture_choose_property missing target: %s", argv)
             return CustomAction.RunResult(success=False)
 
+        # 先识别当前屏：命中直接点击返回，不滑动
+        if context.tasker.stopping:
+            return CustomAction.RunResult(success=False)
+        image = _screencap(context.tasker.controller)
+        result = context.run_recognition(target, image)
+        if result and result.hit and result.box is not None:
+            rect = _box_to_rect(result.box)
+            logger.debug(
+                "furniture_choose_property target found on current screen: %s rect=%s",
+                target,
+                rect,
+            )
+            # 走统一触摸层：TAP_CONTACT + 点击限速 + 识别框中心安全区随机
+            click_rect_random(context.tasker.controller, rect, scale=0.5)
+            return CustomAction.RunResult(success=True)
+
+        # 当前屏未命中时才回顶重置（保留原随机起落/范围/速度）
         for _ in range(_TOP_RESET_COUNT):
             if context.tasker.stopping:
                 return CustomAction.RunResult(success=False)

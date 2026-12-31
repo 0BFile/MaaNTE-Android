@@ -19,6 +19,7 @@ from .fish_control import (
 )
 from .fish_params import load_fish_control_params
 from .fish_vision import detect_control_boxes
+from ..Common.utils import log_fallback_click
 
 _FISH_LEFT_CONTACT = 5
 _FISH_RIGHT_CONTACT = 6
@@ -317,15 +318,26 @@ class AutoFishWithoutCV(CustomAction):
                     if is_android:
                         side = "left" if next_key == KEY_A else "right"
                         point = control_points[side]
+                        contact = (
+                            _FISH_LEFT_CONTACT
+                            if side == "left"
+                            else _FISH_RIGHT_CONTACT
+                        )
                         if point is not None:
-                            contact = (
-                                _FISH_LEFT_CONTACT
-                                if side == "left"
-                                else _FISH_RIGHT_CONTACT
-                            )
                             tap_control_point(point, contact, pulse_ms)
                         else:
                             # 图像识别暂未命中时退回宿主钓鱼二阶段按键映射
+                            node_name = _FISH_CONTROL_NODES[side]
+                            key_name = "A" if next_key == KEY_A else "D"
+                            fallback_point = (
+                                "(177,583)" if side == "left" else "(1100,583)"
+                            )
+                            log_fallback_click(
+                                "auto_fish_withoutCV.control_fallback",
+                                f"{node_name} template not hit; key={key_name} "
+                                f"fixed_point={fallback_point} "
+                                f"contact={contact} pulse_ms={pulse_ms:.1f}",
+                            )
                             tap_control_key(next_key, pulse_ms)
                     else:
                         tap_control_key(next_key, pulse_ms)

@@ -43,10 +43,15 @@
         "rate_limit": 0
     },
     "InWorldUid": {
-        "desc": "大世界左下角 UID（Android OCR）",
+        "desc": "大世界左下角 UID（Android OCR；兼容 OCR 把 UID 误读成 VD/U1D 等）",
         "recognition": "OCR",
         "roi": [0, 675, 220, 45],
-        "expected": ["UID"],
+        "expected": [
+            "UID",
+            "VD",
+            "U[I1lL]D",
+            "V[I1lL]D"
+        ],
         "threshold": 0.3,
         "pre_delay": 0,
         "post_delay": 0,

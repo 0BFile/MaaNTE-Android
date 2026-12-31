@@ -55,7 +55,7 @@
                             "recognition": {
                                 "param": {
                                     "expected": [
-                                        "HeroicAppearance"
+                                        "(?i)Heroic\\s*Appearance"
                                     ]
                                 }
                             }

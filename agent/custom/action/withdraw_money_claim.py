@@ -1,5 +1,7 @@
 import time
 
+import cv2
+
 from maa.agent.agent_server import AgentServer
 from maa.custom_action import CustomAction
 from maa.context import Context
@@ -8,7 +10,13 @@ from maa.pipeline import JOCR, JRecognitionType
 from utils.logger import logger
 from utils.maafocus import PrintT
 
-from .Common.utils import click_rect_random, wait_tap_interval
+from .Common.utils import (
+    click_rect_random,
+    log_fallback_click,
+    match_template_in_region,
+    wait_tap_interval,
+)
+from .Navi.resource_paths import resource_base_path
 
 TOAST_ROI = [200, 320, 880, 80]
 # 匹配完整提示句（覆盖简繁及常见逗号/空格差异），避免宽 ROI 下半句误匹配其它提示。
@@ -45,6 +53,12 @@ BLANK_CLOSE_TEXTS = [
     "空白を押して閉じる",
     "빈 곳을 터치해 닫기",
 ]
+# 一咖舍「商铺管理」右上角 X 是浅色圆底 + 灰色 X（与通用 CloseButtonType1 深色圆底白 X 不同），
+# 单独准备任务模板；识别失败才走固定点兜底。
+SHOP_CLOSE_X_TEMPLATE_REL = "image/WithdrawMoney/WithdrawMoneyShopCloseX.png"
+SHOP_CLOSE_X_ROI = [1180, 0, 100, 100]
+SHOP_CLOSE_X_THRESHOLD = 0.8
+_SHOP_CLOSE_X_TEMPLATE = None
 
 
 def _has_toast(context: Context, image, expected: list[str]) -> bool:
@@ -121,10 +135,51 @@ def _tap(controller, x, y):
     time.sleep(0.05)
 
 
+def _load_shop_close_x_template():
+    global _SHOP_CLOSE_X_TEMPLATE
+    if _SHOP_CLOSE_X_TEMPLATE is None:
+        try:
+            path = resource_base_path() / SHOP_CLOSE_X_TEMPLATE_REL
+            _SHOP_CLOSE_X_TEMPLATE = cv2.imread(str(path), cv2.IMREAD_COLOR)
+            if _SHOP_CLOSE_X_TEMPLATE is None:
+                logger.warning(
+                    "withdraw_money_claim: shop close X template load failed: %s", path
+                )
+        except Exception as exc:
+            logger.warning(
+                "withdraw_money_claim: shop close X template load error: %s", exc
+            )
+    return _SHOP_CLOSE_X_TEMPLATE
+
+
+def _match_shop_close_x(image):
+    template = _load_shop_close_x_template()
+    if image is None or template is None:
+        return None
+    try:
+        found, score, x, y = match_template_in_region(
+            image,
+            SHOP_CLOSE_X_ROI,
+            template,
+            min_similarity=SHOP_CLOSE_X_THRESHOLD,
+            green_mask=False,
+        )
+    except Exception as exc:
+        logger.debug("withdraw_money_claim: shop close X template failed: %s", exc)
+        return None
+    if not found:
+        return None
+    box = [int(x), int(y), int(template.shape[1]), int(template.shape[0])]
+    logger.debug(
+        "withdraw_money_claim: shop close X template hit box=%s score=%.3f", box, score
+    )
+    return box
+
+
 def _close_top_right_x(
     context: Context, fallback_x: int, fallback_y: int, wait: float = 1.2
 ) -> bool:
-    """点击右上角关闭 X：优先 CloseButton 模板，失败用不随机固定点兜底。"""
+    """点击右上角关闭 X：优先 CloseButton/商铺浅色 X 模板，失败用不随机固定点兜底。"""
     image = _safe_screencap(context)
     if image is not None:
         try:
@@ -136,6 +191,16 @@ def _close_top_right_x(
             _click_box(context.tasker.controller, detail.box)
             time.sleep(wait)
             return True
+        shop_box = _match_shop_close_x(image)
+        if shop_box is not None:
+            _click_box(context.tasker.controller, shop_box)
+            time.sleep(wait)
+            return True
+    log_fallback_click(
+        "withdraw_money_claim._close_top_right_x",
+        "CloseButton/shop-X template not hit; fixed_point=(%d,%d)"
+        % (fallback_x, fallback_y),
+    )
     _tap(context.tasker.controller, fallback_x, fallback_y)
     time.sleep(wait)
     return False
@@ -172,6 +237,10 @@ def _dismiss_blank_popup(context: Context, timeout: float = 2.0) -> bool:
             break
         time.sleep(0.4)
     # 兜底：不随机固定空白点（OCR 未命中时仍尝试关闭弹窗）
+    log_fallback_click(
+        "withdraw_money_claim._dismiss_blank_popup",
+        "blank-close OCR not hit within %.1fs; fixed_point=(300,360)" % timeout,
+    )
     _tap(context.tasker.controller, 300, 360)
     time.sleep(1.0)
     return False
